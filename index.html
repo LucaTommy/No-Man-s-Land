@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Depot</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23b8402e'/><circle cx='16' cy='16' r='9' fill='%23efe9dc'/><circle cx='16' cy='16' r='4' fill='%23b8402e'/></svg>">
+<style>
+  :root { --paint: #f3ecdd; --red: #e2523b; --gold: #ffb638; --ink: #211d1a; --shade: rgba(33, 29, 26, .55); }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: #6f675d; color: var(--paint); font: 500 18px/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .playing #view { cursor: none; }
+  #hud { position: fixed; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; text-shadow: 0 1px 2px rgba(33, 29, 26, .75); }
+  .playing #hud { opacity: 1; }
+
+  #cross, #hit, #blocked, .tag, .dir { position: absolute; left: 0; top: 0; }
+  #cross i { position: absolute; background: var(--paint); box-shadow: 0 0 0 1px rgba(33, 29, 26, .6); }
+  #cross i:nth-child(1), #cross i:nth-child(2) { width: 2px; height: 9px; }
+  #cross i:nth-child(3), #cross i:nth-child(4) { width: 9px; height: 2px; }
+  #cross u { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--paint); box-shadow: 0 0 0 1px rgba(33, 29, 26, .6); }
+  #cross.on i, #cross.on u { background: var(--red); }
+  #hit { opacity: 0; color: var(--paint); } #hit.crit { color: var(--gold); } #hit.floor { color: var(--red); }
+  #hit svg { width: 34px; height: 34px; margin: -17px; display: block; filter: drop-shadow(0 0 1px rgba(33, 29, 26, .9)); }
+  #blocked { opacity: 0; } #blocked::before, #blocked::after { content: ""; position: absolute; width: 14px; height: 3px; margin: -1.5px -7px; background: var(--red); box-shadow: 0 0 0 1px rgba(33, 29, 26, .6); transform: rotate(45deg); } #blocked::after { transform: rotate(-45deg); }
+
+  #nums b { position: absolute; left: 0; top: 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; } #nums b.crit { color: var(--gold); font-size: 29px; }
+  .tag q, .tag em { position: absolute; left: 0; bottom: 14px; transform: translateX(-50%); white-space: nowrap; font-style: normal; quotes: none; }
+  .tag q { bottom: 34px; padding: 1px 8px 2px; background: var(--paint); color: var(--ink); font-weight: 600; font-size: 17px; text-shadow: none; opacity: 0; }
+  .tag em { font-size: 16px; } .tag s { position: absolute; left: -19px; bottom: 6px; width: 38px; height: 5px; background: rgba(33, 29, 26, .75); opacity: 0; } .tag s i { display: block; height: 100%; background: var(--red); transform-origin: left; }
+  .tag u { position: absolute; width: 0; height: 0; opacity: 0; } .tag u::before { content: ""; position: absolute; left: -8px; top: -8px; border: 8px solid transparent; border-left: 14px solid var(--red); border-right: 0; }
+
+  #hurt { position: absolute; inset: 0; } #hurt::before { content: ""; position: absolute; inset: 0; opacity: var(--low, 0); background: radial-gradient(ellipse at center, transparent 55%, rgba(150, 24, 14, .55)); }
+  .dir::before { content: ""; position: absolute; left: 62px; top: calc(-26px * var(--s)); width: 9px; height: calc(52px * var(--s)); background: var(--red); clip-path: polygon(0 12%, 100% 50%, 0 88%, 45% 50%); }
+  #white { position: absolute; inset: 0; background: #f4f1ea; opacity: 0; }
+
+  #score { position: absolute; left: 28px; top: 24px; display: flex; gap: 26px; } #score div { display: grid; } #score b { font-size: 40px; line-height: .95; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #msg { position: absolute; left: 0; right: 0; top: 17%; text-align: center; opacity: 0; } #banner { font-size: clamp(40px, 8vmin, 76px); font-weight: 600; line-height: 1; } #sub { font-size: 22px; margin-top: 8px; }
+  #modes { position: absolute; right: 28px; top: 28px; text-align: right; font-size: 19px; font-weight: 600; display: grid; gap: 4px; }
+
+  #life { position: absolute; left: 28px; bottom: 26px; } #hp { font-size: 58px; line-height: .9; font-weight: 600; font-variant-numeric: tabular-nums; } #hp.low { color: var(--red); } #hpbar { width: 210px; height: 8px; margin-top: 6px; background: var(--shade); } #hpbar i { display: block; height: 100%; background: var(--paint); transform-origin: left; }
+  #bag { display: flex; gap: 6px; margin-bottom: 14px; } .item { position: relative; width: 48px; height: 54px; background: var(--shade); padding: 5px; } .item img { width: 100%; height: 100%; object-fit: contain; display: block; } .item b { position: absolute; right: 5px; bottom: 1px; font-size: 18px; font-weight: 600; } .item.none { opacity: .4; } .item.on { background: var(--paint); } .item.on img { filter: invert(1) brightness(.2); } .item.on b { color: var(--ink); text-shadow: none; }
+  #rack { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(12, minmax(0, 66px)); gap: 4px; transition: opacity .3s; }
+  .slot { position: relative; height: 38px; padding: 5px 5px 3px 14px; background: var(--shade); } .slot canvas { width: 100%; height: 100%; object-fit: contain; display: block; } .slot kbd { position: absolute; left: 4px; top: 1px; font: inherit; font-size: 14px; }
+  .slot.on { background: var(--paint); } .slot.on canvas { filter: invert(1) brightness(.2); } .slot.on kbd { color: var(--ink); text-shadow: none; }
+  #gun { position: absolute; right: 28px; bottom: 26px; text-align: right; } #ammo { font-size: 66px; line-height: .85; font-weight: 600; font-variant-numeric: tabular-nums; } #ammo.low { color: var(--red); } #mag { font-size: 24px; margin-left: 8px; } #gun p { margin-top: 8px; } #gun p b { font-weight: 600; font-size: 21px; margin-right: 8px; }
+
+  #start { position: fixed; inset: 0; width: 100%; border: 0; color: var(--paint); font: inherit; text-align: left; background: linear-gradient(90deg, rgba(33, 29, 26, .9), rgba(33, 29, 26, .62) 55%, rgba(33, 29, 26, .2)); display: flex; flex-direction: column; justify-content: center; padding: 6vmin; gap: 10px; }
+  #start.ready { cursor: pointer; } #start:focus-visible { outline: 3px solid var(--red); outline-offset: -8px; }
+  #status { font-size: clamp(48px, 10vmin, 104px); line-height: .95; font-weight: 600; } #go { font-size: 26px; margin-bottom: 20px; }
+  #keys { display: grid; grid-template-columns: max-content max-content; gap: 5px 22px; font-size: 20px; } #keys b { font-weight: 600; }
+  @media (max-width: 1240px) { #rack { grid-template-columns: repeat(6, 52px); } .slot { height: 30px; padding-left: 13px; } }
+  @media (max-width: 820px) { #rack { display: none; } #life, #score { left: 14px; } #gun, #modes { right: 14px; } #hpbar { width: 150px; } #keys { font-size: 16px; } }
+  @media (max-height: 640px) { #keys { font-size: 16px; gap: 2px 18px; } #go { margin-bottom: 8px; } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="hurt"></div><div id="tags"></div><div id="nums"></div>
+  <div id="blocked"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><u></u></div>
+  <div id="hit"><svg viewBox="0 0 34 34" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8"/></svg></div>
+  <div id="score"><div><b id="wave"></b>Wave</div><div><b id="left"></b>Hostiles</div><div><b id="kills"></b>Kills</div></div>
+  <div id="modes"><span id="slow" hidden>Slow motion</span><span id="think" hidden>Showing enemy thinking</span></div>
+  <div id="life"><div id="bag"></div><div id="hp"></div><div id="hpbar"><i></i></div></div>
+  <div id="rack"></div>
+  <div id="gun"><div><span id="ammo"></span><span id="mag"></span></div><p><b id="w-name"></b><span id="w-cls"></span></p></div>
+  <div id="white"></div>
+  <div id="msg"><div id="banner"></div><div id="sub"></div></div>
+</div>
+<button id="start" disabled>
+  <span id="status">Loading</span><span id="go"></span>
+  <span id="keys">
+    <b>W A S D</b><span>Move, Shift to sprint</span>
+    <b>Mouse</b><span>Aim, left to fire, right to aim and see further</span>
+    <b>C or Space</b><span>Crouch behind cover; aim or fire to pop up</span>
+    <b>R</b><span>Reload</span>
+    <b>1 – =, wheel, Q</b><span>Change weapon, last weapon</span>
+    <b>Hold G, release</b><span>Aim and throw, right click to cancel</span>
+    <b>F</b><span>Next throwable: frag, smoke, stun, molotov</span>
+    <b>Tab</b><span>Show what the enemy is thinking</span>
+    <b>B, K, Esc</b><span>Slow motion, change character, pause and free the mouse</span>
+  </span>
+</button>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
