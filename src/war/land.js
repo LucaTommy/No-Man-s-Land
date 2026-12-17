@@ -118,13 +118,19 @@ function warGround(mat, splat) {
         vec2 gp=wPos.xz, mp=gp/vec2(${HX * 2}.,${HZ * 2}.)+.5; vec4 n0=texture2D(noiseT,gp*.0043), n1=texture2D(noiseT,gp*.031), n2=texture2D(noiseT,vec2(gp.x*.94+gp.y*.34,gp.y*.94-gp.x*.34)*.137+.37), n3=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*.53)*.5+texture2D(noiseT,vec2(gp.x*.8-gp.y*.6,gp.x*.6+gp.y*.8)*.197+.2)*.5; n3=clamp((n3-.5)*1.35+.5,0.,1.);
         vec4 sp=texture2D(splatT,mp+(n2.rg-.5)*vec2(.0011,.0014)); vec4 wx=texture2D(wallT,mp); vec2 wl=wx.rg; float steep=1.-smoothstep(.72,.93,normalize(vUp).y);
         vec3 dirt=vec3(.225,.165,.105)*(.62+.75*n3.r), lush=mix(vec3(.105,.135,.042),vec3(.155,.165,.06),n1.g), dry=mix(vec3(.235,.21,.095),vec3(.3,.25,.12),n2.r);
-        vec3 c=mix(lush,dry,smoothstep(.34,.72,n0.r*.62+n1.b*.38))*(.6+.75*n3.g); c=mix(c,dirt,smoothstep(.66,.78,n1.r+(n2.g-.5)*.35)*.55);
+        vec3 c=mix(lush,dry,smoothstep(.34,.72,n0.r*.62+n1.b*.38))*(.6+.75*n3.g); c=mix(c,dirt,smoothstep(.66,.78,n1.r+(n2.g-.5)*.35)*.55); vec3 g0=c;
         float fy=(wx.a*255.-128.)/40.; float row=gp.x*sin(fy)+gp.y*cos(fy); float fur=.5+.5*sin(row*3.4+(n2.g-.5)*1.4); vec3 field=mix(vec3(.2,.135,.075),vec3(.31,.235,.12),fur)*(.7+.55*n3.r); c=mix(c,field,smoothstep(.35,.6,sp.b));
         c=mix(c,dirt*vec3(.86,.8,.74),steep*.85);
         float mud=smoothstep(.22,.62,sp.a+(n2.r-.5)*.5); c=mix(c,vec3(.165,.12,.08)*(.5+.5*n3.r+.45*n2.b),mud);
         float rd=smoothstep(.3,.62,sp.r+(n2.g-.5)*.34); vec3 road=mix(vec3(.31,.245,.165),vec3(.23,.175,.115),n1.r)*(.68+.55*n3.r); 
         float off=abs(wx.b*255.-128.)/16., rut=exp(-pow((off-.86+(n2.r-.5)*.16)/.21,2.))*rd, green=rd*smoothstep(.5,.12,off+(n3.g-.5)*.75+(n2.b-.5)*.3); road*=1.-.42*rut; road=mix(road,vec3(.36,.31,.24)*(.6+.8*n3.b),smoothstep(.66,.74,n3.r)*.5); c=mix(c,road,rd); c=mix(c,mix(lush,dry,.45)*(.6+.75*n3.g),green*.72);
         float pv=smoothstep(.42,.58,sp.g+(n2.b-.5)*.16); if(pv>.01){ vec2 q=gp*2.6; q.x+=.5*mod(floor(q.y),2.); vec2 id=floor(q), f=fract(q)-.5; float st=texture2D(noiseT,(id+.5)/256.*7.).r, gap=smoothstep(.5,.36,max(abs(f.x),abs(f.y))); vec3 stone=mix(vec3(.16,.15,.14),vec3(.33,.3,.265),st)*(.78+.4*n2.r)*(.75+.35*n3.g); stone*=1.-.22*exp(-pow((off-.9)/.28,2.))*step(.01,rd+sp.g); c=mix(c,mix(vec3(.1,.085,.065),stone,gap),pv); }
+${MAP.city ? `{ float lot=smoothstep(.25,.55,sp.g), walk=smoothstep(.8,.95,sp.g);                       // the city: cracked concrete lots, pavement slabs, asphalt
+          vec3 conc=mix(vec3(.25,.24,.22),vec3(.18,.175,.16),n1.r)*(.72+.5*n3.g); conc=mix(conc,dirt*.8,smoothstep(.55,.78,n2.r+(n3.b-.5)*.5)*.55); vec3 cc=mix(g0,conc,lot);
+          vec2 sq=gp/1.6; vec2 fq=abs(fract(sq)-.5); float seam=smoothstep(.45,.5,max(fq.x,fq.y)); vec3 slab=mix(vec3(.4,.39,.37),vec3(.31,.3,.285),texture2D(noiseT,floor(sq)/256.*5.).r)*(.8+.3*n3.g); slab*=1.-.3*seam; cc=mix(cc,slab,walk);
+          float asf=smoothstep(.3,.62,sp.r+(n2.g-.5)*.2); vec3 asp=mix(vec3(.115,.115,.12),vec3(.155,.15,.145),n1.r)*(.78+.45*n3.r); asp=mix(asp,vec3(.08,.08,.085),smoothstep(.6,.7,n3.b)*.55);
+          float ln=exp(-pow((off-.2)/.07,2.))*step(.3,n2.r)*smoothstep(.2,.5,n1.g); asp=mix(asp,vec3(.58,.52,.3),ln*.75); cc=mix(cc,asp,asf);
+          cc=mix(cc,vec3(.16,.14,.12)*(.5+.6*n3.r+.4*n2.b),mud*.85); c=cc; rut=0.; }` : ''}
         c=mix(c,dirt*.9,smoothstep(.45,.95,wl.g+(n2.r-.5)*.5)*.7);
         open=0.; if(vDug.x+vDug.y>.004){                                                                           // dug out or blown open: raw earth and soot
           float rag=(n3.r-.5)*.5+(n2.b-.5)*.35; open=smoothstep(.36,.5,vDug.x+rag*vDug.x); float lip=smoothstep(.16,.4,vDug.x+rag*vDug.x)*(1.-open); vec4 n4=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*1.1)*.5+texture2D(noiseT,vec2(gp.x*.6-gp.y*.8,gp.x*.8+gp.y*.6)*.43)*.5;

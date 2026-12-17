@@ -26,6 +26,7 @@ import { makeRounds } from '../props.js';
 import { V, rand, damp, clamp, pick } from '../math.js';
 import { GUNS, LAUNCHERS, ALL, CLASSES, ARMIES, gunOfId } from './guns.js';
 import { WarMap, PLACES, BASES } from './map.js';
+import { MAP } from './maps/index.js';
 import { HX, HZ } from './land.js';
 import { WarWorld, Poles } from './world.js';
 import { LAST, Match } from './army.js';
@@ -58,12 +59,14 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#2b2622'); const camera = new THREE.PerspectiveCamera(20, 1, 24, 250), loader = new GLTFLoader(), audio = new AudioBus(); await Promise.all([300, 400, 500, 600].map((w) => document.fonts.load(`${w} 40px "Barlow Condensed"`)));
   let done = 0; const tick = (p) => p.then((r) => { status.textContent = `Loading ${Math.round((++done / (GUNS.length + 10)) * 100)}%`; return r; }), glb = (n) => tick(loader.loadAsync(`models/${n}.glb`));
+  const cityLoad = MAP.city ? glb('city') : Promise.resolve(null);
   const [men, pieces, shells, itemFile, knifeFile, cars, today, air, atlas, , ...gunFiles] = await Promise.all([glb(MODERN ? 'soldiers_modern' : 'soldiers'), glb('war'), glb('props'), glb('items'), glb('knives'), glb('vehicles'), MODERN ? glb('modern') : glb('planes'), glb('planes'), tick(new THREE.TextureLoader().loadAsync('fx/atlas.png')), tick(Promise.all([audio.load(), loadMoves()])), ...[...GUNS, LAUNCHERS[0]].map((g) => glb(`guns/${g.id}`))]);
   status.textContent = 'Building the battlefield'; await new Promise((r) => setTimeout(r, 30));
 
   // Two uniforms nobody can mix up: field grey and khaki.
   const CLOTH = { Soldier: { MI_35_GreenMedium: '#66737c', MI_34_GreenDark: '#3c464e', MI_09_BrownDarkest: '#4a5157' }, Infantry: { MI_35_GreenMedium: '#5d4a2c', MI_37_GreenLight: '#97794c', MI_10_BrownDark: '#73603f' } };
   men.scene.traverse((o) => { if (!o.isMesh) return; const dye = CLOTH[o.name.split('_')[0]] || CLOTH[o.parent.name]; if (!dye) return; const c = dye[o.material.name]; if (c) { o.material = o.material.clone(); o.material.color.set(c); } });
+  const city = await cityLoad; if (city) { for (const o of [...city.scene.children]) pieces.scene.add(o); const street = []; today.scene.traverse((o) => { if (o.name.startsWith('P_Car_City')) street.push(o); }); for (const o of street) pieces.scene.add(o.clone()); }
   const map = new WarMap(scene, pieces, cars); map.src.Brick = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.1)); map.build();
   const items = {}; itemFile.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; if (o.name.startsWith('P_')) items[o.name.slice(2)] = o; }); for (const k in items) items[k].position.set(0, 0, 0); items.Plate = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 0.025)); items.Charge = items.Grenade_Frag;
   const aniso = renderer.capabilities.getMaxAnisotropy(), part = (n) => (cars.scene.getObjectByName(n) || today.scene.getObjectByName(n)).clone(), gunOf = (id) => { const i = ALL.findIndex((g) => g.id === id); return new Gun(ALL[i], gunFiles[i], aniso); };
@@ -78,6 +81,19 @@ async function boot() {
   if (MODERN) { for (const t of [0, 1]) for (const k of ['kodiak', 'lancer', 'ranger', 'bastion']) url[`${k}_${t}`] = url[k]; Object.assign(url, { kodiak120: url.kodiak, ac30: url.lancer, twin35: url.bastion, coax762: url.hmg50, mini: url.wasp_0, chin30: url.hornet_0, gau25: url.viper }); }
   Object.assign(url, { bk37: url.stuka, hvar: url.thunderbolt, mg81: url.heinkel, kwk36: url.tiger, m3: url.sherman, browning_30: url.browning_50 });
   const { round, makeProps } = makeRounds(shells, items), fx = new FX(scene, atlas, { brass: round('ShellBrass', true), shotgun: round('ShellShotgun', true) }, audio), world = new WarWorld(scene, map, fx, audio, items, makeProps), mood = new Mood(scene, renderer, world.arena, fx, audio);
+  if (map.towers) {                                                     // towers: chips and dust when hit, smoke when hurt, and the fall
+    const P = fx.P, SM = () => 5 + ((Math.random() * 3) | 0), edge = (T, out = 0) => { const a = rand(0, 6.28), c = Math.cos(T.yaw), s = Math.sin(T.yaw), u = Math.cos(a) * (T.w / 2 + out), v = Math.sin(a) * (T.d / 2 + out); return V(T.x + u * c + v * s, T.y, T.z - u * s + v * c); };
+    map.towers.on = {
+      chip: (T, p, n) => { const dx = p.x - T.x, dz = p.z - T.z, l = Math.hypot(dx, dz) || 1; for (let i = 0; i < Math.min(14, 3 + n / 30); i++) world.walls.rubble.add('rock', p.clone(), V((dx / l) * rand(2, 7) + rand(-2, 2), rand(0, 5), (dz / l) * rand(2, 7) + rand(-2, 2)), rand(0.06, 0.22), [0.32, 0.31, 0.29]); for (let i = 0; i < 5; i++) P.add({ p: p.clone(), v: V(rand(-2, 2), rand(-0.5, 1.5), rand(-2, 2)), life: rand(1.5, 3), size: [1, rand(3, 5)], col: [0.55, 0.52, 0.48], alpha: 0.35, spr: SM(), drag: 1.6, fadeIn: 0.05, spin: rand(-0.5, 0.5) }); },
+      smoke: (T) => { const p = edge(T, 0.3); p.y += rand(0.35, 0.85) * T.h; P.add({ p, v: V(rand(-0.4, 0.4), rand(1.2, 2.4), rand(-0.4, 0.4)), life: rand(5, 9), size: [2, rand(6, 10)], col: [0.16, 0.15, 0.15], alpha: 0.3, spr: SM(), drag: 0.4, fadeIn: 0.4, spin: rand(-0.3, 0.3) }); if (T.hp < T.max * 0.3 && Math.random() < 0.3) P.add({ p: p.clone(), life: 0.4, size: [1.6, 2.6], col: [4, 1.8, 0.5], spr: 18, add: 1 }); },
+      start: (T) => { audio.play('tower_collapse', { at: V(T.x, T.y + 10, T.z) }); const me = world.eyes[0]; fx.shake = Math.min(1.4, fx.shake + 220 / (Math.hypot(me.x - T.x, me.z - T.z) + 60)); },
+      dust: (T, t, dt) => {
+        const top = Math.max(2, T.h * (1 - Math.min(1, t / 6.5))); let n = dt * (t < 7 ? 34 : 0); while (n-- > Math.random()) { const p = edge(T, rand(-1, 2)); p.y += rand(0, 4); const o = V(p.x - T.x, 0, p.z - T.z).normalize(); P.add({ p, v: o.multiplyScalar(rand(4, 13)).add(V(0, rand(0.5, 3.5), 0)), life: rand(5, 10), size: [rand(3, 6), rand(11, 20)], col: [0.52, 0.5, 0.46], alpha: 0.42, spr: SM(), drag: 0.85, fadeIn: 0.25, spin: rand(-0.3, 0.3) }); }
+        if (t < 5.5) { let k = dt * 12; while (k-- > Math.random()) { const p = edge(T, 0.5); p.y += rand(0.2, 1) * top; world.walls.rubble.add('rock', p, V(rand(-3, 3), rand(-2, 1), rand(-3, 3)), rand(0.08, 0.26), [0.27, 0.26, 0.24]); } if (Math.random() < dt * 8) { const p = V(T.x + rand(-T.w, T.w) * 0.4, T.y + top, T.z + rand(-T.d, T.d) * 0.4); P.add({ p, v: V(rand(-2, 2), rand(1, 4), rand(-2, 2)), life: rand(4, 8), size: [4, rand(10, 16)], col: [0.5, 0.48, 0.44], alpha: 0.38, spr: SM(), drag: 0.7, fadeIn: 0.2 }); } }
+      },
+      crush: (T) => world.crush(T),
+    };
+  }
   for (const s of mood.spots) s.l.visible = s.l.castShadow = false; mood.flashlight.visible = mood.flashlight.castShadow = false;                     // nobody carries a torch here, and every lamp costs time
   const A = Air.uniforms; A.land.value.set(HX, HZ); A.eye.value.w = 0; for (const l of A.lit.value) l.w = 0; mood.go('field', 0);
   const body = (skin) => { const c = new Character(men); c.setSkin(skin); scene.add(c.root); warm(c.root); return c; };

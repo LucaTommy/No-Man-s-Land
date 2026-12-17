@@ -108,8 +108,14 @@ export class WarWorld extends World {
   splash(p) { for (let i = 0; i < 5; i++) this.fx.P.add({ p: V(p.x, -0.6, p.z), v: V(rand(-0.6, 0.6), rand(1.5, 4), rand(-0.6, 0.6)), life: rand(0.3, 0.6), size: [0.06, 0.16], col: [0.6, 0.66, 0.7], alpha: 0.5, spr: 5, g: 9 }); }
 
   explode(p, o) {
-    super.explode(p, o); const by = o.by && this.who(o.by), me = this.rider?.(); if (me) this.fx.shake = Math.min(1.2, this.fx.shake + (9 * o.r) / 6.5 / (Math.hypot(me.x - p.x, me.z - p.z) + 7)); for (const m of this.motors || []) { if (!m.live || m === this.direct) continue; const d = m.reach(p), R = o.r * 0.75; if (d > R || Math.abs(p.y - m.pos.y) > 4 || (m.K.air && !m.up)) continue; const n = o.dmg * blastAt(d, R) * (m.K.tank ? 0.15 * (o.steel ? o.steel * 2.6 : 1) : 0.95) * (!o.by || this.foe(m, o.by) ? 1 : 0.25); if (n > 3) m.hurt(n, by, { id: o.id || 'frag', zone: 'blast' }); }
+    super.explode(p, o); this.map.towers?.blast(p, o); const by = o.by && this.who(o.by), me = this.rider?.(); if (me) this.fx.shake = Math.min(1.2, this.fx.shake + (9 * o.r) / 6.5 / (Math.hypot(me.x - p.x, me.z - p.z) + 7)); for (const m of this.motors || []) { if (!m.live || m === this.direct) continue; const d = m.reach(p), R = o.r * 0.75; if (d > R || Math.abs(p.y - m.pos.y) > 4 || (m.K.air && !m.up)) continue; const n = o.dmg * blastAt(d, R) * (m.K.tank ? 0.15 * (o.steel ? o.steel * 2.6 : 1) : 0.95) * (!o.by || this.foe(m, o.by) ? 1 : 0.25); if (n > 3) m.hurt(n, by, { id: o.id || 'frag', zone: 'blast' }); }
     for (const s of this.soldiers) { if (s.hidden || (s.f && !s.ride) || s.state !== 'alive' || (o.by && o.by.team === s.team)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < o.r) this.hooks.struck?.(s, o.dmg * clamp01(1.15 - d / o.r) * (s.ride ? 0.45 : 1), o.by, { id: o.id || 'frag', zone: 'blast' }); }
+  }
+  /** A tower falls: whoever stands under it or beside it is buried, whichever side they are on. The last to hit it is to blame. */
+  crush(T) {
+    const c = Math.cos(T.yaw), s = Math.sin(T.yaw), off = (x, z) => { const dx = x - T.x, dz = z - T.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - T.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - T.d / 2)); }, by = T.by && this.who(T.by), info = { id: 'collapse', zone: 'blast' };
+    for (const s2 of this.soldiers) { if (s2.hidden || s2.state !== 'alive') continue; const d = off(s2.pos.x, s2.pos.z); if (d < 7) this.hooks.struck?.(s2, d < 2 ? 900 : 900 * (1 - d / 7), T.by, info); }
+    for (const m of this.motors || []) { if (!m.live || (m.K.air && m.up)) continue; const d = off(m.pos.x, m.pos.z); if (d < 6) m.hurt(d < 1.5 ? 4000 : 2500 * (1 - d / 6), by, info); }
   }
   /** Fences, crates and sandbags come apart. */
   shatter(P, K, from) {

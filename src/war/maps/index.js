@@ -1,11 +1,13 @@
 import oldTown from './old-town.json';
+import meridian from './port-meridian.json';
+import { MODERN } from '../era.js';
 
 // Every battlefield is one file in this folder: where the places, roads, river and trenches are, and what stands there. README.md
 // explains the fields. One map is loaded with the page; ?map=<id> in the address picks another one.
 
-export const MAPS = { [oldTown.id]: oldTown };
+export const MAPS = { [oldTown.id]: oldTown, [meridian.id]: meridian };
 let want = null; try { want = new URLSearchParams(globalThis.location?.search || '').get('map'); } catch { /* no address: the first map */ }
-export const MAP = MAPS[want] || oldTown;
+export const MAP = MAPS[want] || (MODERN ? meridian : oldTown);          // the modern war is fought in the city
 
 /** Says what is wrong with a map file, in words, before anything is built from it. */
 export function check(M, pieces) {
