@@ -46,7 +46,7 @@ Object.assign(ARMS, {
   kodiak120: { id: 'kodiak120', name: '120 mm cannon', cls: 'Cannon', speed: 300, dmg: 420, blast: [6.8, 270], crater: 'shell', load: 5.5, carry: 32, kick: 1.2, heavy: true, flash: 3.2 },
   ac30: { id: 'ac30', name: '30 mm autocannon', cls: 'Cannon', mode: 'auto', rpm: 220, mag: 20, speed: 320, dmg: 95, blast: [2.6, 80], crater: 'rocket', load: 4.5, carry: 200, kick: 0.22, heavy: true, flash: 1.6 },
   coax762: { ...MG, id: 'coax762', name: 'Coaxial gun', rpm: 750, mag: 100, carry: 800, load: 3.4, dmg: 26, speed: 300, falloff: 60, spread: 0.5 },
-  twin35: { ...MG, id: 'twin35', name: 'Twin 35 mm', mode: 'auto', rpm: 550, mag: 40, carry: 640, load: 4, dmg: 50, air: 30, speed: 400, falloff: 260, spread: 0.4, flash: 1.8, puff: true, light: true, kick: 0.08 },
+  twin35: { ...MG, id: 'twin35', name: 'Twin 35 mm', mode: 'auto', rpm: 550, mag: 40, carry: 640, load: 4, dmg: 50, air: 30, speed: 560, falloff: 420, reach: 480, fuse: 0.95, spread: 0.4, flash: 1.8, puff: true, light: true, kick: 0.08 },
   hmg50: { ...MG, id: 'hmg50', name: 'Heavy machine gun', rpm: 520, mag: 80, carry: 560, load: 4, dmg: 44, speed: 320, falloff: 75, spread: 0.45 },
 });
 ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };

@@ -25,7 +25,7 @@ CARS = ['Car_019', 'Car_024', 'Car_029', 'Car_040']
 VEHICLES = {'Kodiak': TANK, 'Lancer': IFV, 'Ranger': SUV}
 # Aircraft: the nose is +x in the library; the middle of the box goes to the origin. A helicopter's rotor is cut off to spin.
 AIR = {'Viper': dict(obj='Aircraft_015', fix=90), 'Krait': dict(obj='Aircraft_031'), 'Hornet': dict(obj='Aircraft_020', rotor=.35, fix=180),
-       'Falcon': dict(obj='Aircraft_010'), 'Wraith': dict(obj='Aircraft_018', fix=-60), 'Wasp': dict(obj='Aircraft_030', rotor=.3, fix=180)}   # fix: what the search above gets wrong, checked by eye
+       'Falcon': dict(obj='Aircraft_010'), 'Wraith': dict(obj='Aircraft_018', fix=-60), 'Wasp': dict(obj='Aircraft_030', rotor=.3, fix=180, blades=(1.15, 6.4), hub=(0, 1.25))}     # the Wasp's tail fin is as high as its hub: the hub is given   # fix: what the search above gets wrong, checked by eye
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -93,6 +93,16 @@ def split(me, test, strict=False):
     return a
 
 DONE = []
+def joined(a, b):
+    """Mesh b added into mesh a (same materials, in order)."""
+    bm = bmesh.new(); bm.from_mesh(a); n = len(a.materials); idx = {i: i for i in range(len(b.materials))}
+    for i, m in enumerate(b.materials):
+        if m.name in [x.name for x in a.materials]: idx[i] = [x.name for x in a.materials].index(m.name)
+        else: a.materials.append(m); idx[i] = len(a.materials) - 1
+    t = bmesh.new(); t.from_mesh(b)
+    for f in t.faces: f.material_index = idx.get(f.material_index, 0)
+    t.to_mesh(b); t.free(); bm.from_mesh(b); bm.to_mesh(a); bm.free(); return a
+
 def put(name, me, at=(0, 0, 0)):
     me = me.copy(); me.transform(Matrix.Translation(-Vector(at))); o = bpy.data.objects.new(name, me); o.location = at; scene.collection.objects.link(o); DONE.append(o); return o
 
@@ -148,8 +158,30 @@ for name, A in AIR.items():
     M = Matrix.Translation(-mid) @ R @ o.matrix_world.inverted()       # the plane's own frame, nose to +y
     RED[0] = A.get('red', False); me = baked(o, M); RED[0] = False; print('AIR', name, [round(max(v.co[k] for v in me.vertices) - min(v.co[k] for v in me.vertices), 1) for k in range(3)])
     if 'rotor' in A:
-        top = max(v.co.z for v in me.vertices); ro = split(me, lambda c: c.z > top - A['rotor'], True); vs = [v.co for v in ro.vertices]
-        hub = ((min(v.x for v in vs) + max(v.x for v in vs)) / 2, (min(v.y for v in vs) + max(v.y for v in vs)) / 2, min(v.z for v in vs)); print('ROTOR', name, [round(h, 2) for h in hub], 'radius', round(max(Vector((v.x - hub[0], v.y - hub[1])).length for v in vs), 2))
+        top = max(v.co.z for v in me.vertices); H = A.get('hub'); ro = split(me, lambda c: c.z > top - A['rotor'] and (not H or math.hypot(c.x - H[0], c.y - H[1]) < 1.2), True); vs = [v.co for v in ro.vertices]
+        c = Vector(((min(v.x for v in vs) + max(v.x for v in vs)) / 2, (min(v.y for v in vs) + max(v.y for v in vs)) / 2, 0))
+        for i in range(4000):                                     # the blade tips sit on one circle: its middle is the hub, not the middle of the box
+            far = max(vs, key=lambda v: (v.x - c.x) ** 2 + (v.y - c.y) ** 2); c.x += (far.x - c.x) / (i + 2); c.y += (far.y - c.y) / (i + 2)
+        print('ROTOR BOX', name, [round((min(v.x for v in vs) + max(v.x for v in vs)) / 2, 2), round((min(v.y for v in vs) + max(v.y for v in vs)) / 2, 2)])
+        hub = (H[0], H[1], min(v.z for v in vs)) if H else (c.x, c.y, min(v.z for v in vs)); print('ROTOR', name, [round(h, 2) for h in hub], 'radius', round(max(Vector((v.x - hub[0], v.y - hub[1])).length for v in vs), 2))
+        if 'blades' in A:                                          # the blades sit lower than the cap: take them too, but nothing past their reach (the tail fin)
+            zb, rb = A['blades']; fin = lambda c: abs(c.x - hub[0]) < 1.9 and abs(c.y - hub[1]) > 3.6       # straight back along the boom: the tail fin, not a blade
+            bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); seen = set(); pick = set()
+            for f in bm.faces:                                           # whole pieces: a blade is one piece, high up, reaching far from the hub
+                if f.index in seen: continue
+                isle, todo = [], [f]; seen.add(f.index)
+                while todo:
+                    g = todo.pop(); isle.append(g)
+                    for e in g.edges:
+                        for h in e.link_faces:
+                            if h.index not in seen: seen.add(h.index); todo.append(h)
+                vz = [v.co.z for g in isle for v in g.verts]; dd = [math.hypot(v.co.x - hub[0], v.co.y - hub[1]) for g in isle for v in g.verts]
+                c = sum((g.calc_center_median() for g in isle), Vector()) / len(isle)
+                if min(vz) > zb and max(dd) > 2.5 and max(dd) < rb and not fin(c): pick.update(g.index for g in isle)
+            bm.free(); keyset = pick; pos = {}
+            for p in me.polygons: pos[tuple(round(x, 5) for x in p.center)] = p.index in keyset
+            bl = split(me, lambda c: pos.get(tuple(round(x, 5) for x in c), False), False); ro = joined(ro, bl)
+            ro2 = split(ro, lambda c: fin(c), False); me = joined(me, ro2); vs = [v.co for v in ro.vertices]; print('BLADES', name, len(ro.polygons), 'radius', round(max(math.hypot(v.x - hub[0], v.y - hub[1]) for v in vs), 2))
         put(f'{name}_Rotor', ro, hub)
     put(f'{name}_Hull', me)
 

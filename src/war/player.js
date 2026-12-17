@@ -10,7 +10,7 @@ import { Hands, WAIT } from './hands.js';
 import { Guide, GRIP, gripOf } from '../pad.js';
 
 /** How close and how far the camera can be: it depends on what you hold or drive. A scope sees furthest. */
-const lensOf = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.heli ? [64, 140] : v.K.air ? (v.K.job === 'bomber' ? [105, 215] : [85, 190]) : v.K.still ? [85, 170] : v.K.tank ? [46, 98] : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
+const lensOf = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.heli ? [64, 140] : v.K.air ? (v.K.job === 'bomber' ? [105, 215] : [85, 190]) : v.K.still || v.K.aa ? [85, 170] : v.K.tank ? [46, 98] : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
 const GUN_Y = 1.3;
 export { WAIT };
 
@@ -26,7 +26,7 @@ export class WarPlayer extends Hands {
   /** Planes are far away and quick: pointing near one is enough, and the guns aim ahead of it. */
   flyer(input, W, H) {
     const f = this.f, v = this.s?.ride, seat = v?.K.seats[this.s.seat]; this.pip = null; if (v?.K.tank && !v.K.aa && seat.role === 'drive') return false; const D = !v ? f.def.arm || f.def : seat.role === 'drive' ? (v.gun || v.cannon)?.D : v.arms[this.s.seat]?.D || f.def; if (!D || D.melee) return false;
-    const from = v ? (seat.role === 'drive' ? v.pos : v.mounts[this.s.seat].p) : f.chest, far = v?.K.air && !v.K.chute ? 250 : v ? 190 : 120, near = (v?.K.air ? 105 : v ? 85 : 44) * (H / 810), L = V(); let best = null, bd = near; const px = (p) => { const q = L.copy(p).project(this.camera); return Math.hypot((q.x * 0.5 + 0.5) * W - input.x, (0.5 - q.y * 0.5) * H - input.y); };
+    const from = v ? (seat.role === 'drive' ? v.pos : v.mounts[this.s.seat].p) : f.chest, far = v?.K.air && !v.K.chute ? 250 : v?.K.aa ? 480 : v ? 190 : 120, near = (v?.K.air ? 105 : v ? 85 : 44) * (H / 810), L = V(); let best = null, bd = near; const px = (p) => { const q = L.copy(p).project(this.camera); return Math.hypot((q.x * 0.5 + 0.5) * W - input.x, (0.5 - q.y * 0.5) * H - input.y); };
     for (const m of this.world.planes || []) { if (!m.shown || m === v || m.side === f.team || m.side === null || from.distanceTo(m.pos) > far) continue; const at = lead(from, m, D.speed || 250, V()), d = Math.min(px(m.pos), px(at)) - (m === this.was_ ? 25 : 0); if (d < bd) { bd = d; best = { m, at }; } } this.was_ = best?.m; if (!best) return false; this.mark = best.m; this.pip = best.at; this.cursor.copy(best.at); return true;
   }
   aim(input, W, H) {

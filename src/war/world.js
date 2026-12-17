@@ -43,7 +43,7 @@ export class WarWorld extends World {
   // --- bullets -----------------------------------------------------------------------------------------------------------
   /** A round leaves the barrel. It falls on the way, so it starts out a little high: it lands where the gun was pointed. */
   fly(by, muzzle, from, d, D, at = by.aimPoint || by.want, skip = null) {
-    const v = D.speed || 200, l = at ? Math.min(160, at.distanceTo(from)) : 30; d = d.clone(); d.y += (0.5 * DROP * l) / (v * v); d.normalize();
+    const v = D.speed || 200, l = at ? Math.min(D.reach || 160, at.distanceTo(from)) : 30; d = d.clone(); d.y += (0.5 * DROP * l) / (v * v); d.normalize();
     this.bullets.push({ p: from.clone(), v: d.multiplyScalar(v), by, D, t: 0, far: 0, from: muzzle.clone(), col: ARMIES[by.team].tracer, skip, w: D.blast ? (D.rocket ? 1.4 : 3.2) : D.scope ? 1.7 : D.cls === 'Pistol' ? 0.9 : 1.15 });
   }
   fly1(b, dt) {
@@ -90,7 +90,7 @@ export class WarWorld extends World {
   clang(b, d, hit, drop) { const m = hit.motor; this.fx.hitWall(hit.point, hit.normal, d, 0.7, true); this.audio.play(m.K.tank ? 'ricochet_small' : 'impact_metal', { at: hit.point, vol: 0.7 }); if (!this.foe(m, b.by)) return; const n = m.struck(d, { ...b.D, dmg: b.D.dmg * drop }, this.who(b.by)); if (b.by.person && n) this.told(b.by, hit.point, n, 'motor', !m.live); }
   /** Shells of an anti-aircraft gun burst when they come close enough: a black cloud that hangs in the sky. */
   fuse(b, head, d, go, hit) {
-    let near = hit.motor?.K.air ? hit.motor : null, k = near ? go : 0; if (!near) for (const m of this.planes || []) { if (!m.shown || m.side === b.by.team || m.rolling) continue; a.copy(m.pos).sub(b.p); const s = clamp(a.dot(d), 0, go), q = a.addScaledVector(d, -s).length(); if (q < 4.2 && s < go) { near = m; k = s; break; } } const old = b.t > 0.62 && hit.kind === 'none' && b.p.y > terrain.base(clamp(b.p.x, 2 - HX, HX - 2), clamp(b.p.z, 2 - HZ, HZ - 2)) + 12; if (!near && !old) return false;
+    let near = hit.motor?.K.air ? hit.motor : null, k = near ? go : 0; if (!near) for (const m of this.planes || []) { if (!m.shown || m.side === b.by.team || m.rolling) continue; a.copy(m.pos).sub(b.p); const s = clamp(a.dot(d), 0, go), q = a.addScaledVector(d, -s).length(); if (q < 4.2 && s < go) { near = m; k = s; break; } } const old = b.t > (b.D.fuse || 0.62) && hit.kind === 'none' && b.p.y > terrain.base(clamp(b.p.x, 2 - HX, HX - 2), clamp(b.p.z, 2 - HZ, HZ - 2)) + 12; if (!near && !old) return false;
     const p = b.p.clone().addScaledVector(d, near ? k : go); if (near) { near.struck(d, near === hit.motor ? b.D : { ...b.D, air: b.D.air * 0.55 }, this.who(b.by)); if (b.by.person) this.told(b.by, p, b.D.air, 'motor', !near.live); } this.cloud(p); return true;
   }
   cloud(p) { const P = this.fx.P; P.add({ p: p.clone(), life: 0.09, size: [1.6, 2.4], col: [6, 3.2, 1.1], spr: 18, add: 1 }); for (let i = 0; i < 5; i++) P.add({ p: p.clone(), v: V(rand(-1.6, 1.6), rand(-1.2, 1.6), rand(-1.6, 1.6)), life: rand(1.6, 3.4), size: [0.5, rand(1.5, 2.6)], col: [0.07, 0.065, 0.06], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 2.4, spin: rand(-0.5, 0.5) }); this.audio.play('flak_burst', { at: p, near: 0.35 }); }
