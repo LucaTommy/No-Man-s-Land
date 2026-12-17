@@ -81,15 +81,23 @@ function normLoop(b, ev) {
   return { b, gain: Math.min(16, (LEVEL[ev] ?? 0.16) / (rms || 1), 0.9 / pk) };
 }
 
+/** Where the separate bangs in a recording begin, from its loudness in steps of 5 ms. */
+export function bangs(e, pk) {
+  const s = e.map((v, i) => (v + (e[i - 1] ?? v) + (e[i + 1] ?? v)) / 3), at = []; let low = 0;
+  for (let i = 0; i < s.length; i++) { if (s[i] < low) low = s[i]; if (s[i] > pk * 0.33 && s[i] > low * 2.1 + pk * 0.03 && i - (at[at.length - 1] ?? -99) > 10) { at.push(i); low = 9; i += 3; } }
+  return at;
+}
+
 /** Finds the useful part of a recording: skips the lead-in, isolates one shot when a gun file holds a burst, evens out the level. */
 function trim(b, ev) {
   const c = b.getChannelData(0), n = Math.round(b.sampleRate * 0.005), N = Math.floor(c.length / n), e = new Float32Array(N), q = new Float32Array(N);
   for (let i = 0; i < N; i++) { let m = 0, s = 0; for (let j = i * n; j < (i + 1) * n; j++) { const a = Math.abs(c[j]); if (a > m) m = a; s += a * a; } e[i] = m; q[i] = s / n; }
   const pk = Math.max(...e); if (!(pk > 0.001)) return null; let end = N; while (end > 1 && e[end - 1] < pk * 0.02) end--;
   let hit = e.findIndex((v) => v > pk * 0.5), reach = HANDLING.test(ev) ? 8 : 16;
-  if (/_shot$/.test(ev)) {                                    // four or more evenly loud attacks means a burst: keep the last, it has the natural tail
-    const at = []; for (let i = 1; i < N; i++) if (e[i] > pk * 0.5 && i - (at[at.length - 1] ?? -99) > 13 && e[i] > 2 * Math.min(...e.subarray(Math.max(0, i - 10), i))) at.push(i);
-    if (at.length >= 4) { hit = at[at.length - 1]; reach = 1; }
+  if (/_shot$|^fighter_guns/.test(ev)) {                      // one pull, one bang: three or more bangs are a burst, keep the last, it has the natural tail
+    const at = bangs(e, pk), full = at.filter((i) => Math.max(...e.subarray(i, i + 6)) > pk * 0.6), big = /^(tiger|sherman|bk37|flak)/.test(ev);
+    if (at.length > 1 && at[1] - at[0] > 34) { if (!big) end = Math.min(end, at[1] - 3); }                // the second bang comes long after the first: stop before it
+    else if (at.length >= 3 && !big) { hit = full[full.length - 1] ?? hit; reach = 1; }
   }
   let from = hit; while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
   if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : 100));
@@ -103,7 +111,7 @@ export class AudioBus {
   async load() {
     const get = (bank, key, url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => (bank[key] = bank[key] || []).push(b)).catch(() => {});
     const jobs = []; for (const k in FILES) for (const f of FILES[k]) jobs.push(get(this.raw, k, `sfx/${f}.ogg`));
-    this.rawMine = {}; for (const p in CUSTOM) jobs.push(get(this.rawMine, p.split('/').pop().replace(/\.\w+$/, '').replace(/[_-]?\d+$/, '').toLowerCase(), CUSTOM[p]));
+    this.rawMine = {}; for (const p in CUSTOM) jobs.push(get(this.rawMine, p.split('/').pop().replace(/\.\w+$/, '').replace(/[_-]?\d+$/, '').toLowerCase().replace(/^single_/, '').replace('footstep_concrete', 'footstep'), CUSTOM[p]));
     await Promise.all(jobs);
   }
 

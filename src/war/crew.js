@@ -20,6 +20,13 @@ export class Crew {
   /** Free view from this vehicle to a point, or to another vehicle. */
   sees(p, other = null) { const S = this.m.map.solids; S.skip = this.m; S.skip2 = other; const ok = S.clear(eye.copy(this.m.chest).setY(this.m.pos.y + (this.m.K.tank ? 2.3 : 1.6)), p, true); S.skip = S.skip2 = null; return ok; }
 
+  /** Would the crew notice it? They look where the turret and the hull point; behind them only what is close, what fires, or what they already fight. */
+  get hitter() { const b = this.m.by; return b?.ride || b; }
+  notice(o, l) {
+    const m = this.m, man = o.K ? o.people.some((s) => s.human) : o.human; if (man && !m.K.air && !o.K?.air && !m.M.fair(m.pos)) return false;
+    if (m.far || o === this.foe || l < 20 || m.K.air || this.now - o.fired < 2 || (o === this.hitter && this.now - m.hot < 6) || (o.K && this.now - o.seen[m.side] < 1.5)) return true; const a = Math.atan2(-(o.pos.x - m.pos.x), -(o.pos.z - m.pos.z)); return Math.abs(wrap(a - m.yaw)) < 1.1 || (m.K.tank && Math.abs(wrap(a - m.yaw - m.ty)) < 0.9);
+  }
+
   // --- where to ------------------------------------------------------------------------------------------------------------
   choose(d) {
     const m = this.m, M = m.M, F = m.map.field, T = d.team, foe = 1 - T, me = M.me, mine = M.owned(T).length; let best = null, bs = -1e9;
@@ -31,14 +38,15 @@ export class Crew {
   plan(d) {
     const m = this.m, M = m.M, K = m.K, g = this.goal; this.age += 0.7; if (!g || this.age > 70 || (g.owner === d.team && !g.near[1 - d.team] && Math.abs(g.hold) >= 1 && this.there > (K.tank ? 8 : 3))) this.choose(d);
     if (!M.over && m.health < (K.tank ? 0.13 : 0.22) && M.now - m.hot < 2 && Math.random() < 0.3) { for (const s of m.people) if (!s.human) m.out(s); return; }
-    if (K.tank) { if (m.health < 0.34) this.mend = true; else if (m.health > 0.82) this.mend = false; }
+    // Repairs: at once when it is bad, and also for smaller damage when nobody is about. Never while somebody is shooting at them.
+    const quiet = M.now - m.hot > 7 && !this.foe; if (!K.still && !K.air) { if (m.health < (K.tank ? 0.34 : 0.3) || (quiet && m.health < 0.72)) this.mend = true; else if (m.health > (quiet ? 0.97 : 0.82)) this.mend = false; }
     this.look(d);
   }
   /** Tanks first, then people on foot. */
   look(d) {
     const m = this.m, M = m.M, T = d.team; let best = null, bs = 1e9; if (!m.K.tank) return;
-    for (const v of m.fleet.list) { if (v === m || !v.live || v.K.air || v.side !== 1 - T) continue; const l = flat(v.pos, m.pos), s = l * (v.K.tank ? 0.5 : 0.75) - (v === this.foe ? 12 : 0); if (l < 92 && s < bs && (m.far || this.sees(v.chest, v))) { bs = s; best = v; } }
-    const near = []; for (const e of M.armies[1 - T]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos); if (l < (e.human ? 44 : 56)) near.push([l - (e === this.foe ? 10 : 0) - (e.cls === 'assault' ? 5 : 0), e]); }
+    for (const v of m.fleet.list) { if (v === m || !v.live || v.K.air || v.side !== 1 - T) continue; const l = flat(v.pos, m.pos), s = l * (v.K.tank ? 0.5 : 0.75) - (v === this.foe ? 12 : 0); if (l < 80 && s < bs && this.notice(v, l) && (m.far || this.sees(v.chest, v))) { bs = s; best = v; } }
+    const near = []; for (const e of M.armies[1 - T]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos); if (l < (e.human ? 44 : 56) && this.notice(e, l)) near.push([l - (e === this.foe ? 10 : 0) - (e.cls === 'assault' ? 5 : 0), e]); }
     near.sort((a, b) => a[0] - b[0]); for (let i = 0, n = 0; i < near.length && n < 4; i++, n++) { if (near[i][0] >= bs) break; const e = near[i][1]; if (m.far || this.sees(e.chest, e.ride)) { best = e; break; } }
     if (best !== this.foe) { this.foe = best; this.since = this.now; this.shots = 0; this.wait = rand(0.6, 1.5) * (best?.human ? 1.5 : 1); this.errT = 0; }
   }
@@ -46,7 +54,8 @@ export class Crew {
   drive(d, dt) {
     const m = this.m, K = m.K, I = m.I, M = m.M, F = m.map.field, p = m.pos; if ((this.think -= dt) < 0) { this.think = rand(0.5, 0.9); this.plan(d); if (!m.driver) return; } I.mx = I.mz = 0; I.fire = I.mg = I.fix = false; I.face = null; I.fwd = true; if (M.over) return;
     const G = this.goal, foe = this.foe, l = foe ? flat(foe.pos, p) : 999, calm = this.now - m.hot > 3.5, off = G ? flat(G, p) : 999; let go = !!G, push = 1;
-    if (this.mend) { if (calm) { go = false; I.fix = true; } else if (foe) { I.fwd = false; const k = 1 / (l || 1); I.mx = (p.x - foe.pos.x) * k; I.mz = (p.z - foe.pos.z) * k; go = false; } }
+    if (M.now - (m.tended ?? -9) < 0.6 && calm && !(foe?.K?.tank)) go = false;
+    else if (this.mend) { if (calm && !(foe && l < 45 && this.sees(foe.chest, foe.K ? foe : foe.ride))) { go = false; I.fix = true; } else if (foe) { I.fwd = false; const k = 1 / (l || 1); I.mx = (p.x - foe.pos.x) * k; I.mz = (p.z - foe.pos.z) * k; go = false; } }
     else if (K.tank && foe?.K?.tank && l < 66) { this.pause += dt; go = this.pause > 7; if (this.pause > 10) this.pause = 0; if (!go) I.face = foe.pos; }        // tank against tank: stand, show the front, move on now and then
     else if (K.tank && foe && l < 24) { go = false; I.face = foe.pos; }
     if (go && off < (K.tank ? 15 : 8)) { go = false; this.there += dt; if (K.tank && foe) I.face = foe.pos; if (!K.tank) this.arrive(d); } else if (go && K.tank && foe && l < 45) push = 0.55;
@@ -69,7 +78,7 @@ export class Crew {
 
   // --- the cannon ------------------------------------------------------------------------------------------------------------
   shoot(d, dt, l) {
-    const m = this.m, I = m.I, M = m.M, foe = this.foe, G = m.cannon; if (!foe || (foe.K ? !foe.live : !foe.alive || foe.hidden)) { this.foe = null; const a = m.yaw + Math.sin(this.now * 0.35 + m.i) * 0.5; m.aim.set(m.pos.x - Math.sin(a) * 40, m.pos.y + 1.8, m.pos.z - Math.cos(a) * 40); return; }
+    const m = this.m, I = m.I, M = m.M, foe = this.foe, G = m.cannon; if (!foe || (foe.K ? !foe.live : !foe.alive || foe.hidden)) { this.foe = null; const b = this.hitter, hit = b?.pos && this.now - m.hot < 5, a = hit ? Math.atan2(-(b.pos.x - m.pos.x), -(b.pos.z - m.pos.z)) : m.yaw + Math.sin(this.now * 0.35 + m.i) * 0.9; m.aim.set(m.pos.x - Math.sin(a) * 40, m.pos.y + 1.8, m.pos.z - Math.cos(a) * 40); return; }
     this.wait -= dt; if (m.far) { this.dice(d, foe, G, l); return; }
     const tank = !!foe.K, man = !tank && foe.human, full = G.ready; if ((this.errT -= dt) < 0) { this.errT = rand(0.9, 1.7); const k = l * (0.014 + 0.026 * (1 - d.skill)) * (this.shots ? 1 : 1.7) * (man || (tank && foe.driver?.human) ? 1.35 : 1) + 0.15; this.err.set(rand(-k, k), rand(-k, k) * 0.16, rand(-k, k)); }
     at.copy(foe.pos).setY(foe.pos.y + (tank ? 1.15 : full ? 0.35 : 1.1)).addScaledVector(foe.vel, l / (full ? G.D.speed : 270)).addScaledVector(this.err, full ? 1 : 0.6); m.aim.copy(at);
@@ -86,7 +95,7 @@ export class Crew {
   gun(s, i, dt) {
     const m = this.m, M = m.M, g = this.guns[i], w = m.mounts[i], S = m.K.seats[i], R = S.role === 'ride' ? 38 : 56; w.fire = false; if (M.over) return;
     if ((g.look -= dt) < 0) {
-      g.look = rand(0.3, 0.55); let best = null, bd = R; for (const e of M.armies[1 - s.team]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos) * (e === g.foe ? 0.8 : 1) + (e.human ? 4 : 0); if (l < bd && l > 2 && (m.far || this.sees(e.chest, e.ride))) { bd = l; best = e; } } const A = m.K.still ? 165 : m.K.air ? 105 : 78; for (const v of m.fleet.list) { if (!v.K.air || !v.shown || v.side !== 1 - s.team) continue; const l = flat(v.pos, m.pos); if (l < A && (m.K.still || l < bd + 25) && (m.K.air || m.far || this.sees(v.pos))) { const k = (m.K.still ? l * 0.2 : l) - (v === g.foe ? 8 : 0); if (k < bd) { bd = k; best = v; } } } if (best !== g.foe) { g.rest = rand(0.3, 0.8); g.errT = 0; } g.foe = best; s.foe = best;
+      g.look = rand(0.3, 0.55); let best = null, bd = R; for (const e of M.armies[1 - s.team]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos) * (e === g.foe ? 0.8 : 1) + (e.human ? 4 : 0); if (l < bd && l > 2 && (!e.human || m.K.air || e.ride?.K.air || M.fair(m.pos)) && (m.far || this.sees(e.chest, e.ride))) { bd = l; best = e; } } const A = m.K.still ? 165 : m.K.air ? 105 : 78; for (const v of m.fleet.list) { if (!v.K.air || !v.shown || v.side !== 1 - s.team) continue; const l = flat(v.pos, m.pos); if (l < A && (m.K.still || l < bd + 25) && (m.K.air || m.far || this.sees(v.pos))) { const k = (m.K.still ? l * 0.2 : l) - (v === g.foe ? 8 : 0); if (k < bd) { bd = k; best = v; } } } if (best !== g.foe) { g.rest = rand(0.3, 0.8); g.errT = 0; } g.foe = best; s.foe = best;
       if (best && m.far) { s.fired = this.now; if (best.K) { if (Math.random() < 0.1 + 0.2 * s.skill) best.hurt(rand(12, m.K.still ? 46 : 24), s, { id: m.arms[i]?.D.id || s.gun.id }); } else if (Math.random() < 0.06 + s.skill * 0.07) M.hurt(best, rand(25, 60), s, { id: (S.arm && m.arms[i].D.id) || s.gun.id, zone: 'body' }); }
     }
     const e = g.foe; if (!e?.alive) { const a = m.yaw + Math.sin(this.now * 0.5 + i * 2) * 1.3 + (i === 2 ? -0.6 : 0); w.at.set(w.p.x - Math.sin(a) * 20, w.p.y, w.p.z - Math.cos(a) * 20); return; } if (m.far) return;

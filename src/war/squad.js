@@ -55,7 +55,7 @@ export class Tactics {
       return;
     }
     // You are taking your time, or busy somewhere: two of them take the next flag.
-    if (now - (this.hot || -99) > 8 && this.still > 16 && goal && !here && goal[1] < 150 && goal[1] > 25 && men.length >= 3 && !has('raid').length && now - (this.raid || -99) > 40) { this.raid = now; const two = free.filter((s) => s.cls !== 'medic').sort((a, b) => b.nerve - a.nerve).slice(0, 2); for (const s of two) this.give(s, 'raid', goal[0], 100, { g: goal[0] }); this.say(two[0], 'raid', goal[0]); if (two.length) return; }
+    if (now - (this.hot || -99) > 8 && this.still > 16 && goal && !here && goal[1] < 150 && goal[1] > 25 && men.length >= 3 && !has('raid').length && now - (this.raid || -99) > 40) { this.raid = now; const two = free.filter((s) => s.cls !== 'medic' && !s.steve).sort((a, b) => b.nerve - a.nerve).slice(0, 2); for (const s of two) this.give(s, 'raid', goal[0], 100, { g: goal[0] }); this.say(two[0], 'raid', goal[0]); if (two.length) return; }
     for (const s of free) {
       if (s.job) continue; const n = (k) => has(k).length;
       if (here && this.still > 1) {                                           // at a flag: everybody takes a corner and looks out

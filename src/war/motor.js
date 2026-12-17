@@ -188,6 +188,9 @@ export class Motor {
     const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34; this.fixing = false; if (this.hp < this.K.hp) { if (slow && base) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { this.mend((this.K.tank ? 42 : 24) * dt); this.fixing = true; } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
     if (base && slow && (this.store = (this.store || 0) - dt) < 0) { this.store = 4; if ((this.cannon && this.cannon.left < this.cannon.D.carry) || this.arms.some((g) => g && g.left < g.D.carry) || (this.K.tank && this.puffs < 2)) { this.stock(); this.fleet.on.stock?.(this); } }
   }
+  /** Somebody with tools works on it from outside: support is quicker than a medic. Says whether there was anything to do. */
+  hurtFor(s) { return this.live && !this.K.air && this.hp < this.K.hp && (this.side ?? this.home) === s.team && Math.abs(this.v) < 1.2; }
+  tend(s, dt) { if (!this.hurtFor(s)) return false; this.mend((this.K.tank ? 36 : 22) * (s.cls === 'support' ? 1 : 0.65) * dt); this.tended = this.M.now; s.wrench = (s.wrench || 0) + dt; if (s.wrench > 3) { s.wrench = 0; s.score += 30; } return true; }
   mend(n) { this.hp = Math.min(this.K.hp, this.hp + n); if (this.hp >= this.K.hp) this.by = null; }
 }
 Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V()); } });
@@ -233,5 +236,5 @@ export class Fleet {
     v.idle += 0.5; v.quiet = 0; if (M.over) return true; if (v.home >= 0) { if (v.idle > 7) this.enlist(v); return true; } const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.squad.leader && M.now - (o.got ?? -99) > 25 && v.reach(o.pos) < (o.f ? 4 : 26) && (o.f || v.far) && plane(o.team)); if (s) v.board(s); return true;
   }
   /** Bots who are waiting to come back take a vehicle from headquarters. */
-  enlist(v) { const M = this.match, n = v.crew.length, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + n); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
+  enlist(v) { const M = this.match, n = v.crew.length, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.steve && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + n); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
 }

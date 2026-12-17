@@ -4,8 +4,8 @@ import { ARMIES, CLASSES, ORDER, SQUADS, SIZE, TEAM, NAMES, gunOfId } from './gu
 // The battle itself: two armies of 32, their squads, the flags, the points and the clock. Nothing in this file draws anything,
 // so a server can run it one day. Soldiers far from the camera only exist here; the ones close to it borrow a real body.
 
-export const ROUND = 20 * 60, GRACE = 30, BLEED = 16;      // a round in seconds; time to take a flag back once you have none; time lying wounded
-const PACE = [0.7, 1.3], EDGE = [1.2, 1];                                     // the east is easier to hold, so the west gets its reserves sooner
+export const ROUND = 20 * 60, GRACE = 30, BLEED = 16, LAST = 6;      // a round in seconds; time to take a flag back once you have none; time lying wounded
+const PACE = [0.77, 1.22], EDGE = [1.05, 1];                                     // the east is easier to hold, so the west gets its reserves sooner
 const REACH = 17, NEAR = 54, FAR = 68;                       // size of a flag's zone; where a soldier gets a body, and loses it
 
 export class Soldier {
@@ -14,7 +14,7 @@ export class Soldier {
     this.roll(); this.tick = rand(0.3); this.look = rand(0.5); this.aim = null; this.burst = 0; this.cool = 0; this.seen = 0; this.calls = 0;
   }
   /** Who this one is: pushers have nerve, others do not; some shoot well, some love grenades. */
-  roll() { const c = this.cls; this.nerve = clamp(rand(0.25, 1.05) + { assault: 0.22, medic: 0, support: -0.05, scout: -0.3 }[c], 0.05, 1.15); this.skill = clamp(rand(0.25, 0.9) + (c === 'scout' ? 0.15 : 0), 0, 1); this.bomber = rand(); this.frags = CLASSES[c].frags; this.smokes = CLASSES[c].smokes; }
+  roll() { const c = this.cls; this.nerve = clamp(rand(0.25, 1.05) + { assault: 0.22, medic: 0, support: -0.05, scout: -0.3 }[c], 0.05, 1.15); this.skill = clamp(rand(0.25, 0.9) + (c === 'scout' ? 0.15 : 0), 0, 1); this.bomber = rand(); if (this.steve) { this.skill = 1; this.nerve = 0.8; this.bomber = 0.9; } this.frags = CLASSES[c].frags; this.smokes = CLASSES[c].smokes; }
   get gun() { return gunOfId(CLASSES[this.cls].gun[this.team]); }
   get alive() { return this.state === 'alive'; }
   get dead() { return this.state !== 'alive'; }
@@ -44,7 +44,7 @@ export class Match {
   start() {
     this.round++; this.time = ROUND; this.points = [0, 0]; this.lost = [0, 0]; this.over = null; this.opened = [false, false]; this.beat = 0;
     for (const f of this.flags) { f.owner = -1; f.hold = 0; f.near = [0, 0]; } for (const q of this.squads.flat()) { q.goal = q.via = q.order = null; q.t = rand(0.4); }
-    for (const s of this.all) { if (s.f && !s.human) this.on.free?.(s); s.state = 'dead'; s.hp = 100; s.kills = s.deaths = s.score = 0; s.t = s.human ? 0 : rand(0.2, 5); s.helper = null; if (!s.human) s.roll(); } this.on.start?.(this.round); this.fleet?.reset();
+    for (const s of this.all) { if (s.f && !s.human) this.on.free?.(s); s.state = 'dead'; s.hp = 100; s.kills = s.deaths = s.score = 0; s.t = s.human ? 0 : rand(0.2, 5); s.helper = null; if (!s.human) s.roll(); } this.on.start?.(this.round); this.fleet?.reset(); this.friend();
   }
 
   // --- people --------------------------------------------------------------------------------------------------------
@@ -52,8 +52,13 @@ export class Match {
   full(team) { return this.people(team) >= SIZE; }
   /** A person takes the place of a bot. If their army has no place left they get the other one. */
   join(team, squad = null, name = 'You') {
-    const walker = (L) => L.find((m) => !m.human && !m.ride) || L.find((m) => !m.human); if (this.full(team)) team = 1 - team; let s = squad !== null && walker(this.squads[team][squad].men); s ||= walker(this.armies[team]); if (!s) return null;
-    if (s.ride) s.ride.drop(s); if (s.f) this.on.free?.(s); s.human = true; s.bot = s.name; s.name = name; s.state = 'dead'; s.t = 0; s.kills = s.deaths = s.score = 0; s.helper = null; s.squad.order = null; return s;
+    const walker = (L) => L.find((m) => !m.human && !m.ride && !m.steve) || L.find((m) => !m.human); if (this.full(team)) team = 1 - team; let s = squad !== null && walker(this.squads[team][squad].men); s ||= walker(this.armies[team]); if (!s) return null;
+    if (s.ride) s.ride.drop(s); if (s.f) this.on.free?.(s); s.human = true; s.bot = s.steve ? s.real : s.name; s.name = name; s.state = 'dead'; s.t = 0; s.kills = s.deaths = s.score = 0; s.helper = null; s.squad.order = null; s.steve = false; if (this.people(0) + this.people(1) === 1) this.friend(); return s;
+  }
+  /** Steve: the body, gun and health of anybody, and a much better head (see `steve` in brain.js). Every round he turns up somewhere else: in your squad, elsewhere in your army, or against you. */
+  friend() {
+    const me = this.all.find((m) => m.human), old = this.steve, k = rand(3), ok = (m) => !m.human && !m.ride && m !== old; if (old && !old.human) { old.steve = false; old.name = old.real; old.roll(); }
+    const L = this.all.filter(ok), side = !me ? L : L.filter((m) => (k < 1 ? m.squad === me.squad : k < 2 ? m.team === me.team && m.squad !== me.squad : m.team !== me.team)), m = pick(side.length ? side : L); if (!m) return; m.real = m.name; m.name = 'Steve'; m.steve = true; this.steve = m; m.roll();
   }
   leave(s) { if (s.ride) s.ride.drop(s); s.human = false; s.name = s.bot; s.state = 'dead'; s.t = 3; s.f = null; s.roll(); s.squad.order = null; }
 
@@ -72,9 +77,9 @@ export class Match {
     const foes = this.armies[1 - s.team].filter((e) => e.alive), r = at.kind === 'rear' ? [38, 48] : at.kind === 'mate' ? [2, 6] : at.kind === 'flag' ? [9, 26] : [6, 26], flow = at.g.flow || this.flags[0].flow; let best = null, bs = -1e9;
     for (let i = 0; i < 16; i++) { const a = rand(6.28), d = rand(...r), q = this.field.open(at.x + Math.cos(a) * d, at.z + Math.sin(a) * d, 3); if (!q || this.field.far(flow, q.x, q.z) > 400) continue; let sc = rand(); for (const e of foes) { const l = Math.hypot(e.pos.x - q.x, e.pos.z - q.z); if (l < 40) sc -= (40 - l) / 6; } if (sc > bs) { bs = sc; best = q; } } return best || this.field.open(at.x, at.z, 20) || at;
   }
-  spawn(s, at) { const q = this.landing(at, s), g = this.flags.find((f) => f.owner !== s.team) || this.flags[2]; s.pos.set(q.x, this.map.land.at(q.x, q.z), q.z); s.yaw = Math.atan2(-(g.x - q.x), -(g.z - q.z)); s.vel.set(0, 0, 0); s.hp = 100; s.state = 'alive'; s.frags = CLASSES[s.cls].frags; s.smokes = CLASSES[s.cls].smokes; s.helper = s.foe = null; s.fired = s.hot = -9; s.born = this.now; s.giving = 0; s.job = null; s.rockets = s.cls === 'assault' ? 2 : 0; for (const v of [...(this.fleet?.list || []), ...(this.fleet?.chutes || [])]) v.drop(s); this.on.spawn?.(s); if (at.kind === 'ride' && !at.g.board(s)) { const B = this.bases[s.team], o = this.landing({ kind: 'base', g: B, x: B.x, z: B.z }, s); s.pos.set(o.x, this.map.land.at(o.x, o.z), o.z); } if (s.human && !s.ride?.K.air) this.follow(s); }
+  spawn(s, at) { const q = this.landing(at, s), g = this.flags.find((f) => f.owner !== s.team) || this.flags[2]; s.pos.set(q.x, this.map.land.at(q.x, q.z), q.z); s.yaw = Math.atan2(-(g.x - q.x), -(g.z - q.z)); s.vel.set(0, 0, 0); s.hp = 100; s.state = 'alive'; s.frags = CLASSES[s.cls].frags; s.smokes = CLASSES[s.cls].smokes; s.helper = s.foe = null; s.fired = s.hot = -9; s.born = this.now; s.giving = 0; s.revived = false; s.job = null; s.rockets = s.cls === 'assault' ? 2 : 0; for (const v of [...(this.fleet?.list || []), ...(this.fleet?.chutes || [])]) v.drop(s); this.on.spawn?.(s); if (at.kind === 'ride' && !at.g.board(s)) { const B = this.bases[s.team], o = this.landing({ kind: 'base', g: B, x: B.x, z: B.z }, s); s.pos.set(o.x, this.map.land.at(o.x, o.z), o.z); } if (s.human && !s.ride?.K.air) this.follow(s); }
   /** The squad comes in together with the person in it: whoever is dead or far from a fight joins them. */
-  follow(s) { s.squad.men.forEach((m, i) => { if (m.human || m.f || m.ride || m.state === 'down') return; if (m.alive && Math.hypot(m.pos.x - s.pos.x, m.pos.z - s.pos.z) < 60) return; const flow = this.flags[0].flow; for (let k = 0; k < 10; k++) { const a = i * 1.3 + rand(0.8), d = rand(3, 8), q = this.field.open(s.pos.x + Math.cos(a) * d, s.pos.z + Math.sin(a) * d, 2); if (!q || this.field.far(flow, q.x, q.z) > 5000) continue; m.cls = m.alive ? m.cls : this.pickClass(m); this.spawn(m, { kind: 'exact', ...q }); m.yaw = s.yaw; break; } }); }
+  follow(s) { s.squad.men.forEach((m, i) => { if (m.human) return; const gone = Math.hypot(m.pos.x - s.pos.x, m.pos.z - s.pos.z) > 75; if (gone && m.ride && !m.ride.K.air && !m.ride.crew.some((o) => o?.human)) m.ride.drop(m); if (gone && m.f) this.on.free?.(m); if (m.f || m.ride || (m.state === 'down' && !gone)) return; if (m.alive && Math.hypot(m.pos.x - s.pos.x, m.pos.z - s.pos.z) < 60) return; const flow = this.flags[0].flow; for (let k = 0; k < 10; k++) { const a = i * 1.3 + rand(0.8), d = rand(3, 8), q = this.field.open(s.pos.x + Math.cos(a) * d, s.pos.z + Math.sin(a) * d, 2); if (!q || this.field.far(flow, q.x, q.z) > 5000) continue; m.cls = m.alive ? m.cls : this.pickClass(m); this.spawn(m, { kind: 'exact', ...q }); m.yaw = s.yaw; break; } }); }
 
   update(dt, focus) {
     this.now += dt; this.focus.copy(focus); if (this.over) { this.over.t -= dt; if (this.over.t < 0) this.start(); }
@@ -106,12 +111,12 @@ export class Match {
   // --- life and death ----------------------------------------------------------------------------------------------------
   /** `cause`: { id, zone }. Most people are only wounded; a head shot or a direct hit is final. */
   kill(s, by, cause = {}) {
-    if (!s.alive) return; const final = cause.zone === 'head' || cause.zone === 'back' || (cause.zone === 'blast' && s.hp < -90) || (!s.human && Math.random() < 0.35); s.state = 'down'; s.t = s.human ? BLEED : rand(9, BLEED); s.deaths++; s.helper = null; s.cause = cause; s.by = by; if (s.ride) if (final && !s.human) s.ride.drop(s); else s.ride.out(s);
+    if (!s.alive) return; const final = s.revived || cause.zone === 'head' || cause.zone === 'back' || (cause.zone === 'blast' && s.hp < -90) || (!s.human && Math.random() < 0.35); s.state = 'down'; s.t = s.human ? BLEED : rand(9, BLEED); s.deaths++; s.helper = null; s.cause = cause; s.by = by; if (s.ride) if (final && !s.human) s.ride.drop(s); else s.ride.out(s);
     if (by && by.team !== s.team) { by.kills++; by.score += 100; } this.on.kill?.(s, by, cause, final); if (final) this.pass(s);
   }
   /** Gone for this life. */
   pass(s) { s.state = 'dead'; s.t = s.human ? 0 : rand(4, 10) * clamp(1 + 0.16 * this.lead(s.team), 0.35, 1.8) * PACE[s.team]; s.helper = null; this.on.pass?.(s); }
-  revive(s, by) { if (s.state !== 'down') return false; s.state = 'alive'; s.hp = 55; s.helper = null; s.hot = this.now; if (by) by.score += 100; this.on.revive?.(s, by); return true; }
+  revive(s, by) { if (s.state !== 'down' || s.revived) return false; s.state = 'alive'; s.revived = true; s.hp = 55; s.helper = null; s.hot = this.now; if (by) by.score += 100; this.on.revive?.(s, by); return true; }
   hurt(s, n, by, cause) { if (!s.alive) return; s.hp -= n; s.hot = this.now; if (s.hp <= 0) this.kill(s, by, cause); }
 
   /** A bot comes back: next to a squad mate, at the flag closest to the fight, or at headquarters. */
@@ -121,7 +126,9 @@ export class Match {
     const at = list.map((p) => ({ p, d: Math.hypot(p.x - g.x, p.z - g.z) * (p.kind === 'mate' ? 0.8 : 1) + rand(60) })).sort((a, b) => a.d - b.d)[0].p; s.cls = this.pickClass(s); s.roll(); this.spawn(s, at);
   }
   /** Squads stay mixed: whoever comes back fills the gap. */
-  pickClass(s) { const n = Object.fromEntries(ORDER.map((c) => [c, 0])); for (const m of s.squad.men) if (m !== s) n[m.cls]++; const want = { assault: 2, medic: 1, support: 1, scout: 1 }; return Math.random() < 0.2 ? pick(ORDER) : ORDER.map((c) => [c, want[c] - n[c] + rand(0.5)]).sort((a, b) => b[1] - a[1])[0][0]; }
+  pickClass(s) {
+    if (s.steve) { const L = s.squad.leader, tank = L && this.fleet?.list.some((v) => v.live && v.K.tank && v.side === 1 - s.team && Math.hypot(v.pos.x - L.pos.x, v.pos.z - L.pos.z) < 130); return tank ? 'assault' : s.squad.men.some((m) => m !== s && m.cls === 'medic') ? 'assault' : 'medic'; }
+    const n = Object.fromEntries(ORDER.map((c) => [c, 0])); for (const m of s.squad.men) if (m !== s) n[m.cls]++; const want = { assault: 2, medic: 1, support: 1, scout: 1 }; return Math.random() < 0.2 ? pick(ORDER) : ORDER.map((c) => [c, want[c] - n[c] + rand(0.5)]).sort((a, b) => b[1] - a[1])[0][0]; }
 
   // --- what a squad is up to -----------------------------------------------------------------------------------------------
   think(q) {
@@ -132,12 +139,15 @@ export class Match {
     if (q.style === 'flank' && best.doors.length) q.via = best.doors.map((d) => [d, this.field.far(d.flow, x, z) * rand(0.7, 1.5)]).sort((a, b) => a[1] - b[1])[best.doors.length > 1 && Math.random() < 0.5 ? 1 : 0][0];
   }
 
+  /** A person is only attacked from places they could see: on their screen, or right next to them. */
+  fair(p) { const F = this.focus; return Math.hypot(p.x - F.x, p.z - F.z) < 16 || (this.on.onScreen?.(p) ?? true); }
+
   // --- soldiers nobody is looking at ------------------------------------------------------------------------------------------
   distant(s, dt) {
     s.tick += dt; if (s.burst > 0) this.burst(s, dt); if (s.tick < 0.2) return; const d = s.tick; s.tick = 0; const p = s.pos, q = s.squad, lead = q.leader, F = this.field;
     if ((s.look -= d) < 0) {
-      s.look = rand(0.35, 0.8); const reach = s.cls === 'scout' ? 64 : 42, close = Math.hypot(p.x - this.focus.x, p.z - this.focus.z) < 125; let best = null, bd = reach; for (const e of this.armies[1 - s.team]) { if (!e.alive || e.hidden || this.now - (e.born || 0) < 1.5) continue; const l = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) * (e === s.foe ? 0.8 : 1); if (l < bd) { bd = l; best = e; } }
-      if (best && close && !this.on.clear(s, best)) best = null; s.foe = best; if (best) { s.yaw = Math.atan2(-(best.pos.x - p.x), -(best.pos.z - p.z)); if (close) { if (s.burst <= 0) { s.burst = s.gun.mode === 'auto' ? 3 + ((rand(6) | 0)) : 1; s.cool = rand(0.2); } } else { s.fired = this.now; if (Math.random() < (0.09 + s.skill * 0.09 + (s.cls === 'scout' ? 0.04 : 0)) * EDGE[s.team]) this.hurt(best, rand(25, 70) * (s.cls === 'scout' ? 1.6 : 1), s, { id: s.gun.id, zone: Math.random() < 0.12 ? 'head' : 'body' }); } }
+      s.look = rand(0.35, 0.8); const reach = s.cls === 'scout' ? 64 : 42, close = Math.hypot(p.x - this.focus.x, p.z - this.focus.z) < 125; let best = null, bd = reach; for (const e of this.armies[1 - s.team]) { if (!e.alive || e.hidden || this.now - (e.born || 0) < 1.5 || (e.human && !this.fair(p))) continue; const l = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) * (e === s.foe ? 0.8 : 1); if (l < bd) { bd = l; best = e; } }
+      if (best && close && !this.on.clear(s, best)) best = null; s.foe = best; if (best) { s.yaw = Math.atan2(-(best.pos.x - p.x), -(best.pos.z - p.z)); if (close) { if (s.burst <= 0) { s.burst = s.gun.mode === 'auto' ? 3 + ((rand(6) | 0)) : 1; s.cool = rand(0.2); } } else { s.fired = this.now; if (Math.random() < (0.09 + s.skill * 0.09) * { assault: 1.25, medic: 1.15, support: 1.35, scout: 0.36 }[s.cls] * EDGE[s.team]) this.hurt(best, rand(25, 70) * (s.cls === 'scout' ? 1.6 : 1), s, { id: s.gun.id, zone: Math.random() < 0.12 ? 'head' : 'body' }); } }
     }
     const g = lead?.alive && !q.order && s.job?.kind === 'raid' ? s.job.g : lead?.alive && !q.order ? { x: lead.pos.x, z: lead.pos.z, flow: this.on.homeward?.(lead, p), r: 6 } : q.via || q.goal; if (!g?.flow) return; const far = F.far(g.flow, p.x, p.z), stop = q.via === g ? 4 : 5 + s.slot * 2.2; let sp = s.foe ? (s.nerve > 0.7 ? 2.4 : 0.6) : 4.5;
     if (far < stop || far > 5000) sp = 0; if (sp && F.ahead(g.flow, p, (s.to ||= { x: 0, z: 0 }), 5)) { const dx = s.to.x - p.x, dz = s.to.z - p.z, l = Math.hypot(dx, dz) || 1, m = Math.min(l, sp * d); p.x += (dx / l) * m; p.z += (dz / l) * m; s.vel.set((dx / l) * sp, 0, (dz / l) * sp); if (!s.foe) s.yaw = Math.atan2(-dx, -dz); } else s.vel.set(0, 0, 0); p.y = this.map.land.at(p.x, p.z);

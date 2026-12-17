@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { V, clamp, clamp01, lerp, smooth } from '../math.js';
 import { terrain } from '../ground.js';
+import { MAP } from './maps/index.js';
 import { U, HEAD, share, worldPos } from '../look.js';
 
-// The ground of the war map: 1280 x 960 m of hills, a river, trenches and craters. Heights are kept every half metre. A block
+// The ground of the war map: hills, a river, trenches and craters. Heights are kept every half metre. A block
 // of ground that nothing ever dug into is drawn with one point every two metres; blocks with a trench or a crater get them all.
 // Because the in-between heights lie exactly on the coarse ones, no gap can open between the two.
 
-export const HX = 640, HZ = 480, WATER = -0.62;              // half the size of the map, height of the river
+export const HX = MAP.size[0] / 2, HZ = MAP.size[1] / 2, WATER = -0.62;              // half the size of the map, height of the river
 const DEEP = 1.5, C = 0.5, NX = (HX * 2) / C + 1, NZ = (HZ * 2) / C + 1, G = 4, MX = (NX - 1) / G + 1, MZ = (NZ - 1) / G + 1, BLOCK = 32, T = BLOCK / C, BX = (HX * 2) / BLOCK, BZ = (HZ * 2) / BLOCK;
 export const GRID = { MX, MZ, STEP: G * C, NX, NZ, C };
 export const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };

@@ -182,7 +182,7 @@ export class World {
   /** Lowest lob from `a` to `b` that clears every wall: { v, t, ok, pts }. */
   arc(a, b) {
     const d = Math.hypot(b.x - a.x, b.z - a.z), end = V(b.x, 0.08 + terrain.at(b.x, b.z), b.z); let first = null;
-    for (let t = clamp(d / 12, 0.42, 1.2); t < 1.75; t += 0.12) {
+    for (let t = clamp(d / 12.5, 0.42, 1.65); t < 2.2; t += 0.12) {
       const v = end.clone().sub(a).divideScalar(t); v.y += 0.5 * G * t; const pts = []; let ok = true, p = a.clone();
       for (let i = 1; i <= 22; i++) {
         const s = (i / 22) * t, q = V(a.x + v.x * s, a.y + v.y * s - 0.5 * G * s * s, a.z + v.z * s), l = q.distanceTo(p), u = q.clone().sub(p).divideScalar(l || 1);

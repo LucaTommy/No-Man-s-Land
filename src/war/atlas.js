@@ -18,9 +18,11 @@ export function crossings(G, w, h, step, x0, z0, level) {
 }
 
 /** Draws the sheet once. `s`: pixels per metre. */
-export function atlas(map, s = 2) {
-  const w = Math.ceil(((HX + HZ) * 2 * S + EDGE * 2.6) * s), h = Math.ceil(((HX + HZ) * 2 * S * Q + EDGE * 2.6) * s), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), L = map.land, R = (i, j = 0) => hash(i, j, 5);
-  const world = () => x.setTransform(S * s, S * Q * s, -S * s, S * Q * s, w / 2, h / 2); c.scale = s; c.world = (X, k = 1, ox = 0, oy = 0) => X.transform(S * s * k, S * Q * s * k, -S * s * k, S * Q * s * k, ox, oy);
+export function atlas(map, s = 2, flat = false) {
+  // `flat`: seen straight from above, without the things that stand on it. The model on the table wears that one.
+  const A0 = flat ? 1 : S, B0 = flat ? 0 : -S, C0 = flat ? 0 : S * Q, D0 = flat ? 1 : S * Q;
+  const w = flat ? (HX + EDGE) * 2 * s : Math.ceil(((HX + HZ) * 2 * S + EDGE * 2.6) * s), h = flat ? (HZ + EDGE) * 2 * s : Math.ceil(((HX + HZ) * 2 * S * Q + EDGE * 2.6) * s), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), L = map.land, R = (i, j = 0) => hash(i, j, 5);
+  const world = () => x.setTransform(A0 * s, C0 * s, B0 * s, D0 * s, w / 2, h / 2); c.scale = s; c.world = (X, k = 1, ox = 0, oy = 0) => X.transform(S * s * k, S * Q * s * k, -S * s * k, S * Q * s * k, ox, oy);
   /** World to sheet and back. */
   c.at = (p) => [w / 2 + (p.x - p.z) * S * s, h / 2 + (p.x + p.z) * S * Q * s]; c.back = (a, b) => { const u = (a - w / 2) / (S * s), v = (b - h / 2) / (S * Q * s); return { x: (u + v) / 2, z: (v - u) / 2 }; };
   world();
@@ -51,13 +53,16 @@ export function atlas(map, s = 2) {
   for (const b of map.bridges) { x.save(); x.transform(Math.cos(b.yaw), -Math.sin(b.yaw), Math.sin(b.yaw), Math.cos(b.yaw), b.x, b.z); x.strokeStyle = INK; x.lineWidth = 1.7; for (const e of [-1, 1]) { x.beginPath(); x.moveTo(-b.l - 3.5, e * (b.w + 2.6)); x.lineTo(-b.l, e * (b.w + 0.9)); x.lineTo(b.l, e * (b.w + 0.9)); x.lineTo(b.l + 3.5, e * (b.w + 2.6)); x.stroke(); } x.restore(); }
   x.restore();
 
-  // Trees and houses stand up from the paper, so they are drawn upright, the far ones first.
-  x.setTransform(1, 0, 0, 1, 0, 0); const trees = map.solids.list.filter((b) => b.tag === 'tree').sort((a, b) => a.x + a.z - b.x - b.z); for (const b of trees) { const [a, d] = c.at(b), r = (2.1 + R(b.x, b.z) * 1.1) * s; x.fillStyle = 'rgba(58,52,30,.34)'; x.beginPath(); x.ellipse(a + r * 0.45, d + r * 0.35, r, r * 0.75, 0, 0, 7); x.fill(); x.fillStyle = R(b.z, b.x) > 0.5 ? '#75874f' : '#667a49'; x.beginPath(); x.arc(a, d - r * 0.2, r, 0, 7); x.fill(); x.fillStyle = 'rgba(206,210,142,.4)'; x.beginPath(); x.arc(a - r * 0.3, d - r * 0.5, r * 0.45, 0, 7); x.fill(); }
   const foot = (b, g = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const p = u * (b.hw + g), q = v * (b.hd + g); return c.at({ x: b.x + p * b.c + q * b.s, z: b.z - p * b.s + q * b.c }); });
+  // Trees and houses stand up from the paper, so they are drawn upright, the far ones first.
+  if (!flat) {
+  x.setTransform(1, 0, 0, 1, 0, 0); const trees = map.solids.list.filter((b) => b.tag === 'tree').sort((a, b) => a.x + a.z - b.x - b.z); for (const b of trees) { const [a, d] = c.at(b), r = (2.1 + R(b.x, b.z) * 1.1) * s; x.fillStyle = 'rgba(58,52,30,.34)'; x.beginPath(); x.ellipse(a + r * 0.45, d + r * 0.35, r, r * 0.75, 0, 0, 7); x.fill(); x.fillStyle = R(b.z, b.x) > 0.5 ? '#75874f' : '#667a49'; x.beginPath(); x.arc(a, d - r * 0.2, r, 0, 7); x.fill(); x.fillStyle = 'rgba(206,210,142,.4)'; x.beginPath(); x.arc(a - r * 0.3, d - r * 0.5, r * 0.45, 0, 7); x.fill(); }
   const homes = [...map.houses].sort((a, b) => a.x + a.z - b.x - b.z); for (const b of homes) { path(x, foot(b, 0.5).map(([a, d]) => [a + 1.6 * s, d + 1.3 * s])); x.closePath(); x.fillStyle = 'rgba(48,34,24,.38)'; x.fill(); }
   for (const b of homes) { const p = foot(b, 0.3); path(x, p); x.closePath(); const big = b.hw * b.hd > 70; x.fillStyle = big ? '#7a3b2c' : '#8f4c38'; x.fill(); x.save(); x.clip(); const m = (i, j) => [(p[i][0] + p[j][0]) / 2, (p[i][1] + p[j][1]) / 2], ridge = b.hw > b.hd ? [m(0, 3), m(1, 2)] : [m(0, 1), m(3, 2)], far = b.hw > b.hd ? [p[0], p[1]] : [p[3], p[0]]; path(x, [...ridge, far[1], far[0]]); x.closePath(); x.fillStyle = 'rgba(255,214,170,.2)'; x.fill(); x.restore(); path(x, p); x.closePath(); x.strokeStyle = '#33221a'; x.lineWidth = 0.65 * s; x.stroke(); }
 
-  for (const b of map.ruins) { path(x, foot(b)); x.closePath(); x.fillStyle = 'rgba(120,96,78,.35)'; x.fill(); x.setLineDash([3 * s, 1.6 * s]); x.strokeStyle = '#4a352a'; x.lineWidth = 0.9 * s; x.stroke(); x.setLineDash([]); }
+  }
+  if (!flat) for (const b of map.ruins) { path(x, foot(b)); x.closePath(); x.fillStyle = 'rgba(120,96,78,.35)'; x.fill(); x.setLineDash([3 * s, 1.6 * s]); x.strokeStyle = '#4a352a'; x.lineWidth = 0.9 * s; x.stroke(); x.setLineDash([]); }
+  if (flat) { c.tops = []; }
   // The frame, a light grid of 160 m, and the folds of a sheet that lived in a pocket.
   world(); x.strokeStyle = 'rgba(58,45,34,.2)'; x.lineWidth = 0.6; x.beginPath(); for (let i = -HX + 160; i < HX; i += 160) { x.moveTo(i, -HZ); x.lineTo(i, HZ); } for (let j = -HZ + 160; j < HZ; j += 160) { x.moveTo(-HX, j); x.lineTo(HX, j); } x.stroke(); x.strokeStyle = INK; x.lineWidth = 1.6; x.strokeRect(-HX, -HZ, W, H); x.lineWidth = 0.6; x.strokeRect(-HX - 5, -HZ - 5, W + 10, H + 10);
   for (const [a, b, e, d] of [[-HX / 3, 0, 0, 1], [HX / 3, 0, 0, 1], [0, 0, 1, 0]]) { const g = d ? x.createLinearGradient(a - 14, 0, a + 14, 0) : x.createLinearGradient(0, b - 14, 0, b + 14); g.addColorStop(0, 'rgba(70,50,30,0)'); g.addColorStop(0.46, 'rgba(70,50,30,.16)'); g.addColorStop(0.5, 'rgba(255,248,225,.4)'); g.addColorStop(0.56, 'rgba(70,50,30,.05)'); g.addColorStop(1, 'rgba(70,50,30,0)'); x.fillStyle = g; if (d) x.fillRect(a - 14, -HZ - EDGE, 28, H + EDGE * 2); else x.fillRect(-HX - EDGE, b - 14, W + EDGE * 2, 28); }

@@ -4,6 +4,7 @@ import { Rubble } from '../walls.js';
 import { terrain } from '../ground.js';
 import { V, clamp, clamp01, rand } from '../math.js';
 import { HX, HZ } from './land.js';
+import { THROWABLES } from '../combat.js';
 import { ARMIES } from './guns.js';
 import { H } from './field.js';
 
@@ -110,6 +111,11 @@ export class WarWorld extends World {
   // --- kit on the ground ---------------------------------------------------------------------------------------------------
   /** A medical bag or a box of ammunition for anyone of the same army. */
   put(kind, p, team) { const o = this.items[kind === 'ammo' ? 'Ammo_Box_Bullets' : 'Medkit'].clone(); o.position.set(p.x, terrain.at(p.x, p.z) + 0.02, p.z); o.rotation.y = rand(6.28); o.scale.setScalar(1.6); this.scene.add(o); this.kit.push({ kind, o, p: o.position, team, t: 28 }); this.audio.play('pickup', { at: o.position }); }
+  /** What a fallen soldier leaves behind, for whoever comes first: health, ammunition or grenades, by their class. */
+  loot(s, p) {
+    const kind = { medic: 'health', assault: 'nades' }[s.cls] || 'rounds', L = this.kit.filter((k) => k.loot); if (L.length >= 26) L.sort((a, b) => a.t - b.t)[0].t = 0;
+    const o = this.items[{ health: 'Medkit', nades: THROWABLES.frag.model, rounds: 'Ammo_Box_Bullets' }[kind]].clone(), q = this.map.field.open(p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6), 2) || p; o.position.set(q.x, terrain.at(q.x, q.z) + (kind === 'nades' ? 0.08 : 0.02), q.z); o.rotation.set(kind === 'nades' ? 1.5 : 0, rand(6.28), 0); o.scale.setScalar(kind === 'nades' ? 2 : 1.25); this.scene.add(o); this.kit.push({ kind, o, p: o.position, team: -1, loot: true, t: 45 });
+  }
   /** A signal flare: everything below it is seen while it burns. */
   flare(p, team) { this.audio.play('rocket_flare', { at: p }); this.flares.push({ p: V(p.x, terrain.at(p.x, p.z) + 2, p.z), team, t: 14, v: 30 }); }
   lit(s) { return this.flares.some((f) => f.team !== s.team && f.v <= 0 && Math.hypot(f.p.x - s.pos.x, f.p.z - s.pos.z) < 46); }

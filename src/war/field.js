@@ -124,7 +124,9 @@ export class Field {
   /** A point some way along the quickest route, reachable in a straight line. Writes into `out`. */
   ahead(D, p, out, steps = 7) {
     let i = clamp(Math.floor((p.x + HX) / 2), 0, FX - 1), j = clamp(Math.floor((p.z + HZ) / 2), 0, FZ - 1), ok = false; out.x = p.x; out.z = p.z;
-    if (D[j * FX + i] === NONE) { let b = null, bd = 9; for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) { const I = i + a, J = j + c; if (I < 0 || J < 0 || I >= FX || J >= FZ || D[J * FX + I] === NONE) continue; const d = Math.hypot(a, c); if (d < bd) { bd = d; b = [I, J]; } } if (!b) return false; out.x = b[0] * 2 + 1 - HX; out.z = b[1] * 2 + 1 - HZ; return true; }
+    if (D[j * FX + i] === NONE) { let b = null, bd = 1e9;
+      // Half blocked square: on to the best open one that can be reached, not back to the closest, or people walk in circles here.
+      for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) { const I = i + a, J = j + c; if (I < 0 || J < 0 || I >= FX || J >= FZ || D[J * FX + I] === NONE) continue; const d = Math.hypot(a, c) * 1.5 + D[J * FX + I] / 5 + (this.straight(p.x, p.z, I * 2 + 1 - HX, J * 2 + 1 - HZ) ? 0 : 40); if (d < bd) { bd = d; b = [I, J]; } } if (!b) return false; out.x = b[0] * 2 + 1 - HX; out.z = b[1] * 2 + 1 - HZ; return true; }
     for (let n = 0; n < steps; n++) {
       let bi = i, bj = j, bd = D[j * FX + i];
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= FX || c >= FZ) continue; const d = D[c * FX + a]; if (d < bd && !(di && dj && (D[j * FX + a] === NONE || D[c * FX + i] === NONE))) { bd = d; bi = a; bj = c; } }
