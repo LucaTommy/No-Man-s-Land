@@ -3,7 +3,7 @@
 // two. It never sees the war, and nothing about the players except their network address. The language is the one of PeerServer (peerjs.com), which
 // is open source: if theirs is ever gone, any copy of it will do.
 
-const DOOR = import.meta.env?.VITE_DOOR || '', STUN = import.meta.env?.VITE_STUN || '', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', NAME = 'no-mans-land-';
+const DOOR = import.meta.env?.VITE_DOOR || 'wss://0.peerjs.com/peerjs', STUN = import.meta.env?.VITE_STUN || 'stun:stun.cloudflare.com:3478', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', NAME = 'no-mans-land-';
 
 /** Is there a service to ask? Without one the game does not offer to invite anybody. */
 export const online = !!DOOR && !!globalThis.RTCPeerConnection;
