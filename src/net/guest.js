@@ -37,7 +37,7 @@ export class Visitor {
   }
   /** Everything in here that would decide something does nothing from now on. */
   hush() {
-    const no = () => {}, M = this.match, w = this.world, war = this.war; w.ghost = true; for (const k of ['kill', 'hurt', 'revive', 'pass', 'friend', 'start', 'think', 'follow']) M[k] = no; M.update = (dt, eyes) => this.frame(dt, eyes); for (const v of this.W.cars) { for (const k of ['board', 'out', 'swap', 'hurt', 'tend', 'veil', 'mend', 'wreck']) v[k] = k === 'board' || k === 'swap' ? () => false : no; v.struck = () => 0; } this.fleet.update = no; this.fleet.near = this.fleet.near.bind(this.fleet);
+    const no = () => {}, M = this.match, w = this.world, war = this.war; w.ghost = true; for (const k of ['kill', 'hurt', 'revive', 'pass', 'friend', 'start', 'think', 'follow']) M[k] = no; M.own = (s) => s === this.me; M.update = (dt, eyes) => this.frame(dt, eyes); for (const v of this.W.cars) { for (const k of ['board', 'out', 'swap', 'hurt', 'tend', 'veil', 'mend', 'wreck']) v[k] = k === 'board' || k === 'swap' ? () => false : no; v.struck = () => 0; } this.fleet.update = no; this.fleet.near = this.fleet.near.bind(this.fleet);
     for (const k of ['explode', 'put', 'loot', 'flare', 'throwItem']) w[k] = no; w.hooks = {}; war.known = (e) => !!e.net?.known;
     war.order = (i) => { war.calling = false; this.say({ k: 'order', i }); }; war.send = (p, f) => this.say({ k: 'send', p: p && [p.x, 0, p.z], f: f ? M.flags.indexOf(f) : -1 }); war.spot = () => { const h = war.hands; if (h.target || h.mark) { this.point(); this.say({ k: 'spot' }); } else war.mark(h.ground); };
   }
@@ -55,7 +55,7 @@ export class Visitor {
       const s = men[m.i]; if (this.me) this.me.human = false; s.human = true; s.name = 'You'; s.state = 'dead'; this.life = -1; this.alive = false; M.round = m.round; if (m.digs) { for (const d of m.digs) { const c = terrain.dig(...d, this.world.solids, []); if (c) this.map.mow(c); } this.fell(m.fell, true); for (const k of m.kit) this.happen(k); } this.ready(s, m); return;
     }
     if (m.k === 'life') { this.life = m.life; this.alive = true; const s = this.me; s.cls = m.cls; s.state = 'alive'; s.hp = 100; s.revived = false; s.ride = null; s.pos.set(...m.at); s.yaw = m.yaw; s.born = M.now; s.net = null; this.begin(m.name); return; }
-    if (m.k === 'r') this.gauges(m); if (m.k === 'full') this.lost('That war is full.');
+    if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'full') this.lost('That war is full.');
   }
   /** Messages for your screen and speakers. */
   post([kind, name, ...a]) {

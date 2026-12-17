@@ -159,9 +159,11 @@ export class Match {
 
   // --- bodies --------------------------------------------------------------------------------------------------------------
   /** The soldiers closest to somebody's camera get the real bodies. */
+  /** Who brings their own body: everybody who plays. In a window that joined a war that is only you, the others are shown like bots. */
+  own(s) { return s.human; }
   lend() {
-    const want = []; for (const s of this.all) { if (s.human || s.ride) continue; const d = this.away(s.pos); s.d = d; if (s.f && s.alive && d > FAR) this.on.free?.(s); else if (s.alive && !s.f && d < NEAR) want.push(s); }
-    want.sort((a, b) => a.d - b.d); for (const s of want) if (!this.on.body?.(s)) { const worst = this.all.filter((o) => o.f && o.alive && !o.human && o.d > s.d + 14).sort((a, b) => b.d - a.d)[0]; if (!worst) break; this.on.free?.(worst); this.on.body?.(s); }
+    const want = []; for (const s of this.all) { if (this.own(s) || s.ride) continue; const d = this.away(s.pos); s.d = d; if (s.f && s.alive && d > FAR) this.on.free?.(s); else if (s.alive && !s.f && d < NEAR) want.push(s); }
+    want.sort((a, b) => a.d - b.d); for (const s of want) if (!this.on.body?.(s)) { const worst = this.all.filter((o) => o.f && o.alive && !this.own(o) && o.d > s.d + 14).sort((a, b) => b.d - a.d)[0]; if (!worst) break; this.on.free?.(worst); this.on.body?.(s); }
   }
   /** Best first, for the list on the Tab key. */
   board(team) { return [...this.armies[team]].sort((a, b) => b.score - a.score); }
