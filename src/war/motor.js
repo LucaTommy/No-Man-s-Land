@@ -67,7 +67,7 @@ export class Motor {
   get burning() { return this.K.tank ? this.health < 0.2 : this.health < 0.3; }
   get parked() { return this.pad && !this.side && this.side !== 0 && Math.hypot(this.pos.x - this.pad.x, this.pos.z - this.pad.z) < 9; }
   get chest() { return this.mid.set(this.pos.x, this.pos.y + (this.K.tank ? 1.5 : 0.8), this.pos.z); }
-  get far() { return Math.hypot(this.pos.x - this.M.focus.x, this.pos.z - this.M.focus.z) > 150; }
+  get far() { return this.M.away(this.pos) > 150; }
 
   /** A new one, standing at headquarters. */
   arrive() {

@@ -79,6 +79,8 @@ export class Fighter {
   get plating() { return this.action?.kind === 'plate'; }
   get planting() { return this.action?.kind === 'plant'; }
   get throwing() { return this.action?.kind === 'throw'; }
+  /** Somebody real: whoever sits here, or a friend in another place. */
+  get person() { return this.isPlayer || !!this.human; }
   get ear() { return this.isPlayer ? null : this.pos; }          // the player's own sounds are not placed in the world
 
   equip(i, quick = false) {
@@ -127,7 +129,7 @@ export class Fighter {
   behind(o) { const a = Math.atan2(-(o.pos.x - this.pos.x), -(o.pos.z - this.pos.z)); return Math.abs(wrap(o.yaw - a)) < 1.1 || o.stun > 0 || (!!o.ai && !o.ai.sees && o.ai.aware < 0.5); }
   strike() {
     const o = this.inReach(1.95); if (!o) return; const back = this.behind(o), d = o.pos.clone().sub(this.pos).setY(0).normalize(), at = o.chest.clone().addScaledVector(d, -0.18), n = back ? 999 : this.def.dmg * rand(0.95, 1.05);
-    o.cause = { id: this.def.id, zone: back ? 'back' : 'body', quiet: true }; this.fx.hitBody(at, d, back ? 1.6 : 1); this.audio.play('knife_hit', { at: this.ear }); o.hurt(n, d, at, this); if (this.isPlayer) { this.fx.shake = Math.min(0.8, this.fx.shake + 0.22); this.world.hooks.hit?.(at, back ? o.max : n, back ? 'back' : 'body', o.dead); }
+    o.cause = { id: this.def.id, zone: back ? 'back' : 'body', quiet: true }; this.fx.hitBody(at, d, back ? 1.6 : 1); this.audio.play('knife_hit', { at: this.ear }); o.hurt(n, d, at, this); if (this.isPlayer) this.fx.shake = Math.min(0.8, this.fx.shake + 0.22); if (this.person) this.world.hooks.hit?.(at, back ? o.max : n, back ? 'back' : 'body', o.dead, false, this);
   }
 
   // --- firing ---------------------------------------------------------------------------------------
@@ -138,7 +140,7 @@ export class Fighter {
   spreadDeg() {
     const D = this.def, base = D.scope ? lerp(D.hipSpread, D.spread, this.ads) : D.spread * (D.pellets ? lerp(1, 0.8, this.ads) : lerp(1.6, 0.5, this.ads));
     const move = clamp01(this.vel.length() / 4) * lerp(1.3, 0.5, this.ads);
-    return (base + (D.pellets ? 0 : move + this.bloom * lerp(1, 0.6, this.ads))) * (this.prone ? 0.55 : this.crouching ? 0.75 : 1) * (this.isPlayer ? 1 + this.pressed * 1.1 : 1) * lerp(1, D.aimed || 1, this.ads) * (this.braced ? 0.45 : 1) * this.spreadMul;
+    return (base + (D.pellets ? 0 : move + this.bloom * lerp(1, 0.6, this.ads))) * (this.prone ? 0.55 : this.crouching ? 0.75 : 1) * (this.person ? 1 + this.pressed * 1.1 : 1) * lerp(1, D.aimed || 1, this.ads) * (this.braced ? 0.45 : 1) * this.spreadMul;
   }
 
   fire() {
@@ -214,7 +216,7 @@ export class Fighter {
   /** A blast wave: thrown back, gun knocked aside, and a while before your head is clear. `k` 0..1. */
   knock(dir, k) {
     if (k < 0.05) return; this.shove.addScaledVector(V(dir.x, 0, dir.z).normalize(), 10 * k); if (this.shove.length() > 12) this.shove.setLength(12); this.up.v += 5 * k; this.side.v += rand(-6, 6) * k; this.rollS.v += rand(-5, 5) * k;
-    if (k > 0.18) { this.stun = Math.max(this.stun, this.isPlayer ? 0.2 + 0.8 * k : 0.7 + 1.9 * k); this.action = this.cycle = null; if (!this.isPlayer) this.onStun?.(); }
+    if (k > 0.18) { this.stun = Math.max(this.stun, this.person ? 0.2 + 0.8 * k : 0.7 + 1.9 * k); this.action = this.cycle = null; if (!this.person) this.onStun?.(); }
   }
   die(dir, at, n, by, blast) {
     if (this.stunt?.tend) this.gun.group.visible = true; this.stunt = null; this.easing = 0;
@@ -242,7 +244,7 @@ export class Fighter {
     const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n;
     if (this.sprinting) {
       // Keys only know eight directions, so a run steers: the heading swings round on a spring and the path bends with it.
-      const want = Math.atan2(-gx, -gz), pace = Math.hypot(this.vel.x, this.vel.z), w = this.isPlayer ? 14 : 19;
+      const want = Math.atan2(-gx, -gz), pace = Math.hypot(this.vel.x, this.vel.z), w = this.person ? 14 : 19;
       if (!this.ran) { this.heading = pace > 1 ? Math.atan2(-this.vel.x, -this.vel.z) : want; this.steer = 0; }
       for (let i = 0; i < n; i++) { this.steer += (wrap(want - this.heading) * w * w - this.steer * 2 * w) * h; this.heading += this.steer * h; }
       const m = Math.hypot(gx, gz) * lerp(0.4, 1, smooth((Math.cos(want - this.heading) + 0.25) / 1.15));                 // sharp turns cost speed

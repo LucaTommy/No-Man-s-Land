@@ -58,7 +58,7 @@ export class Plane extends Motor {
   get human() { return !!this.driver?.human; }
   get parked() { return this.live && !this.up; }
   get chest() { return this.mid.copy(this.pos); }
-  get far() { return Math.hypot(this.pos.x - this.M.focus.x, this.pos.z - this.M.focus.z) > 210; }
+  get far() { return this.M.away(this.pos) > 210; }
   get burning() { return this.health < 0.25; }
   get high() { return this.pos.y - terrain.at(this.pos.x, this.pos.z); }
   get rolling() { return this.trick > 0; }

@@ -10,7 +10,7 @@ Other files: `docs/HOSTING.md` (how to publish), `sounds/SOUNDS_REWORK.md` (soun
 
 ## Roadmap
 1. **Fix list** (below) and balance.
-2. **Online** (must). Lobby on your laptop, friends join, bots fill empty slots. Order: lobby server, two players in one match, vehicles/planes/flags for guests, hosting. Plan: docs/ONLINE.md (browser to browser, no tunnel).
+2. **Online** (must). Lobby on your laptop, friends join, bots fill empty slots. Order: lobby server, two players in one match, vehicles/planes/flags for guests, hosting. Plan: docs/ONLINE.md (browser to browser, no tunnel). **Step 1 of 6 (several humans in one war) BUILT, 17 December; next: two windows on one laptop.** Friends who are invited stay on one team, strangers from matchmaking are spread at random.
 3. **Technical:** performance pass, maps as data files, in-game map editor (mostly for the story, but needed).
 4. **War, old era: 3 maps** (now: The Front). Ideas below.
 5. **Sounds:** variations, then the sound study (`sounds/SOUNDS_REWORK.md`).

@@ -10,9 +10,9 @@ const spread = (d, deg) => { const k = Math.tan(deg * RAD); d.x += rand(-k, k); 
 
 /** `G`: { match, world, fx, audio, hud, me, garage, mount(s, v, on) }. */
 export function events(G) {
-  const { match, world, fx, audio, hud, me } = G, near = (v) => !v.far, mine = (v) => !!hud.me && hud.me.ride === v, as = (s) => (s === hud.me ? me : s), quake = (p, k) => { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); fx.shake = Math.min(1.3, fx.shake + (k * 9) / (d + 8)); };
+  const { match, world, fx, audio, hud, me } = G, near = (v) => !v.far, mine = (v) => !!hud.me && hud.me.ride === v, as = (s) => (s?.human ? G.of(s)?.f : null) || s, ours = (v, fn) => { for (const s of v.crew) if (s?.human) { const p = G.of(s); if (p) fn(p, s); } }, quake = (p, k) => { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); fx.shake = Math.min(1.3, fx.shake + (k * 9) / (d + 8)); };
   return {
-    ...sky(G, { near, mine, as, quake }),
+    ...sky(G, { near, mine, as, quake, ours }),
     arrive: (v) => G.garage?.of(v).clean(),
     ride: (s, v, on) => { G.mount(s, v, on); if (near(v)) audio.play(on ? 'vehicle_in' : 'vehicle_out', { at: s === hud.me ? null : v.pos }); },
     cannon: (v, s, from, d, D, aim) => {
@@ -20,36 +20,36 @@ export function events(G) {
       for (let i = 0; i < 14; i++) P.add({ p: from.clone().addScaledVector(d, rand(0, 0.6)), v: d.clone().multiplyScalar(rand(2, 11)).add(V(rand(-1.2, 1.2), rand(-0.2, 1.2), rand(-1.2, 1.2))), life: rand(0.7, 1.9), size: [0.3, rand(1, 2)], col: [0.62, 0.59, 0.55], alpha: 0.3, spr: SMOKE(), drag: 3.2, spin: rand(-1, 1), fadeIn: 0.05 });
       for (let i = 0; i < 20; i++) { const a = rand(6.28), q = V(from.x + Math.cos(a) * 0.8, y + 0.15, from.z + Math.sin(a) * 0.8); P.add({ p: q, v: V(Math.cos(a) * rand(2, 5), rand(0.2, 0.8), Math.sin(a) * rand(2, 5)), life: rand(0.8, 1.8), size: [0.4, rand(1.2, 2.2)], col: [0.5, 0.44, 0.35], alpha: 0.2, spr: SMOKE(), drag: 2.8, spin: rand(-0.6, 0.6), fadeIn: 0.1 }); }
     },
-    round: (v, s, from, d, D, at) => { if (!near(v)) return; spread(d, (D.spread || 0.5) * (s === hud.me ? 0.8 : 1.15) + (v.K.air ? 0 : Math.abs(v.v) * 0.05)); world.fly(as(s), from, from, d, D, at, v); fx.muzzle(from, d, D, v.vel); audio.shot(D.id, mine(v) ? null : from); if (mine(v) && s === hud.me) fx.shake = Math.min(0.45, fx.shake + 0.03); },
+    round: (v, s, from, d, D, at) => { if (!near(v)) return; spread(d, (D.spread || 0.5) * (s.human ? 0.8 : 1.15) + (v.K.air ? 0 : Math.abs(v.v) * 0.05)); world.fly(as(s), from, from, d, D, at, v); fx.muzzle(from, d, D, v.vel); audio.shot(D.id, mine(v) ? null : from); if (mine(v) && s === hud.me) fx.shake = Math.min(0.45, fx.shake + 0.03); },
     rocket: (s, v) => { const from = V().copy(s.chest), to = v.chest.clone(), l = from.distanceTo(to), k = l * (0.02 + 0.035 * (1 - s.skill)); to.addScaledVector(v.vel, (l / ROCKET[s.team].speed) * 0.8).add(V(rand(-k, k), rand(-k, k) * 0.3, rand(-k, k))); const d = to.clone().sub(from).normalize(); from.addScaledVector(d, 0.7); world.fly(s, from, from, d, ROCKET[s.team], to); fx.muzzle(from, d, ROCKET[s.team], s.vel); fx.backblast(from.clone().addScaledVector(d, -1.4), d.clone().negate()); audio.shot(ROCKET[s.team].id, from); },
     veil: (v) => {
       if (!near(v)) return; audio.play('smoke_pop', { at: mine(v) ? null : v.pos, near: 0.5 }); fx.shake = Math.min(1, fx.shake + (mine(v) ? 0.15 : 0));
       for (let i = 0; i < 8; i++) { const a = v.yaw + v.ty + (i / 7) * 6.28, d = i < 7 ? 6 : 0.1, x = v.pos.x - Math.sin(a) * d, z = v.pos.z - Math.cos(a) * d, c = { x, y: terrain.at(x, z) + 1, z, r: 0.8, max: 4.6, t: 13, acc: 0, thick: 2 }; world.clouds.push(c); world.solids.smokes.push(c); for (let k = 0; k < 4; k++) fx.P.add({ p: V(v.pos.x, v.pos.y + 2, v.pos.z), v: V((x - v.pos.x) * rand(1, 2), rand(1.5, 4), (z - v.pos.z) * rand(1, 2)), life: rand(0.5, 1), size: [0.25, 1.3], col: [0.72, 0.71, 0.69], alpha: 0.4, spr: SMOKE(), fadeIn: 0.1, drag: 1.5 }); }
     },
-    loaded: (v) => { if (mine(v)) audio.play('tank_loaded'); },
+    loaded: (v) => ours(v, (p) => p.audio.play('tank_loaded')),
     crush: (v, P, K) => { if (!near(v)) return; if (P.tree) { for (let i = 0; i < 10; i++) fx.P.add({ p: V(P.x + rand(-1, 1), P.y + rand(1.5, 4), P.z + rand(-1, 1)), v: V(rand(-1.5, 1.5), rand(-0.5, 1), rand(-1.5, 1.5)), life: rand(0.9, 2), size: [0.08, 0.06], col: [0.2, 0.26, 0.08], spr: 18, drag: 1.5, g: 2, floor: true }); } else world.shatter(P, K, v.pos); audio.play('tank_crush', { at: P, vol: 0.8 }); if (mine(v)) fx.shake = Math.min(0.5, fx.shake + 0.1); },
     knock: (v, into) => { if (near(v)) audio.play('impact_metal', { at: v.pos }); if (mine(v)) fx.shake = Math.min(0.7, fx.shake + into * 0.04); },
     run: (s, v, quick) => { const by = v.driver; if (s.f) { if (s.f.dead) return; const d = V(v.vel.x, 0.4, v.vel.z).normalize(); s.f.cause = { id: v.K.id, zone: 'blast' }; s.f.hurt(v.K.tank ? 999 : quick * 22, d, s.f.chest.clone(), by ? as(by) : null, { at: v.pos.clone(), power: 3 + quick * 0.5 }); if (!s.f?.dead) s.f?.knock(d, 0.5); } else match.hurt(s, v.K.tank ? 250 : quick * 22, by, { id: v.K.id, zone: 'blast' }); if (near(v)) audio.play('impact_body', { at: s.pos }); },
-    dent: (v, n, by) => { if (!mine(v) || n < 1) return; const p = by?.pos || v.pos, d = V(v.pos.x - p.x, 0, v.pos.z - p.z); if (d.lengthSq() > 1) hud.hurt(d.normalize(), n / 6); fx.shake = Math.min(1, fx.shake + n / 400); },
-    stock: (v) => { if (mine(v)) { hud.note('Ammunition filled up'); audio.play('mag_in'); } },
+    dent: (v, n, by) => { if (n < 1) return; const p = by?.pos || v.pos, d = V(v.pos.x - p.x, 0, v.pos.z - p.z); if (d.lengthSq() > 1) { d.normalize(); ours(v, (o) => o.hud.hurt(d, n / 6)); } if (mine(v)) fx.shake = Math.min(1, fx.shake + n / 400); },
+    stock: (v) => ours(v, (p) => { p.hud.note('Ammunition filled up'); p.audio.play('mag_in'); }),
     wreck: (v, by, cause, foe) => {
-      if (by === hud.me && foe) hud.note(`${v.K.name} destroyed`, v.K.tank ? '+300' : '+100', 3); if (!near(v)) return; G.garage?.of(v)?.blow(); const p = v.pos.clone(); p.y += 0.9;
+      if (foe) G.of(by)?.hud.note(`${v.K.name} destroyed`, v.K.tank ? '+300' : '+100', 3); if (!near(v)) return; G.garage?.of(v)?.blow(); const p = v.pos.clone(); p.y += 0.9;
       fx.after(0.06, () => world.explode(p, { r: v.K.tank ? 7 : 5, dmg: v.K.tank ? 210 : 150, by: null, id: v.K.tank ? 'tank' : v.K.id })); if (v.K.tank) for (const t of [0.5, 1.1, 1.9]) fx.after(t + rand(0.3), () => { for (let i = 0; i < 16; i++) fx.P.add({ p: p.clone().setY(p.y + 1), v: V(rand(-2, 2), rand(3, 9), rand(-2, 2)), life: rand(0.4, 0.9), size: [rand(0.5, 1.1), 0.3], col: pick([[2.4, 0.9, 0.16], [1.5, 0.42, 0.05]]), spr: pick([8, 9]), add: 0.4, drag: 1.5 }); audio.play('impact_metal', { at: p, near: 0.5 }); });
     },
   };
 }
 
 /** The same for planes. */
-function sky(G, { near, mine, as, quake }) {
-  const { match, world, fx, audio, hud, me } = G;
+function sky(G, { near, mine, as, quake, ours }) {
+  const { world, fx, audio } = G;
   return {
     heavy: (v, s, from, d, D, aim) => { if (!near(v)) return; spread(d, D.rocket ? 0.7 : 0.25); world.fly(as(s), from, from, d, D, aim, v); fx.muzzle(from, d, D, v.vel); if (D.rocket) fx.backblast(from.clone().addScaledVector(d, -1.6), d.clone().negate()); audio.play(D.rocket ? 'air_rocket' : 'bk37_shot', { at: mine(v) ? null : from }); if (mine(v)) fx.shake = Math.min(0.7, fx.shake + (D.rocket ? 0.12 : 0.3)); },
     bomb: (v, s, p, D) => { world.drop(as(s), p, v.vel, D); if (near(v)) audio.play('bomb_whistle', { at: mine(v) ? null : p, near: 0.4 }); },
     roll: (v) => { if (mine(v)) audio.play('plane_roll'); },
-    ready: (v, D) => { if (mine(v) && v.driver === hud.me && !D.roll) { hud.note(`${D.name} ready`, '', 1.2); audio.play('latch'); } },
-    down: (v, by, cause, foe) => { if (by === hud.me && foe) hud.note(`${v.K.name} shot down`, v.K.job === 'bomber' ? '+300' : '+200', 3); if (foe && by) hud.feed(by, { name: v.K.name, team: v.home }, cause || {}); if (mine(v)) { hud.banner('You are going down', 'Press E to jump', 4); audio.play('plane_hit'); } if (!near(v)) return; audio.play('plane_fall', { at: v.pos, near: 0.3 }); const p = v.pos.clone(); fx.P.add({ p, life: 0.14, size: [2.5, 4.5], col: [6, 3, 0.9], spr: 18, add: 1 }); for (let i = 0; i < 16; i++) fx.P.add({ p: p.clone(), v: v.vel.clone().multiplyScalar(0.5).add(V(rand(-7, 7), rand(-4, 7), rand(-7, 7))), life: rand(0.5, 1.5), size: [rand(0.06, 0.22), 0.05], col: pick([[0.1, 0.1, 0.1], [3, 1.2, 0.2]]), spr: 18, g: 8 }); },
+    ready: (v, D) => { const p = !D.roll && G.of(v.driver); if (p) { p.hud.note(`${D.name} ready`, '', 1.2); p.audio.play('latch'); } },
+    down: (v, by, cause, foe) => { if (foe) G.of(by)?.hud.note(`${v.K.name} shot down`, v.K.job === 'bomber' ? '+300' : '+200', 3); if (foe && by) for (const p of G.people()) p.hud.feed(by, { name: v.K.name, team: v.home }, cause || {}); ours(v, (p) => { p.hud.banner('You are going down', 'Press E to jump', 4); p.audio.play('plane_hit'); }); if (!near(v)) return; audio.play('plane_fall', { at: v.pos, near: 0.3 }); const p = v.pos.clone(); fx.P.add({ p, life: 0.14, size: [2.5, 4.5], col: [6, 3, 0.9], spr: 18, add: 1 }); for (let i = 0; i < 16; i++) fx.P.add({ p: p.clone(), v: v.vel.clone().multiplyScalar(0.5).add(V(rand(-7, 7), rand(-4, 7), rand(-7, 7))), life: rand(0.5, 1.5), size: [rand(0.06, 0.22), 0.05], col: pick([[0.1, 0.1, 0.1], [3, 1.2, 0.2]]), spr: 18, g: 8 }); },
     crash: (v) => { if (!near(v)) return; G.garage?.of(v).blow(); const p = v.pos.clone(); p.y += 0.8; quake(p, 1.4); world.explode(p, { r: 8, dmg: 190, by: null, id: 'plane' }); for (let i = 0; i < 22; i++) fx.P.add({ p: p.clone(), v: V(v.vel.x * 0.25 + rand(-5, 5), rand(4, 12), v.vel.z * 0.25 + rand(-5, 5)), life: rand(0.5, 1.2), size: [rand(0.7, 1.5), 0.3], col: pick([[2.4, 0.9, 0.16], [1.5, 0.42, 0.05]]), spr: pick([8, 9]), add: 0.4, drag: 1.2 }); },
-    landed: (s) => { if (s === hud.me) { hud.note('Back on the ground', '', 1.6); audio.play('footstep_dirt'); } },
+    landed: (s) => { const p = G.of(s); if (p) { p.hud.note('Back on the ground', '', 1.6); p.audio.play('footstep_dirt'); } },
   };
 }
 
@@ -62,11 +62,11 @@ export function engines(fleet, audio, at) {
 
 const held = (input, a, b) => (input.held(a) || input.held(b) ? 1 : 0);
 /** Nobody falls out of a plane by accident: the first press only asks. */
-function leave(v, s, war) { const now = war.match.now; if (v.K.chute) return true; if (v.K.air && v.live && !(now - (war.jumpT ?? -9) < 2)) { war.jumpT = now; war.hud?.note('Press E again to jump', '', 1.6); return true; } war.jumpT = -9; v.out(s); return true; }
+function leave(v, s, war, p) { const now = war.match.now; if (v.K.chute) return true; if (v.K.air && v.live && !(now - (p.jumpT ?? -9) < 2)) { p.jumpT = now; war.of(s)?.hud.note('Press E again to jump', '', 1.6); return true; } p.jumpT = -9; v.out(s); return true; }
 
 /** Your hands on a vehicle: called by the player in place of walking. */
-export function steer(player, input, war) {
-  const s = player.s, v = s.ride, K = v.K, S = K.seats[s.seat], I = v.I, w = v.mounts[s.seat]; if (input.hit('KeyE') && leave(v, s, war)) return; if (!war.calling && input.slot >= 0) v.swap(s, input.slot); if (s.ride !== v) return;
+export function steer(player, input, war, calling = false) {
+  const s = player.s, v = s.ride, K = v.K, S = K.seats[s.seat], I = v.I, w = v.mounts[s.seat]; if (input.hit('KeyE') && leave(v, s, war, player)) return; if (!calling && input.slot >= 0) v.swap(s, input.slot); if (s.ride !== v) return;
   if (K.chute) { const r = held(input, 'KeyD', 'ArrowRight') - held(input, 'KeyA', 'ArrowLeft'), u = held(input, 'KeyW', 'ArrowUp') - held(input, 'KeyS', 'ArrowDown'), l = Math.hypot(r, u) || 1; I.mx = (RIGHT.x * r + UPWARD.x * u) / l; I.mz = (RIGHT.z * r + UPWARD.z * u) / l; }
   if (K.air && S.role === 'drive') {
     // The plane flies to the pointer. A and D throw it round harder, W or Shift is full power, S throttles back, Space or C goes low.

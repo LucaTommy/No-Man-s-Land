@@ -19,7 +19,7 @@ export class WarWorld extends World {
     const walls = { list: [], rubble, shot() {}, breach() {}, update: (dt) => rubble.update(dt), reset: () => { rubble.clear(); return false; }, blast: (p, r, k) => { map.props.blast(p.x, p.z, r * 2.6, k * 1.9, (P, K) => this.shatter(P, K, p)); return true; } };
     const nav = { cover: [], bake() {}, walkable: (x, z) => map.field.walkable(x, z), findCover: (o) => { if (!o) return; const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2; if (map.field.walkable(x, z) && terrain.at(x, z) < terrain.base(x, z) - 0.3) this.extra.push(map.field.nook({ x, z, nx: 0, nz: 0, low: true, any: true })); } };
     super(scene, { solids: map.solids, nav, walls, barrels: [], mow: (c) => map.mow(c), lamps: map.lamps, shadow: 74 }, fx, audio, items, makeProps);
-    this.map = map; this.bullets = []; this.bombs = []; this.eye = V(); this.kit = []; this.extra = []; this.flares = []; this.soldiers = [];
+    this.map = map; this.bullets = []; this.bombs = []; this.eyes = [V()]; this.kit = []; this.extra = []; this.flares = []; this.soldiers = [];
     this.flareLight = new THREE.PointLight('#ff9a6a', 0, 70, 1.3); scene.add(this.flareLight);
   }
 
@@ -33,7 +33,7 @@ export class WarWorld extends World {
 
   /** As in the Depot, and soldiers without a body can be hit as well. */
   shoot(o, d, far, by) {
-    const hit = super.shoot(o, d, far, by); if (hit.box?.vehicle) { hit.kind = 'motor'; hit.motor = hit.box.vehicle; } for (const m of this.planes || []) { if (!m.shown || m === this.solids.skip || (by && m.side === by.team) || m.rolling) continue; const cx = m.pos.x - o.x, cy = m.pos.y - o.y, cz = m.pos.z - o.z, k = cx * d.x + cy * d.y + cz * d.z; if (k < -9 || k > hit.distance + 9 || cx * cx + cy * cy + cz * cz - k * k > 90) continue; for (const b of m.boxes) if (this.solids.pierce(b, o.x, o.y, o.z, d.x, d.y, d.z, hit.distance, by?.isPlayer ? 0.55 : 0.2)) { hit.kind = 'motor'; hit.motor = m; hit.box = b; hit.fighter = null; hit.distance = H.t; hit.point = o.clone().addScaledVector(d, H.t); hit.normal = d.clone().negate(); } } let t = hit.distance, who = null;
+    const hit = super.shoot(o, d, far, by); if (hit.box?.vehicle) { hit.kind = 'motor'; hit.motor = hit.box.vehicle; } for (const m of this.planes || []) { if (!m.shown || m === this.solids.skip || (by && m.side === by.team) || m.rolling) continue; const cx = m.pos.x - o.x, cy = m.pos.y - o.y, cz = m.pos.z - o.z, k = cx * d.x + cy * d.y + cz * d.z; if (k < -9 || k > hit.distance + 9 || cx * cx + cy * cy + cz * cz - k * k > 90) continue; for (const b of m.boxes) if (this.solids.pierce(b, o.x, o.y, o.z, d.x, d.y, d.z, hit.distance, by?.person ? 0.55 : 0.2)) { hit.kind = 'motor'; hit.motor = m; hit.box = b; hit.fighter = null; hit.distance = H.t; hit.point = o.clone().addScaledVector(d, H.t); hit.normal = d.clone().negate(); } } let t = hit.distance, who = null;
     for (const s of this.soldiers) {
       if ((s.f && !s.ride) || s.state !== 'alive' || (by && s.team === by.team) || s.hidden) continue; const tall = s.ride?.K.seats[s.seat].sit ? 1.1 : 1.8, cx = s.pos.x - o.x, cz = s.pos.z - o.z, k = cx * d.x + cz * d.z; if (k < -0.5 || k > t + 0.5 || Math.abs(cx * d.z - cz * d.x) > 0.34) continue; const y = o.y + (d.y * k) / Math.max(0.2, d.x * d.x + d.z * d.z) - s.pos.y; if (y < 0 || y > tall) continue; t = Math.max(0, k); who = s; hit.zone = y > tall - 0.22 ? 'head' : y > tall - 1 ? 'body' : 'legs';
     }
@@ -60,11 +60,13 @@ export class WarWorld extends World {
     b.far += go; b.p.copy(head); b.v.y -= DROP * dt * (b.D.rocket ? 0.6 : 1); b.t += dt;
     if (hit.kind === 'none') return b.t < (b.D.rocket ? 3 : 1.4) && Math.abs(b.p.x) < HX + 20 && Math.abs(b.p.z) < HZ + 20;
     if (b.D.blast) return this.arrive(b, d, hit); const drop = this.fade(b.D, b.far); hit.distance = b.far; if (hit.motor) { this.clang(b, d, hit, drop); return false; }
-    if (hit.kind === 'soldier') { const n = b.D.dmg * drop * ZONE[hit.zone]; this.fx.hitBody(hit.point, d, 1); this.hooks.struck?.(hit.soldier, n, b.by, { id: b.D.id, zone: hit.zone }); if (b.by.isPlayer) this.hooks.hit?.(hit.point, n, hit.zone, hit.soldier.dead, false); } else { if (hit.fighter && b.by.stats) b.by.stats.hits++; this.land(b.by, d, hit, b.D, drop); }
+    if (hit.kind === 'soldier') { const n = b.D.dmg * drop * ZONE[hit.zone]; this.fx.hitBody(hit.point, d, 1); this.hooks.struck?.(hit.soldier, n, b.by, { id: b.D.id, zone: hit.zone }); if (b.by.person) this.told(b.by, hit.point, n, hit.zone, hit.soldier.dead, false); } else { if (hit.fighter && b.by.stats) b.by.stats.hits++; this.land(b.by, d, hit, b.D, drop); }
     if (hit.kind === 'ground' && b.p.y < -0.5) this.splash(b.p); return false;
   }
   /** Whose vehicle: the army sitting in it, or the one it was built for. */
   foe(m, by) { return (m.side ?? m.home) !== by.team; }
+  /** A hit, for whoever fired. */
+  told(by, p, n, zone, dead) { this.hooks.hit?.(p, n, zone, dead, false, by); }
   who(by) { return by.s || (by.match ? by : null); }
   /** What a shell or a rocket leaves in the air. */
   trail(b, p, d, go) {
@@ -73,7 +75,7 @@ export class WarWorld extends World {
   /** A shell arrives. Steel at a flat angle throws it off again. */
   arrive(b, d, hit) {
     const D = b.D, by = this.who(b.by), m = hit.motor, p = hit.point.clone().addScaledVector(d, -0.25); if (m?.live && m.K.tank && !D.rocket && !b.bounced && hit.normal.dot(d) > -0.4) { b.bounced = true; b.v.addScaledVector(hit.normal, -2 * b.v.dot(hit.normal)).multiplyScalar(0.55); b.v.y = Math.abs(b.v.y) + 14; b.p.copy(p); this.fx.sparks(p, hit.normal, 40); this.audio.play('ricochet', { at: p, near: 0.4 }); if (by && this.foe(m, b.by)) m.hurt(D.dmg * 0.2, by, { id: D.id }); return true; }
-    let n = 0; if (m && this.foe(m, b.by)) { n = m.struck(d, D, by); this.fx.sparks(p, hit.normal, 30); this.audio.play('armour_hit', { at: p, near: 0.3 }); if (b.by.isPlayer) this.hooks.hit?.(hit.point, n, m.facing(d) === 2 ? 'back' : 'motor', !m.live); }
+    let n = 0; if (m && this.foe(m, b.by)) { n = m.struck(d, D, by); this.fx.sparks(p, hit.normal, 30); this.audio.play('armour_hit', { at: p, near: 0.3 }); if (b.by.person) this.told(b.by, hit.point, n, m.facing(d) === 2 ? 'back' : 'motor', !m.live); }
     this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id }); this.direct = null; if (p.y < -0.4) for (let i = 0; i < 6; i++) this.splash(p); return false;
   }
   /** A bullet against steel or sheet metal. */
@@ -81,7 +83,7 @@ export class WarWorld extends World {
   /** Shells of an anti-aircraft gun burst when they come close enough: a black cloud that hangs in the sky. */
   fuse(b, head, d, go, hit) {
     let near = hit.motor?.K.air ? hit.motor : null, k = near ? go : 0; if (!near) for (const m of this.planes || []) { if (!m.shown || m.side === b.by.team || m.rolling) continue; a.copy(m.pos).sub(b.p); const s = clamp(a.dot(d), 0, go), q = a.addScaledVector(d, -s).length(); if (q < 4.2 && s < go) { near = m; k = s; break; } } const old = b.t > 0.62 && hit.kind === 'none' && b.p.y > terrain.base(clamp(b.p.x, 2 - HX, HX - 2), clamp(b.p.z, 2 - HZ, HZ - 2)) + 12; if (!near && !old) return false;
-    const p = b.p.clone().addScaledVector(d, near ? k : go); if (near) { near.struck(d, near === hit.motor ? b.D : { ...b.D, air: b.D.air * 0.55 }, this.who(b.by)); if (b.by.isPlayer) this.hooks.hit?.(p, b.D.air, 'motor', !near.live); } this.cloud(p); return true;
+    const p = b.p.clone().addScaledVector(d, near ? k : go); if (near) { near.struck(d, near === hit.motor ? b.D : { ...b.D, air: b.D.air * 0.55 }, this.who(b.by)); if (b.by.person) this.told(b.by, p, b.D.air, 'motor', !near.live); } this.cloud(p); return true;
   }
   cloud(p) { const P = this.fx.P; P.add({ p: p.clone(), life: 0.09, size: [1.6, 2.4], col: [6, 3.2, 1.1], spr: 18, add: 1 }); for (let i = 0; i < 5; i++) P.add({ p: p.clone(), v: V(rand(-1.6, 1.6), rand(-1.2, 1.6), rand(-1.6, 1.6)), life: rand(1.6, 3.4), size: [0.5, rand(1.5, 2.6)], col: [0.07, 0.065, 0.06], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 2.4, spin: rand(-0.5, 0.5) }); this.audio.play('flak_burst', { at: p, near: 0.35 }); }
 
@@ -90,7 +92,7 @@ export class WarWorld extends World {
   drop(by, p, vel, D) { const o = { p: p.clone(), v: vel.clone(), D, by, t: 0 }; this.bombs.push(o); return o; }
   falling(o, dt) {
     o.t += dt; o.v.y -= o.D.fall * dt; const l = o.v.length() * dt; u.copy(o.v).normalize(); const h = this.solids.ray(o.p.x, o.p.y, o.p.z, u.x, u.y, u.z, l); o.p.addScaledVector(u, h ? h.distance : l); const y = Math.abs(o.p.x) < HX - 2 && Math.abs(o.p.z) < HZ - 2 ? terrain.at(o.p.x, o.p.z) : -3; if (!h && o.p.y > y && o.t < 12) return true; if (y < -2) return false;
-    const D = o.D, p = o.p; p.y = Math.max(p.y, y + 0.25); if (Math.hypot(p.x - this.eye.x, p.z - this.eye.z) < 175) { this.explode(p, { r: D.r, dmg: D.power, by: o.by, id: D.id, steel: D.steel }); for (let i = 0; i < (D.big ? 26 : 12); i++) this.fx.P.add({ p: V(p.x + rand(-1, 1), y + 0.3, p.z + rand(-1, 1)), v: V(rand(-3, 3), rand(6, D.big ? 19 : 13), rand(-3, 3)), life: rand(1, 2.2), size: [0.5, rand(1.2, 2.6)], col: [0.26, 0.21, 0.16], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 1.1, g: 10, fadeIn: 0.04, spin: rand(-1, 1) }); if (p.y < -0.4) for (let i = 0; i < 9; i++) this.splash(p); return false; }
+    const D = o.D, p = o.p; p.y = Math.max(p.y, y + 0.25); if (this.eyes.some((e) => Math.hypot(p.x - e.x, p.z - e.z) < 175)) { this.explode(p, { r: D.r, dmg: D.power, by: o.by, id: D.id, steel: D.steel }); for (let i = 0; i < (D.big ? 26 : 12); i++) this.fx.P.add({ p: V(p.x + rand(-1, 1), y + 0.3, p.z + rand(-1, 1)), v: V(rand(-3, 3), rand(6, D.big ? 19 : 13), rand(-3, 3)), life: rand(1, 2.2), size: [0.5, rand(1.2, 2.6)], col: [0.26, 0.21, 0.16], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 1.1, g: 10, fadeIn: 0.04, spin: rand(-1, 1) }); if (p.y < -0.4) for (let i = 0; i < 9; i++) this.splash(p); return false; }
     const by = this.who(o.by); for (const s of this.soldiers) if (s.alive && !s.hidden && s.team !== by.team) { const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < D.r) this.hooks.struck?.(s, D.power * blastAt(d, D.r) * rand(0.35, 0.9), by, { id: D.id, zone: 'blast' }); } for (const m of this.motors) if (m.live && !m.K.air && this.foe(m, by)) { const d = m.reach(p); if (d < D.r * 0.75) m.hurt(D.power * blastAt(d, D.r * 0.75) * (m.K.tank ? 0.39 * D.steel : 0.95), by, { id: D.id }); } return false;
   }
   /** A rocket leaves a shoulder. */

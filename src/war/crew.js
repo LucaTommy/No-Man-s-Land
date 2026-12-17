@@ -23,16 +23,16 @@ export class Crew {
   /** Would the crew notice it? They look where the turret and the hull point; behind them only what is close, what fires, or what they already fight. */
   get hitter() { const b = this.m.by; return b?.ride || b; }
   notice(o, l) {
-    const m = this.m, man = o.K ? o.people.some((s) => s.human) : o.human; if (man && !m.K.air && !o.K?.air && !m.M.fair(m.pos)) return false;
+    const m = this.m, men = (o.K ? o.people : [o]).filter((s) => s.human); if (men.length && !m.K.air && !o.K?.air && !men.some((s) => m.M.fair(m.pos, s))) return false;
     if (m.far || o === this.foe || l < 20 || m.K.air || this.now - o.fired < 2 || (o === this.hitter && this.now - m.hot < 6) || (o.K && this.now - o.seen[m.side] < 1.5)) return true; const a = Math.atan2(-(o.pos.x - m.pos.x), -(o.pos.z - m.pos.z)); return Math.abs(wrap(a - m.yaw)) < 1.1 || (m.K.tank && Math.abs(wrap(a - m.yaw - m.ty)) < 0.9);
   }
 
   // --- where to ------------------------------------------------------------------------------------------------------------
   choose(d) {
-    const m = this.m, M = m.M, F = m.map.field, T = d.team, foe = 1 - T, me = M.me, mine = M.owned(T).length; let best = null, bs = -1e9;
+    const m = this.m, M = m.M, F = m.map.field, T = d.team, foe = 1 - T, mine = M.owned(T).length; let best = null, bs = -1e9;
     for (const f of M.flags) {
       const busy = m.fleet.list.filter((o) => o !== m && o.side === T && o.brain.goal === f).length, want = f.owner !== T ? 2.6 : f.near[foe] ? 2.3 : -1.5 + Math.max(0, mine - 3) * 0.8;
-      const s = want - F.far(f.wide[this.kind], m.pos.x, m.pos.z) / (m.K.tank ? 130 : 220) - busy * 1.3 + (me?.alive && flat(f, me.pos) < 150 ? 1.1 : 0) + rand(0.8) + (f === this.goal ? 0.7 : 0); if (s > bs) { bs = s; best = f; }
+      const s = want - F.far(f.wide[this.kind], m.pos.x, m.pos.z) / (m.K.tank ? 130 : 220) - busy * 1.3 + (M.humans.some((h) => h.alive && flat(f, h.pos) < 150) ? 1.1 : 0) + rand(0.8) + (f === this.goal ? 0.7 : 0); if (s > bs) { bs = s; best = f; }
     } if (best !== this.goal) { this.goal = best; this.there = 0; } this.age = 0;
   }
   plan(d) {
@@ -63,11 +63,11 @@ export class Crew {
     else if (go && F.track(G.wide[this.kind], F.wide[this.kind], p, this.to, 10)) {
       let dx = this.to.x - p.x, dz = this.to.z - p.z; const r = Math.hypot(dx, dz) || 1; dx /= r; dz /= r; const fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
       for (const o of m.fleet.list) { if (o === m || o.state === 'gone' || o.K.air) continue; const x = o.pos.x - p.x, z = o.pos.z - p.z, ahead = x * fx + z * fz, side = x * -fz + z * fx; if (ahead > 0 && ahead < K.long + o.K.long + 4 && Math.abs(side) < K.wide + o.K.wide + 0.8) { const a = side >= 0 ? 0.8 : -0.8, c = Math.cos(a), s = Math.sin(a), q = dx; dx = q * c + dz * s; dz = -q * s + dz * c; push = Math.min(push, 0.6); break; } }
-      const me = M.me; if (me?.alive && !me.ride && me.team === d.team) { const x = me.pos.x - p.x, z = me.pos.z - p.z, ahead = x * fx + z * fz; if (ahead > 0 && ahead < 9 && Math.abs(x * -fz + z * fx) < K.wide + 0.7) push = 0.12; }
+      for (const me of M.humans) if (me.alive && !me.ride && me.team === d.team) { const x = me.pos.x - p.x, z = me.pos.z - p.z, ahead = x * fx + z * fz; if (ahead > 0 && ahead < 9 && Math.abs(x * -fz + z * fx) < K.wide + 0.7) push = 0.12; }
       I.mx = dx * push; I.mz = dz * push;
     }
     // The engine roars and nothing moves.
-    if ((this.beat += dt) > 1.3) { this.beat = 0; const gone = flat(this.mark, p); this.mark.x = p.x; this.mark.z = p.z; if (go && push > 0.3 && this.back <= 0 && gone < 0.7) { this.stuck++; this.back = rand(1.2, 2.2); this.turn = rand(-0.75, 0.75); if (this.stuck > 4 && flat(p, M.focus) > 110) { const o = F.roomy(this.to.x, this.to.z, F.wide[this.kind]); p.x = o.x; p.z = o.z; this.stuck = 0; this.back = 0; } } else if (gone > 4) this.stuck = 0; }
+    if ((this.beat += dt) > 1.3) { this.beat = 0; const gone = flat(this.mark, p); this.mark.x = p.x; this.mark.z = p.z; if (go && push > 0.3 && this.back <= 0 && gone < 0.7) { this.stuck++; this.back = rand(1.2, 2.2); this.turn = rand(-0.75, 0.75); if (this.stuck > 4 && M.away(p) > 110) { const o = F.roomy(this.to.x, this.to.z, F.wide[this.kind]); p.x = o.x; p.z = o.z; this.stuck = 0; this.back = 0; } } else if (gone > 4) this.stuck = 0; }
     if (K.tank) { if (M.now - m.hot < 1.5 && m.health < 0.5 && Math.random() < dt * 0.6) m.veil(); this.shoot(d, dt, l); }
   }
   /** A jeep is there: whoever has no gun to stay with gets out. */
@@ -95,7 +95,7 @@ export class Crew {
   gun(s, i, dt) {
     const m = this.m, M = m.M, g = this.guns[i], w = m.mounts[i], S = m.K.seats[i], R = S.role === 'ride' ? 38 : 56; w.fire = false; if (M.over) return;
     if ((g.look -= dt) < 0) {
-      g.look = rand(0.3, 0.55); let best = null, bd = R; for (const e of M.armies[1 - s.team]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos) * (e === g.foe ? 0.8 : 1) + (e.human ? 4 : 0); if (l < bd && l > 2 && (!e.human || m.K.air || e.ride?.K.air || M.fair(m.pos)) && (m.far || this.sees(e.chest, e.ride))) { bd = l; best = e; } } const A = m.K.still ? 165 : m.K.air ? 105 : 78; for (const v of m.fleet.list) { if (!v.K.air || !v.shown || v.side !== 1 - s.team) continue; const l = flat(v.pos, m.pos); if (l < A && (m.K.still || l < bd + 25) && (m.K.air || m.far || this.sees(v.pos))) { const k = (m.K.still ? l * 0.2 : l) - (v === g.foe ? 8 : 0); if (k < bd) { bd = k; best = v; } } } if (best !== g.foe) { g.rest = rand(0.3, 0.8); g.errT = 0; } g.foe = best; s.foe = best;
+      g.look = rand(0.3, 0.55); let best = null, bd = R; for (const e of M.armies[1 - s.team]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos) * (e === g.foe ? 0.8 : 1) + (e.human ? 4 : 0); if (l < bd && l > 2 && (!e.human || m.K.air || e.ride?.K.air || M.fair(m.pos, e)) && (m.far || this.sees(e.chest, e.ride))) { bd = l; best = e; } } const A = m.K.still ? 165 : m.K.air ? 105 : 78; for (const v of m.fleet.list) { if (!v.K.air || !v.shown || v.side !== 1 - s.team) continue; const l = flat(v.pos, m.pos); if (l < A && (m.K.still || l < bd + 25) && (m.K.air || m.far || this.sees(v.pos))) { const k = (m.K.still ? l * 0.2 : l) - (v === g.foe ? 8 : 0); if (k < bd) { bd = k; best = v; } } } if (best !== g.foe) { g.rest = rand(0.3, 0.8); g.errT = 0; } g.foe = best; s.foe = best;
       if (best && m.far) { s.fired = this.now; if (best.K) { if (Math.random() < 0.1 + 0.2 * s.skill) best.hurt(rand(12, m.K.still ? 46 : 24), s, { id: m.arms[i]?.D.id || s.gun.id }); } else if (Math.random() < 0.06 + s.skill * 0.07) M.hurt(best, rand(25, 60), s, { id: (S.arm && m.arms[i].D.id) || s.gun.id, zone: 'body' }); }
     }
     const e = g.foe; if (!e?.alive) { const a = m.yaw + Math.sin(this.now * 0.5 + i * 2) * 1.3 + (i === 2 ? -0.6 : 0); w.at.set(w.p.x - Math.sin(a) * 20, w.p.y, w.p.z - Math.cos(a) * 20); return; } if (m.far) return;

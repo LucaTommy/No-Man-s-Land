@@ -144,6 +144,7 @@ export class WarHUD {
 
   table(on, title = '', sub = '') {
     this.el.board.hidden = !on; this.el.hud.style.visibility = on ? 'hidden' : ''; if (!on) return; const M = this.m, s = this.me; text($('#board-h'), title || 'The battle'); text($('#board-p'), sub || `Round ${M.round}, ${clock(M.time)} left`); const T = s?.team ?? 0;
-    this.el.sides.replaceChildren(...[T, 1 - T].map((t) => { const d = make('div'), h = make('h2', '', `<span>${ARMIES[t].name}</span><span>${Math.floor(M.points[t])}</span>`), tb = make('table', '', '<tr><th>Soldier</th><th>Kills</th><th>Deaths</th><th>Score</th></tr>'), best = M.board(t).slice(0, 12); if (s && s.team === t && !best.includes(s)) best[11] = s; for (const m of best) { const r = make('tr', m === s ? 'me' : s && m.squad === s.squad ? 'sq' : ''); for (const v of [m.name, m.kills, m.deaths, m.score]) { const c = make('td'); c.textContent = v; r.append(c); } tb.append(r); } d.append(h, tb); return d; }));
+    this.el.sides.replaceChildren(...[T, 1 - T].map((t) => { const d = make('div'), h = make('h2', '', `<span>${ARMIES[t].name}</span><span>${Math.floor(M.points[t])}</span>`), halves = make('div', 'halves'), best = M.board(t), n = Math.ceil(best.length / 2);
+      for (const k of [0, 1]) { const tb = make('table', '', '<tr><th></th><th>Soldier</th><th>Kills</th><th>Deaths</th><th>Score</th></tr>'); best.slice(k * n, (k + 1) * n).forEach((m, i) => { const r = make('tr', m === s ? 'me' : s && m.squad === s.squad ? 'sq' : ''); for (const v of [k * n + i + 1, m.name, m.kills, m.deaths, m.score]) { const c = make('td'); c.textContent = v; r.append(c); } tb.append(r); }); halves.append(tb); } d.append(h, halves); return d; }));
   }
 }

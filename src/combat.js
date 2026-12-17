@@ -87,7 +87,7 @@ export class World {
       if (hit.kind === 'body') {
         const f = hit.fighter; if (f.dead) { this.fx.hitBody(hit.point, d, power * 0.6); return; }
         const n = D.dmg * rand(0.93, 1.07) * drop * { head: 2.1, body: 1, legs: 0.7 }[hit.zone]; const vest = f.armour > 0 && hit.zone !== 'head'; if (vest) this.fx.hitPlate(hit.point, d); else this.fx.hitBody(hit.point, d, power); this.audio.play(vest ? 'impact_armour' : 'impact_body', { at: f.ear, vol: D.pellets ? 0.4 : 1 });
-        f.cause = { id: D.id, zone: hit.zone }; f.hurt(n, d, hit.point, by); if (by.isPlayer) this.hooks.hit?.(hit.point, n, hit.zone, f.dead, f.soaked > 0);
+        f.cause = { id: D.id, zone: hit.zone }; f.hurt(n, d, hit.point, by); if (by.person) this.hooks.hit?.(hit.point, n, hit.zone, f.dead, f.soaked > 0, by);
       } else if (hit.kind === 'ground') { this.fx.hitGround(hit.point, d, power, hit.normal); if (Math.random() < 0.5) this.audio.play('impact_concrete', { at: hit.point }); }
       else {
         const metal = hit.kind === 'barrel', wood = /tree|pole/.test(hit.box?.tag || '') && this.audio.mine?.impact_wood?.length; this.fx.hitWall(hit.point, hit.normal, d, power, metal); this.audio.play(metal ? 'impact_metal' : wood ? 'impact_wood' : 'impact_concrete', { at: hit.point, vol: D.pellets ? 0.5 : 1 });
@@ -144,8 +144,8 @@ export class World {
     for (const f of this.fighters) {
       if (f.dead) { const h = f.ragdoll?.p.H.x; if (h && h.distanceTo(p) < r) f.ragdoll.blast(p, 9); continue; }
       const d = Math.min(f.chest.distanceTo(p), Math.hypot(f.pos.x - p.x, f.pos.z - p.z, 0.4)); if (d > r) continue; const open = this.solids.clear(eye, f.chest) || this.solids.clear(eye, f.head), k = blastAt(d, r) * (open ? 1 : 0.07) * (by && by.team === f.team && f !== by ? 0.5 : 1) * (from && (f.pos.x - p.x) * from.x + (f.pos.z - p.z) * from.z > 0 ? 0.3 : 1);             // a charge blows away from whoever put it there
-      if (k <= 0.02) continue; const dir = f.chest.clone().sub(p).normalize(), n = dmg * k * (f.isPlayer ? 1.35 : 1) * (f.prone && d > 1.6 ? 0.6 : 1);      // lying flat, most of it flies over
-      f.cause = { id, zone: 'blast' }; f.hurt(n, dir, f.chest.clone(), by, { at: p, power: 8 + 10 * k }); if (!f.dead) f.knock(dir, k); f.suppress = Math.max(f.suppress, Math.min(1.5, 0.4 + 1.6 * k)); if (by?.isPlayer && f !== by) this.hooks.hit?.(f.head.clone(), n, 'blast', f.dead);
+      if (k <= 0.02) continue; const dir = f.chest.clone().sub(p).normalize(), n = dmg * k * (f.person ? 1.35 : 1) * (f.prone && d > 1.6 ? 0.6 : 1);      // lying flat, most of it flies over
+      f.cause = { id, zone: 'blast' }; f.hurt(n, dir, f.chest.clone(), by, { at: p, power: 8 + 10 * k }); if (!f.dead) f.knock(dir, k); f.suppress = Math.max(f.suppress, Math.min(1.5, 0.4 + 1.6 * k)); if (by?.person && f !== by) this.hooks.hit?.(f.head.clone(), n, 'blast', f.dead, false, by);
     }
     for (const b of this.arena.barrels) if (!b.gone && Math.hypot(b.x - p.x, b.z - p.z) < r * 0.7) this.fx.after(rand(0.1, 0.3), () => this.hurtBarrel(b, 999, by));
     for (const g of this.live) if (g.type !== 'charge') { const d = g.p.distanceTo(p); if (d < r * 0.8) { g.rest = false; g.v.add(g.p.clone().sub(p).setY(0.6).normalize().multiplyScalar(7 * (1 - d / r))); } }
@@ -168,7 +168,7 @@ export class World {
     const o = V(p.x, Math.max(terrain.at(p.x, p.z) + 0.22, p.y), p.z); for (let i = 0; i < n; i++) {
       const a = ((i + rand()) / n) * 6.2832, e = rand(-0.04, 0.42), d = V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), h = this.shoot(o, d, 15, null), t = i % 2 ? 0 : this.fx.tracer(o, h.point, 0.5);
       this.fx.after(t, () => {
-        if (h.kind === 'body') { const f = h.fighter; if (f.dead) return; const m = SHARD.dmg * rand(0.7, 1.2) * (h.zone === 'head' ? 1.6 : h.zone === 'legs' ? 0.7 : 1) * (f.isPlayer ? 1.35 : 1) * (by && by.team === f.team && f !== by ? 0.5 : 1); this.fx.hitBody(h.point, d, 0.8); f.cause = { id, zone: 'blast' }; f.hurt(m, d, h.point, by); if (by?.isPlayer && f !== by) this.hooks.hit?.(h.point, m, 'blast', f.dead); }
+        if (h.kind === 'body') { const f = h.fighter; if (f.dead) return; const m = SHARD.dmg * rand(0.7, 1.2) * (h.zone === 'head' ? 1.6 : h.zone === 'legs' ? 0.7 : 1) * (f.person ? 1.35 : 1) * (by && by.team === f.team && f !== by ? 0.5 : 1); this.fx.hitBody(h.point, d, 0.8); f.cause = { id, zone: 'blast' }; f.hurt(m, d, h.point, by); if (by?.isPlayer && f !== by) this.hooks.hit?.(h.point, m, 'blast', f.dead); }
         else if (h.kind === 'barrel') { this.fx.hitWall(h.point, h.normal, d, 0.5, true); this.hurtBarrel(h.box.barrel, 12, by); } else if (h.kind === 'wall' && i % 2 === 0) this.fx.hitWall(h.point, h.normal, d, 0.6);
       });
     }
@@ -245,7 +245,7 @@ export class World {
     });
     this.fires = this.fires.filter((f) => {
       f.t -= dt; const k = clamp01(f.t / 1.2); for (const [x, z] of f.spots) if (Math.random() < dt * 11 * k) this.fx.flame(x, z); f.tick -= dt;
-      if (f.tick <= 0) { f.tick = 0.25; for (const o of this.fighters) if (!o.dead && f.spots.some(([x, z]) => Math.hypot(x - o.pos.x, z - o.pos.z) < 0.75)) { o.cause = { id: 'molotov', zone: 'fire' }; o.hurt((THROWABLES.molotov.dps / 4) * (o.isPlayer ? 1.6 : 1), V(rand(-1, 1), 0, rand(-1, 1)).normalize(), o.chest.clone(), f.by); if (f.by?.isPlayer && !o.isPlayer) this.hooks.hit?.(o.head.clone(), THROWABLES.molotov.dps / 4, 'fire', o.dead); } }
+      if (f.tick <= 0) { f.tick = 0.25; for (const o of this.fighters) if (!o.dead && f.spots.some(([x, z]) => Math.hypot(x - o.pos.x, z - o.pos.z) < 0.75)) { o.cause = { id: 'molotov', zone: 'fire' }; o.hurt((THROWABLES.molotov.dps / 4) * (o.person ? 1.6 : 1), V(rand(-1, 1), 0, rand(-1, 1)).normalize(), o.chest.clone(), f.by); if (f.by?.isPlayer && !o.isPlayer) this.hooks.hit?.(o.head.clone(), THROWABLES.molotov.dps / 4, 'fire', o.dead); } }
       return f.t > 0;
     });
     this.pickups = this.pickups.filter((p) => { p.t += dt; p.o.position.y = 0.12 + terrain.at(p.o.position.x, p.o.position.z) + Math.sin(p.t * 2.5) * 0.04; p.o.rotation.y += dt * 1.2; const pl = this.fighters.find((f) => f.isPlayer); if (pl && !pl.dead && Math.hypot(pl.pos.x - p.o.position.x, pl.pos.z - p.o.position.z) < 0.9 && this.hooks.pickup?.(p.kind)) { this.scene.remove(p.o); return false; } if (p.t > 45) { this.scene.remove(p.o); return false; } return true; });
