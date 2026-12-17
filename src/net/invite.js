@@ -1,5 +1,5 @@
 import { host, join } from './rtc.js';
-import { room, online, code, legal, who } from './room.js';
+import { room, online, code, legal } from './room.js';
 import { clean } from './wire.js';
 
 // What you see of playing together: the box with the link, and the question for a name.
@@ -18,7 +18,7 @@ export class Invite {
   }
   async show() {
     this.box.hidden = false; this.who(); if (this.door) return; const say = (t) => ($('#invite-say').textContent = t); say('Making a link'); $('#copy').disabled = true;
-    try { const c = (this.code ||= code()); this.door = await room(who(c), true); host(this.door, this.come); $('#link').value = `${location.origin}${location.pathname}#${c}`; $('#copy').disabled = false; say(/^(localhost|127\.)/.test(location.hostname) ? 'This copy of the game runs on your laptop, so the link only works here.' : 'Send it to your friends. Keep this window open: the war runs on your computer.'); } catch (e) { this.code = null; say(`${e.message}. Check your internet connection and try again.`); }
+    try { const c = (this.code ||= code()); this.door = await room(c, true); host(this.door, this.come); $('#link').value = `${location.origin}${location.pathname}#${c}`; $('#copy').disabled = false; say(/^(localhost|127\.)/.test(location.hostname) ? 'This copy of the game runs on your laptop, so the link only works here.' : 'Send it to your friends. Keep this window open: the war runs on your computer.'); } catch (e) { this.code = null; say(`${e.message}. Check your internet connection and try again.`); }
   }
   hide() { this.box.hidden = true; }
   async copy() { const l = $('#link'), b = $('#copy'); try { await navigator.clipboard.writeText(l.value); b.textContent = 'Copied'; } catch { l.focus(); l.select(); b.textContent = 'Press Ctrl and C'; } setTimeout(() => (b.textContent = 'Copy link'), 2500); }
@@ -30,7 +30,7 @@ export async function enter(c, status) {
   const form = $('#hello'), field = $('#your-name'), go = $('#enter'); field.value = load(); form.hidden = false; status.textContent = 'You are invited to a war.'; field.focus();
   for (;;) {
     await new Promise((r) => { form.onsubmit = (e) => { e.preventDefault(); r(); }; }); const name = clean(field.value); save(name); go.disabled = true; status.textContent = 'Looking for your friend';
-    const pipe = online ? await join(() => room(who(`guest-${Math.random().toString(36).slice(2)}`)), who(c), 3) : null; if (pipe) { form.hidden = true; status.textContent = 'Joining'; return { pipe, name }; }
+    const pipe = online ? await join(() => room(c), 'host', 3) : null; if (pipe) { form.hidden = true; status.textContent = 'Joining'; return { pipe, name }; }
     go.disabled = false; status.textContent = 'No answer. Your friend has to keep the game open. Some networks also do not let two computers talk directly.'; go.textContent = 'Try again';
   }
 }
