@@ -93,8 +93,8 @@ export const ARMIES = [
   { id: 'ge', name: 'Germany', of: 'German', skin: 'Soldier', side: 'hist_walther_p38', flag: ['#1b1b1b', '#c8102e', '#f2b632'], tracer: [4.6, 5.8, 1.7] },
   { id: 'us', name: 'United States', of: 'American', skin: 'Infantry', side: 'pistol_m1911a1', flag: 'us', tracer: [7.2, 3, 0.9] },
 ];
-export const SQUADS = ['Apples', 'Butter', 'Charlie', 'Duff', 'Edward', 'Freddy', 'George', 'Harry'];
-export const SIZE = 32, TEAM = 4;                           // soldiers in an army, in a squad
+export const SQUADS = ['Apples', 'Butter', 'Charlie', 'Duff', 'Edward', 'Freddy', 'George'];
+export const SIZE = 32, TEAM = 5;                           // soldiers in an army, in a squad
 export const NAMES = [
   'Albrecht Bauer Becker Brandt Dietrich Engel Fischer Franke Fuchs Graf Haas Hartmann Hoffmann Jung Kaiser Keller Koch Krause Lange Lehmann Lorenz Maier Neumann Otto Peters Richter Roth Schubert Seidel Sommer Vogel Vogt Wagner Weber Winkler Wolf Ziegler Zimmermann'.split(' '),
   'Adams Baker Bennett Brooks Carter Collins Cooper Davis Dawson Ellis Evans Fisher Foster Grant Harris Hayes Hughes Jackson Kelly Lewis Mason Miller Morgan Murphy Nelson Parker Porter Reed Riley Russell Sawyer Sullivan Taylor Turner Walker Ward Wilson Young'.split(' '),

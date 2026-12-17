@@ -47,3 +47,9 @@ export class Guide {
     } else { this.lock = 0; if (walk && this.idle > 0.7) { const [x, y] = this.at(from, cam, W, H), l = Math.hypot(...walk) || 1; pull(x + (walk[0] / l) * 230 * k, y - (walk[1] / l) * 190 * k, 3.5); } }
   }
 }
+
+/** The keys in groups with a heading; one is open at a time, so nobody has to read all of them. `groups`: [[name, [[key, what]]]]. */
+export function keyGroups(box, groups, pad) {
+  const add = (tag, text) => { const d = document.createElement(tag); d.textContent = text; return d; }, all = pad ? [['Touchpad', PAD_KEYS], ...groups.map(([n, l]) => [n, keyList(l, true).slice(PAD_KEYS.length)])] : groups, was = box.group || all[0][0];
+  box.replaceChildren(...all.map(([name, list]) => { const d = document.createElement('details'), g = document.createElement('div'); d.append(add('summary', name), g); g.append(...list.flatMap(([k, t]) => [add('b', k), add('span', t)])); d.open = name === was; d.ontoggle = () => { if (d.open) { box.group = name; for (const o of box.children) if (o !== d) o.open = false; } }; return d; }));
+}

@@ -3,7 +3,7 @@ import { MOODS, ORDER } from './mood.js';
 import { clamp, clamp01 } from './math.js';
 import { ATTACHMENTS, SLOT_NAMES, options, cleanFits } from './attachments.js';
 
-import { keyList, padSwitch, PAD_TIP } from './pad.js';
+import { keyGroups, padSwitch, PAD_TIP } from './pad.js';
 const $ = (s) => document.querySelector(s), KEY = 'depot-save';
 /** Small element builder: el('button.primary', { onclick }, 'Text', child). */
 const el = (spec, props = {}, ...kids) => { const [tag, ...cls] = spec.split('.'), e = document.createElement(tag); if (cls.length) e.className = cls.join(' '); for (const k in props) { if (k.startsWith('on') || k in { checked: 1, disabled: 1, value: 1, type: 1, min: 1, max: 1, step: 1, name: 1, src: 1, alt: 1, id: 1 }) e[k] = props[k]; else e.setAttribute(k, props[k]); } e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
@@ -12,7 +12,11 @@ export const LEVELS = { easy: { label: 'Recruit', text: 'You take less damage, t
 export const VESTS = { none: { label: 'No vest', text: 'Fastest and quietest, nothing stops a bullet', slots: 0, gear: 1.06, loud: 0.75 }, light: { label: 'Light vest', text: 'Two plates', slots: 2, gear: 1, loud: 1 }, heavy: { label: 'Heavy vest', text: 'Three plates, but you are slower and louder', slots: 3, gear: 0.91, loud: 1.4 } };
 const SKINS = ['Soldier', 'SWAT', 'Infantry', 'Operative'], SIDEARMS = ['pistol_m1911a1', 'pistol_desert_eagle_50', 'rev_colt_python_357', 'sg_coach_sawed_off'], SLOTS = ['Main gun', 'Second gun', 'Sidearm', 'Knife'], BAG = 9, MOST = 5;
 const BOMB_TEXT = { frag: 'Kills in the open, gets people out of cover', smoke: 'Blocks their view for 13 seconds', stun: 'Blinds and slows everyone close', molotov: 'Closes off a spot with fire' };
-const KEYS = [['W A S D', 'Move, Shift to sprint'], ['Mouse', 'Aim, left to fire, right to aim and see further'], ['C or Space', 'Crouch behind cover; aim or fire to pop up'], ['R', 'Reload'], ['X', 'Put a new armour plate in'], ['1, 2, 3, 4, Q', 'Change weapon, last weapon'], ['Wheel', 'Camera closer or further, a scope sees furthest'], ['P', 'Touchpad controls'], ['V', 'Quick knife; from behind it kills silently'], ['Hold E', 'Resupply at the marked crate'], ['Enter', 'Start the next wave early'], ['Hold G, release', 'Aim and throw, right click to cancel'], ['F', 'Next throwable'], ['Hold H, release', 'Put a breaching charge on a wall'], ['H again', 'Set it off from a safe distance'], ['T', 'Flashlight'], ['Tab', 'Show what the enemy is thinking'], ['L, B', 'Change weather, slow motion'], ['Esc', 'Pause and free the mouse']];
+const KEYS = [
+  ['Moving and fighting', [['W A S D', 'Move, Shift to sprint'], ['Mouse', 'Aim, left to fire, right to aim'], ['C or Space', 'Crouch behind cover'], ['R', 'Reload'], ['1, 2, 3, 4, Q', 'Change weapon'], ['V', 'Knife; silent from behind'], ['X', 'New armour plate'], ['Hold E', 'Resupply at the marked crate']]],
+  ['Throwing and breaching', [['Hold G, release', 'Aim and throw, right click to cancel'], ['F', 'Next throwable'], ['Hold H, release', 'Put a breaching charge on a wall'], ['H again', 'Set it off from a safe distance']]],
+  ['Everything else', [['Wheel', 'Camera closer or further'], ['T', 'Flashlight'], ['Enter', 'Start the next wave early'], ['P', 'Touchpad controls on or off'], ['Tab', 'Show what the enemy is thinking'], ['L, B', 'Change weather, slow motion'], ['Esc', 'Pause']]],
+];
 
 const FRESH = () => ({ skin: 0, vest: 'light', knife: 'knife_combat', guns: ['rifle_m4a1_sopmod', 'sg_remington_870_tact', 'pistol_m1911a1'], fit: {}, all: false, bag: Object.fromEntries(Object.entries(THROWABLES).map(([k, t]) => [k, t.carry])), mood: null, level: 'normal', set: { volume: 0.8, ambience: 0.8, mouse: 1, shake: 1, numbers: true, quality: 'auto' }, records: { wave: 0, kills: 0, runs: 0, allKills: 0, shots: 0, hits: 0 } });
 /** Choices and records, kept in this browser. Anything damaged or out of date falls back to the default. */
@@ -33,7 +37,7 @@ export class Menu {
     this.pins = lobby.pins.map((p) => { const b = el('button.pin', { onclick: () => lobby.go(p.id) }, p.text); $('#pins').append(b); return [p, b]; });
     $('#deploy').onclick = () => act.deploy(); $('#back').onclick = () => this.back(); $('#kit').onclick = () => lobby.go('guns');
     $('#resume').onclick = () => act.resume(); $('#again').onclick = $('#over-again').onclick = () => act.again(); $('#camp').onclick = $('#over-camp').onclick = () => act.camp();
-    const keys = () => $('#keys').replaceChildren(...keyList(KEYS, act.input.pad).flatMap(([k, t]) => [el('b', {}, k), el('span', {}, t)])); keys(); addEventListener('pad', keys);
+    const keys = () => keyGroups($('#keys'), KEYS, act.input.pad); keys(); addEventListener('pad', keys);
     addEventListener('keydown', (e) => {
       if (!$('#over').hidden) { if (e.code === 'KeyR') act.again(); return; } if (!lobby.on || lobby.flying) return; if (e.code === 'Escape') this.back();
       if (this.gun && !(e.target?.type === 'range' || e.target?.type === 'radio') && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) this.step(e.code === 'ArrowLeft' ? -1 : 1);

@@ -12,7 +12,7 @@ One player's browser runs the war, as it does today. Friends open a link and tak
 
 ## Who plays with whom
 - **Matchmaking:** players who do not know each other are spread at random over both armies and their squads, so that both sides have about the same number of people.
-- **Invited friends** stay together: same army, same squad (a squad has 4 places). A bigger group fills a second squad of the same army.
+- **Invited friends** stay together: same army, same squad (a squad has 5 places). A bigger group fills a second squad of the same army.
 - A group that joins through matchmaking counts as one: it is kept together, and the others are placed around it.
 - Friends who want to fight each other can choose that when they open their own match.
 - Matchmaking needs a list of open matches, which GitHub Pages cannot keep. It comes after the room code (step 3), together with a small service for that list.
