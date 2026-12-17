@@ -2,7 +2,7 @@
 // own (server/door.js), in the room with the code of the link. It passes on one message each way, how to reach the other one, and then the game
 // runs directly between the two. The meeting point never sees the war.
 
-const DOOR = import.meta.env?.VITE_DOOR || '', STUN = 'stun:stun.cloudflare.com:3478', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const DOOR = import.meta.env?.VITE_DOOR || 'wss://no-mans-land-door.tommi-ink.workers.dev', STUN = 'stun:stun.cloudflare.com:3478', LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** Is there a meeting point? Without one the game does not offer to invite anybody. */
 export const online = !!DOOR && !!globalThis.RTCPeerConnection;
