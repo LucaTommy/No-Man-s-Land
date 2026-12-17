@@ -44,7 +44,8 @@ import { BigMap, marker, follow } from './bigmap.js';
 import { Diorama, Solid, Hand } from './diorama.js';
 import { Host } from '../net/host.js';
 import { Visitor, Puppet } from '../net/guest.js';
-import { host as openDoor, join as knock, ticker } from '../net/rtc.js';
+import { host as openDoor, join as knock, windows, ticker } from '../net/rtc.js';
+import { Invite, invited, enter } from '../net/invite.js';
 
 const $ = (s) => document.querySelector(s), status = $('#status'), BODIES = 22, MORE = 12, VIEW = 64;      // bodies for the soldiers around you, and how many more for every guest
 // A hazy summer afternoon, for the war only. The Depot keeps its own four.
@@ -239,22 +240,24 @@ async function boot() {
   // This window is the host of its war: others come in through `server.add(pipe)`. Or it looks at the war of somebody else: `visit(pipe)`.
   const server = new Host({ war, match, fleet, world, map, invite, dismiss, land, lay }), lost = (why = 'The connection is gone.') => { if (mode === 'lost') return; mode = 'lost'; free(); big.show(false, input); show(''); hud.show(''); $('#pause').hidden = true; status.textContent = why; const b = document.createElement('button'); b.textContent = 'Back to the lobby'; b.style.marginTop = '24px'; b.onclick = () => { location.href = './'; }; status.after(b); $('#load').hidden = false; };
   const begin = (name) => { const s = hud.me; war.gone = 0; war.death = null; hud.killed(null); lay(war); me.char.setSkin(s.team); world.fighters.push(me); s.k0 = s.kills; s.p0 = s.score; player.enter(s, arms(war, s)); settled(name); };
-  const visit = (pipe) => {
+  const visit = (pipe, name = '') => {
     if (mode === 'pick') leavePick(); for (const s of match.all) if (s.f) strip(s); for (const c of corpses) home(c.f); corpses = []; world.clear(); hud.me = null; mode = 'wait'; show('');
-    net = new Visitor({ war, match, fleet, world, map, garage, hud, audio, fx, take, strip, buried, risen, mount, begin, lost, round: (n) => match.on.start(n), ready: (s) => { if (mode === 'pick') leavePick(); if (hud.me) lay(war); hud.me = s; $('#load').hidden = true; toMap(0); } }, pipe); for (const f of pool) f.brain = new Puppet(net); war.quiet = false; return net;
+    net = new Visitor({ name, war, match, fleet, world, map, garage, hud, audio, fx, take, strip, buried, risen, mount, begin, lost, round: (n) => match.on.start(n), ready: (s) => { if (mode === 'pick') leavePick(); if (hud.me) lay(war); hud.me = s; $('#load').hidden = true; toMap(0); } }, pipe); for (const f of pool) f.brain = new Puppet(net); war.quiet = false; return net;
   };
 
   // The battle has been going on for a while when you arrive.
-  match.start(); match.update(0.01, V(0, 0, 999)); const early = /[?&]join/.test(globalThis.location?.search || '') ? 0 : rand(150, 330); for (let t = 0; t < early; t += 0.1) match.update(0.1, V(0, 0, 9999)); const render = () => (mode === 'land' || big.open ? table : composer).render(), advance = (raw) => { if (mode === 'lost') return; if (mode !== 'pause' || guests.length || net) update(raw); server.tick(raw); net?.hold(raw, mode === 'play' && !big.open); input.flush(); }, joining = /[?&]join/.test(globalThis.location?.search || '');
+  match.start(); match.update(0.01, V(0, 0, 999)); const called = invited(), joining = !!called || /[?&]join/.test(globalThis.location?.search || ''), early = joining ? 0 : rand(150, 330); for (let t = 0; t < early; t += 0.1) match.update(0.1, V(0, 0, 9999)); const render = () => (mode === 'land' || big.open ? table : composer).render(), advance = (raw) => { if (mode === 'lost') return; if (mode !== 'pause' || guests.length || net) update(raw); server.tick(raw); net?.hold(raw, mode === 'play' && !big.open); input.flush(); };
   // Everybody is drawn once behind the loading screen, so nothing has to be sent to the graphics card in the middle of a fight.
   for (const D of ALL) { const g = take(D.id); g.group.visible = true; g.group.position.set(STAGE.x, terrain.at(STAGE.x, STAGE.z) + 1, STAGE.z); stage.warm = [...(stage.warm || []), g]; } choose(); garage.warm(V(STAGE.x, terrain.at(STAGE.x, STAGE.z), STAGE.z)); map.land.near(V(STAGE.x, 0, STAGE.z), 190, true); map.grass.update(V(STAGE.x, 0, STAGE.z), true); advance(1 / 60); render(); for (const g of stage.warm) { g.group.visible = false; rack[g.def.id].push(g); }
   let last = performance.now(), manual = false; const times = []; renderer.setAnimationLoop((now) => { resize(); const real = (now - last) / 1000, raw = clamp(real, 0, 0.05); last = now; if (manual) return; times.push(Math.max(0, real)); if (times.length > 120) times.shift(); advance(raw); if (mode === 'play') { pace.note(real); } render(); });
   window.game = { server, visit, net: () => net, guests, invite, dismiss, land, model, THREE, V, war, big, match, fleet, garage, world, map, mood, player, me, hud, input, fx, audio, scene, camera, renderer, pool, brains, terrain, STAGE, line, choose, toMap, drop, pause, resume, mode: () => mode, corpses: () => corpses, quality: () => pace.value, fps: () => times.length / times.reduce((a, b) => a + b, 0), render, tick: advance, manual: (v) => (manual = v), join: (t, q = 0) => { if (mode === 'pick') leavePick(); if (hud.me) match.leave(hud.me); hud.me = match.join(t, q); toMap(0); }, step: (t, dt = 1 / 60) => { for (let i = Math.round(t / dt); i > 0; i--) advance(dt); resize(); render(); } };
-  if (joining) { status.textContent = 'Looking for the battle. Keep the other window open and in sight.'; visit(await knock()); }
+  if (called) { const { pipe, name } = await enter(called, status); visit(pipe, name); }
+  else if (joining) { status.textContent = 'Looking for the battle. Keep the other window open and in sight.'; visit(await knock(windows)); }
   else {
     $('#load').hidden = true; let awake = false;
     // Browsers stop drawing a window nobody sees, but the others are still in this war: a clock of its own keeps it going.
-    if (globalThis.RTCPeerConnection) openDoor((pipe) => { server.add(pipe); if (!awake) { awake = true; ticker(() => { if (guests.length && !manual && performance.now() - last > 120) { last = performance.now() - 33; advance(0.033); } }); } });
+    const come = (pipe) => { server.add(pipe); if (!awake) { awake = true; ticker(() => { if (guests.length && !manual && performance.now() - last > 120) { last = performance.now() - 33; advance(0.033); } }); } }; if (globalThis.RTCPeerConnection) openDoor(windows(), come);
+    const box = new Invite(come, (n) => { server.name = n; }, () => server.all.map((q) => q.name)); server.changed = () => box.who();
   }
 }
 boot().catch((e) => { console.error(e); status.textContent = `Could not start: ${e.message}`; });

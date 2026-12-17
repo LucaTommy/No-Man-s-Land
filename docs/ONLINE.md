@@ -12,7 +12,7 @@ One player's browser runs the war, as it does today. Friends open a link and tak
 
 ## Who plays with whom
 - **Matchmaking:** players who do not know each other are spread at random over both armies and their squads, so that both sides have about the same number of people.
-- **Invited friends** stay together: same army, same squad (a squad has 5 places). A bigger group fills a second squad of the same army.
+- **Invited friends** stay together: same army, same squad (a squad has 4 places). A bigger group fills a second squad of the same army.
 - A group that joins through matchmaking counts as one: it is kept together, and the others are placed around it.
 - Friends who want to fight each other can choose that when they open their own match.
 - Matchmaking needs a list of open matches, which GitHub Pages cannot keep. It comes after the room code (step 3), together with a small service for that list.
@@ -36,6 +36,7 @@ One player's browser runs the war, as it does today. Friends open a link and tak
    Already in, ahead of step 4: vehicles, planes, grenades, craters, flags, squad orders, changing sides, new rounds.
    Measured: about 35 KB a second to each guest, 2 to 4 ms a tick for the host. Also tried with 40 ms delay and 5 % of the quick messages lost.
 3. **A link for a friend.** "Play with friends", a room code, names, choosing a squad; a bot steps aside, and takes over again when someone leaves.
+   **BUILT, 17 December, but switched off:** it needs the outside service, which the user has to agree to first. `src/net/invite.js` is the box with the link and the question for a name, `src/net/room.js` talks to the service (PeerServer, plus a STUN server so that each computer learns its own address). Both addresses come from `VITE_DOOR` and `VITE_STUN` when building; without them the button "Play with friends" is hidden. Planned: `wss://0.peerjs.com/peerjs` and `stun:stun.cloudflare.com:3478`. Tested only with an imitation of the service on one laptop, never across two networks.
 4. **The whole war for guests** (mostly built with step 2, to be checked by playing). Tanks, planes, grenades, craters, flags, squad orders, the big map.
 5. **Feel.** Your own steps and shots react at once, others move smoothly, tested with a slow and lossy connection.
 6. **Later: a server that is always on,** for strangers and for matches that go on when the host leaves. The game already runs without a screen in our tests, so the same code can be used.

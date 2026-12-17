@@ -12,6 +12,8 @@ export class Read {
   constructor(b) { this.d = new DataView(b); this.o = 0; }
   u8() { return this.d.getUint8(this.o++); } i8(k = 1) { return this.d.getInt8(this.o++) / k; } u16() { this.o += 2; return this.d.getUint16(this.o - 2); } i16(k = 1) { this.o += 2; return this.d.getInt16(this.o - 2) / k; } f32() { this.o += 4; return this.d.getFloat32(this.o - 4); } f64() { this.o += 8; return this.d.getFloat64(this.o - 8); }
 }
+/** A name somebody typed. */
+export const clean = (n) => String(n ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const r2 = (v) => Math.round(v * 100) / 100;
 export const xyz = (p) => [r2(p.x), r2(p.y), r2(p.z)], dir = (p) => [p.x, p.y, p.z].map((v) => Math.round(v * 1e4) / 1e4), vec = (a) => V(...a);
 

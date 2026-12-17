@@ -5,7 +5,7 @@ import { ARMS, RACKS } from '../war/arms.js';
 import { Arm, post } from '../war/motor.js';
 import { THROWABLES } from '../combat.js';
 import { WarWorld } from '../war/world.js';
-import { Read, unpack, vec } from './wire.js';
+import { Read, unpack, vec, clean } from './wire.js';
 import { GRAIN, STUNTS, ACTS, STATES, LIFE, CLS } from './host.js';
 
 // A window that joined somebody else's war. Nothing is decided here: the other computer says what happens, this one shows it a tenth of a
@@ -49,13 +49,13 @@ export class Visitor {
     if (m instanceof ArrayBuffer) { this.bytes += m.byteLength; const s = this.read(new Read(m)); if (!this.buf.length || s.t > this.buf.at(-1).t) this.buf.push(s); if (this.buf.length > 40) this.buf.splice(0, 20); return; }
     const M = this.match, men = this.W.men; if (m.k === 'e') { m.e = m.e.filter((e) => { if (e[0] !== 'd' || men[e[1]] !== this.me) return true; this.happen(e, m.t); return false; }); this.late.push(m); return; }      // your own end does not wait
     if (m.k === 'm') { for (const a of m.mail) this.post(unpack(a, this.W)); return; }
-    if (m.k === 'w') { for (const [i, name, kills, deaths, score, human] of m.rows) Object.assign(men[i], { name: men[i] === this.me ? 'You' : name, kills, deaths, score, human: !!human, steve: name === 'Steve' }); return; }
+    if (m.k === 'w') { for (const [i, name, kills, deaths, score, human] of m.rows) Object.assign(men[i], { name: men[i] === this.me ? 'You' : clean(name), kills, deaths, score, human: !!human, steve: name === 'Steve' }); return; }
     if (m.k === 't') { M.round = m.round; M.lost = m.lost; M.over = m.over; const war = this.war; if (m.last) { war.lastBy = men[m.last[0]]; war.lastGun = m.last[1]; } const q = this.me?.squad; if (q) q.order = m.order === -1 ? null : { g: Array.isArray(m.order) ? { x: m.order[0], z: m.order[1] } : M.flags[m.order] }; this.fell(m.fell); return; }
     if (m.k === 'you') {
       const s = men[m.i]; if (this.me) this.me.human = false; s.human = true; s.name = 'You'; s.state = 'dead'; this.life = -1; this.alive = false; M.round = m.round; if (m.digs) { for (const d of m.digs) { const c = terrain.dig(...d, this.world.solids, []); if (c) this.map.mow(c); } this.fell(m.fell, true); for (const k of m.kit) this.happen(k); } this.ready(s, m); return;
     }
     if (m.k === 'life') { this.life = m.life; this.alive = true; const s = this.me; s.cls = m.cls; s.state = 'alive'; s.hp = 100; s.revived = false; s.ride = null; s.pos.set(...m.at); s.yaw = m.yaw; s.born = M.now; s.net = null; this.begin(m.name); return; }
-    if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'full') this.lost('That war is full.');
+    if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'full') { this.pipe.onclose = null; this.lost('That war is full: eight people are in it already.'); }
   }
   /** Messages for your screen and speakers. */
   post([kind, name, ...a]) {

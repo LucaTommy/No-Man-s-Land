@@ -2,18 +2,22 @@ import { V } from '../math.js';
 import { terrain } from '../ground.js';
 import { ALL } from '../war/guns.js';
 import { HX } from '../war/land.js';
-import { Write, pack, xyz, dir } from './wire.js';
+import { Write, pack, xyz, dir, clean } from './wire.js';
 
 // The computer where the war really happens. It plays everybody who joined through `Guest` (war/people.js) with the keys they send, and
 // tells each of them what is going on: a snapshot of the whole war twenty times a second, and everything that happens once, in order.
 
 export const RATE = 1 / 20, GRAIN = 32000 / HX, STUNTS = ['', 'roll', 'slide', 'rise', 'drop', 'vault', 'revive'], ACTS = ['', 'reload', 'throw', 'melee'], STATES = ['gone', 'ready', 'wreck', 'fall'], LIFE = ['dead', 'down', 'alive'], CLS = ['assault', 'medic', 'support', 'scout'];
+export const SEATS = 8;                                         // people in one war, you included
 export const FAR = 190;                                        // whoever is further away than this does not hear of single shots
+
+/** Where somebody landed, in words. */
+const g_in = (me, q) => (!me || !q.g ? '' : q.g.s.squad === me.squad ? 'In your squad' : q.g.s.team === me.team ? `In ${q.g.s.squad.name} squad, on your side` : 'On the other side');
 
 export class Host {
   /** `G`: { war, match, fleet, world, map, hud, invite, dismiss, land, lay, people }. */
   constructor(G) {
-    Object.assign(this, G); this.all = []; this.W = { men: G.match.all, cars: [...G.fleet.list, ...G.fleet.chutes] }; this.digs = []; this.w = new Write(); this.beat = this.slow = this.mid = 0; this.ids = 1; this.kits = new Map(); this.told = 0; this.row = new Map();
+    Object.assign(this, G); this.all = []; this.name = ''; this.W = { men: G.match.all, cars: [...G.fleet.list, ...G.fleet.chutes] }; this.digs = []; this.w = new Write(); this.beat = this.slow = this.mid = 0; this.ids = 1; this.kits = new Map(); this.told = 0; this.row = new Map();
     const after = (o, name, fn) => { const old = o[name]; o[name] = function (...a) { const r = old.apply(this, a); fn(a, r); return r; }; }, num = (s) => this.W.men.indexOf(s?.s || s), car = (v) => this.W.cars.indexOf(v), on = G.fleet.on, w = G.world;
     // The ground remembers: whoever comes later gets every crater so far.
     after(terrain, 'dig', (a) => { if (this.digs.length < 4000) this.digs.push(a.slice(0, 4).map((v) => Math.round(v * 1000) / 1000)); });
@@ -32,13 +36,15 @@ export class Host {
   add(pipe) {
     const q = { pipe, g: null, out: [], life: 0, seq: -1, net: null }; pipe.onclose = () => this.drop(q); const take = (m) => { try { this.hear(q, m); } catch (e) { console.error('from a guest', e); } }; if (pipe.listen) pipe.listen(take); else pipe.onmessage = take; return q;
   }
-  drop(q) { const i = this.all.indexOf(q); if (i < 0) return; this.all.splice(i, 1); this.dismiss(q.g); this.war.hud.note(`${q.name} has left`, '', 3); }
+  /** Two people with one name would be confusing. */
+  free(n) { const L = [this.name || 'Player 1', ...this.all.map((q) => q.name)]; if (n && !L.includes(n)) return n; for (let i = 2; ; i++) { const o = n ? `${n} ${i}` : `Player ${i}`; if (!L.includes(o)) return o; } }
+  drop(q) { const i = this.all.indexOf(q); if (i < 0) return; this.all.splice(i, 1); this.dismiss(q.g); this.war.hud.note(`${q.name} has left`, '', 3); this.changed?.(); }
   enlist(q, team, squad, fresh) {
     if (q.g) this.dismiss(q.g); const g = this.invite(q.name, team, squad); if (!g) { q.pipe.send({ k: 'full' }); return; } q.g = g; q.net = null; q.life++; g.feed = () => this.feed(q); g.settle = (dt) => this.settle(q, dt); if (!this.all.includes(q)) this.all.push(q);
     const you = { k: 'you', i: this.W.men.indexOf(g.s), life: q.life, round: this.match.round, t: this.match.now }; if (fresh) Object.assign(you, { digs: this.digs, fell: this.map.props.fell, kit: [...this.kits.values()].map((o) => o.what) }); q.pipe.send(you); this.roster([q]);
   }
   hear(q, m) {
-    if (m.k === 'hi') { const n = this.all.length + 2, me = this.war.s; q.name = m.name || `Player ${n}`; this.enlist(q, me ? me.team : Math.random() < 0.5 ? 0 : 1, me ? me.squad.i : 0, true); this.war.hud.note(`${q.name} has joined`, me ? 'In your squad' : '', 4); return; }
+    if (m.k === 'hi') { if (q.g) return; if (this.all.length >= SEATS - 1) { q.pipe.send({ k: 'full' }); return; } const me = this.war.s; q.name = this.free(clean(m.name)); this.enlist(q, me ? me.team : Math.random() < 0.5 ? 0 : 1, me ? me.squad.i : 0, true); this.war.hud.note(`${q.name} has joined`, g_in(me, q), 4); this.changed?.(); return; }
     const g = q.g; if (!g) return; const { war, match } = this, s = g.s;
     if (m.k === 'i') { if (m.n <= q.seq) return; q.seq = m.n; q.net = m; const I = g.input; I.keys = new Set(m.keys); I.fire = !!m.fire; I.aim = !!m.aim; I.pulse = !!m.auto; g.aspect = m.asp; return; }
     if (m.k === 'p') { const I = g.input; for (const c of m.keys) I.press(c); if (m.tap) { I.tap = true; I.button = m.button; } if (m.slot >= 0) I.slot = m.slot; return; }
@@ -51,7 +57,7 @@ export class Host {
   // --- their hands ------------------------------------------------------------------------------------------------------------
   /** Before they act: where they point. They saw the others a moment ago, so a hit on somebody is kept as a place on that body. */
   feed(q) {
-    const m = q.net, g = q.g, h = g.hands; if (!m || m.life !== q.life) return; h.cursor.set(...m.at); h.ground.set(...m.ground); h.sky.set(...(m.sky || m.ground)); h.target = h.mark = null; if (m.see >= 0) { const e = this.W.men[m.see]; if (e.alive) { h.target = e; h.cursor.copy(e.pos).add(V(...m.off)); } } else if (m.mark >= 0) { const e = this.W.cars[m.mark]; h.mark = e; h.cursor.copy(e.pos).add(V(...m.off)); }
+    const m = q.net, g = q.g, h = g.hands; if (!m || m.life !== q.life) return; h.cursor.set(...m.at); h.ground.set(...m.ground); h.sky.set(...(m.sky || m.ground)); h.target = h.mark = null; if (m.see >= 0) { const e = this.W.men[m.see]; if (e?.alive) { h.target = e; h.cursor.copy(e.pos).add(V(...m.off)); } } else if (m.mark >= 0) { const e = this.W.cars[m.mark]; if (e) { h.mark = e; h.cursor.copy(e.pos).add(V(...m.off)); } }
   }
   /** After they acted: their own computer decides where they stand, so walking never feels late. */
   settle(q, dt) {
@@ -73,7 +79,7 @@ export class Host {
     for (const f of w.flares) if (!f.net) { f.net = 1; say(['l', xyz(f.p), f.team]); } for (const g of w.live) if (!g.net) { g.net = 1; say(['g', g.type, xyz(g.p), xyz(g.v), Math.round(g.t * 100) / 100, this.W.men.indexOf(g.by?.s)]); }
   }
   roster(to) {
-    const rows = []; this.W.men.forEach((s, i) => { const n = s === this.war.s && s.name === 'You' ? 'Player 1' : s.name, r = [i, n, s.kills, s.deaths, s.score, s.human ? 1 : 0], key = r.join(); if (to === this.all && this.row.get(i) === key) return; this.row.set(i, key); rows.push(r); }); if (rows.length) for (const q of to) q.pipe.send({ k: 'w', rows });
+    const rows = []; this.W.men.forEach((s, i) => { const n = s === this.war.s && s.name === 'You' ? this.name || 'Player 1' : s.name, r = [i, n, s.kills, s.deaths, s.score, s.human ? 1 : 0], key = r.join(); if (to === this.all && this.row.get(i) === key) return; this.row.set(i, key); rows.push(r); }); if (rows.length) for (const q of to) q.pipe.send({ k: 'w', rows });
   }
   /** What the gauges of their seat show. */
   cockpit(s) {
