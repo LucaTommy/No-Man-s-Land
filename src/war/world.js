@@ -47,6 +47,7 @@ export class WarWorld extends World {
     this.bullets.push({ p: from.clone(), v: d.multiplyScalar(v), by, D, t: 0, far: 0, from: muzzle.clone(), col: ARMIES[by.team].tracer, skip, w: D.blast ? (D.rocket ? 1.4 : 3.2) : D.scope ? 1.7 : D.cls === 'Pistol' ? 0.9 : 1.15 });
   }
   fly1(b, dt) {
+    if (b.seek) { this.home(b, dt); const T = b.hit_; if (T) return this.arrive(b, u.copy(b.v).normalize().clone(), { motor: T, point: T.pos.clone(), normal: u.clone().negate() }); }
     const l = b.v.length() * dt; u.copy(b.v).normalize(); this.solids.skip = b.skip; const hit = this.shoot(b.p, u, l, b.by); this.solids.skip = null; const go = hit.distance, d = u.clone(), tail = Math.min(b.far + go, 1.6 + b.D.speed * 0.005), head = b.p.clone().addScaledVector(d, go);
     // What you see: a burning core with a faint line behind it that hangs in the air for a moment.
     const P = this.fx.P, c = b.col, p = head.clone().addScaledVector(d, -tail), s = b.far < 0.01 ? b.from.clone() : b.p.clone(), l1 = b.far < 0.01 ? b.from.distanceTo(head) : go;
@@ -57,11 +58,17 @@ export class WarWorld extends World {
       f.suppress = Math.min(1.5, f.suppress + (b.D.heavy ? 0.22 : 0.15)); f.onNear?.(b.by); if (f.isPlayer) this.audio.play('bullet_whiz', { at: a.copy(b.p).addScaledVector(d, k), near: 0.5 });
     }
     if (b.D.blast) this.trail(b, head, d, go); if (b.D.puff && this.fuse(b, head, d, go, hit)) return false;
-    b.far += go; b.p.copy(head); b.v.y -= DROP * dt * (b.D.rocket ? 0.6 : 1); b.t += dt;
-    if (hit.kind === 'none') return b.t < (b.D.rocket ? 3 : 1.4) && Math.abs(b.p.x) < HX + 20 && Math.abs(b.p.z) < HZ + 20;
+    b.far += go; b.p.copy(head); b.v.y -= DROP * dt * (b.seek ? 0 : b.D.rocket ? 0.6 : 1); b.t += dt;
+    if (hit.kind === 'none') return b.t < (b.D.seek ? 6 : b.D.rocket ? 3 : 1.4) && Math.abs(b.p.x) < HX + 20 && Math.abs(b.p.z) < HZ + 20;
     if (b.D.blast) return this.arrive(b, d, hit); const drop = this.fade(b.D, b.far); hit.distance = b.far; if (hit.motor) { this.clang(b, d, hit, drop); return false; }
     if (hit.kind === 'soldier') { const n = b.D.dmg * drop * ZONE[hit.zone]; this.fx.hitBody(hit.point, d, 1); this.hooks.struck?.(hit.soldier, n, b.by, { id: b.D.id, zone: hit.zone }); if (b.by.person) this.told(b.by, hit.point, n, hit.zone, hit.soldier.dead, false); } else { if (hit.fighter && b.by.stats) b.by.stats.hits++; this.land(b.by, d, hit, b.D, drop); }
     if (hit.kind === 'ground' && b.p.y < -0.5) this.splash(b.p); return false;
+  }
+  /** A missile turns after the plane it is locked on, as hard as it can. Flares fool it most of the time. */
+  home(b, dt) {
+    const T = b.seek, D = b.D; if (!T.shown) { b.seek = null; return; } if (T.flareT > T.M.now && b.seen !== T.flareT) { b.seen = T.flareT; if (Math.random() < 0.8) { b.seek = null; return; } }
+    const sp = b.v.length(); a.copy(T.pos).addScaledVector(T.vel, Math.min(1.5, b.p.distanceTo(T.pos) / sp) * 0.7).sub(b.p); const l = a.length(); if (b.p.distanceTo(T.pos) < 4.5) { b.hit_ = T; return; }
+    a.divideScalar(l); u.copy(b.v).divideScalar(sp); const ang = Math.acos(clamp(u.dot(a), -1, 1)); if (ang > 1e-4) u.lerp(a, Math.min(1, (D.agile * dt) / ang)).normalize(); b.v.copy(u).multiplyScalar(sp);
   }
   /** Whose vehicle: the army sitting in it, or the one it was built for. */
   foe(m, by) { return (m.side ?? m.home) !== by.team; }
@@ -152,9 +159,9 @@ export class Poles {
     this.time.value += dt; for (const q of this.list) { const f = q.f, side = f.hold < -0.02 ? 0 : f.hold > 0.02 ? 1 : 2, want = side === 2 ? 2 : Math.abs(f.hold) * (f.owner === side ? 1 : 0.8) * 5.6 + 2.2; q.h += (want - q.h) * (1 - Math.exp(-3 * dt)); q.c.position.y = q.h; if (q.side !== side) { q.side = side; q.m.map = this.cloth[side]; } }
   }
 }
-/** Draws a flag: 0 Germany, 1 United States, anything else plain cloth. */
+/** Draws the flag of army `i`: three stripes, the Stars and Stripes, or plain cloth for anything else. */
 export function flagOn(x, i, w, h) {
-  if (i === 0) ARMIES[0].flag.forEach((c, k) => { x.fillStyle = c; x.fillRect(0, (h / 3) * k, w, h / 3 + 1); });
-  else if (i === 1) { for (let k = 0; k < 13; k++) { x.fillStyle = k % 2 ? '#e9e3d6' : '#a82430'; x.fillRect(0, (h / 13) * k, w, h / 13 + 1); } x.fillStyle = '#25345f'; x.fillRect(0, 0, w * 0.42, (h / 13) * 7); x.fillStyle = '#efeadd'; for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) x.fillRect(w * (0.035 + c * 0.064), h * (0.05 + r * 0.1), Math.max(1, w * 0.018), Math.max(1, w * 0.018)); }
+  if (Array.isArray(ARMIES[i]?.flag)) ARMIES[i].flag.forEach((c, k) => { x.fillStyle = c; x.fillRect(0, (h / 3) * k, w, h / 3 + 1); });
+  else if (ARMIES[i]?.flag === 'us') { for (let k = 0; k < 13; k++) { x.fillStyle = k % 2 ? '#e9e3d6' : '#a82430'; x.fillRect(0, (h / 13) * k, w, h / 13 + 1); } x.fillStyle = '#25345f'; x.fillRect(0, 0, w * 0.42, (h / 13) * 7); x.fillStyle = '#efeadd'; for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) x.fillRect(w * (0.035 + c * 0.064), h * (0.05 + r * 0.1), Math.max(1, w * 0.018), Math.max(1, w * 0.018)); }
   else { x.fillStyle = '#b9b2a2'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(60,54,46,.18)'; for (let k = 0; k < 9; k++) x.fillRect(Math.random() * w, Math.random() * h, w * 0.2, 2); }
 }

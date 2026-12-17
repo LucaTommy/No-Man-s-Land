@@ -122,7 +122,7 @@ export function grassLook(mat) {
 export const Air = {
   uniforms: {
     tDiffuse: { value: null }, tDepth: { value: null }, noiseT: U.noiseT, time: U.time, wind: U.wind, inv: { value: new THREE.Matrix4() }, cam: { value: V() }, aspect: { value: 1 },
-    fogCol: { value: new THREE.Color() }, fogD: { value: 0 }, fogH: { value: 1 }, edge: { value: 0 }, cloud: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.3 }, lift: { value: new THREE.Color(1, 1, 1) }, gain: { value: new THREE.Color(1, 1, 1) },
+    fogCol: { value: new THREE.Color() }, fogD: { value: 0 }, fogH: { value: 1 }, edge: { value: 0 }, cloud: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.3 }, heat: { value: 0 }, lift: { value: new THREE.Color(1, 1, 1) }, gain: { value: new THREE.Color(1, 1, 1) },
     fanT: { value: null }, eye: { value: new THREE.Vector4() }, cone: { value: new THREE.Vector4(1.2, 26, 3.4, 0) }, press: { value: 0 }, wave: { value: new THREE.Vector4(0, 0, 0, 0) }, blaze: { value: new THREE.Vector4(0, 0, 1, 0) }, waveAt: { value: new THREE.Vector2(0.5, 0.5) }, lit: { value: [...Array(4)].map(() => new THREE.Vector4()) },     // what your soldier sees: position, facing, on; half angle, reach, near circle
     home: { value: V() }, land: { value: new THREE.Vector2(24, 24) },            // land: half the size of the map; the fog closes in past its edge
                                                     // camp x, z, and 0..1: seen from eye height in the camp instead of from above
@@ -131,7 +131,7 @@ export const Air = {
   },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
   fragmentShader: `
-    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT; uniform vec2 waveAt; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig; uniform vec4 beam, beamD; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
+    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT; uniform vec2 waveAt; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig, heat; uniform vec4 beam, beamD; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
     float f(float v){ return v>=0.?min(v,24.):0.; }                                   // one broken pixel would be smeared into flashing blocks by the bloom
     float seen(vec3 P){                                                               // 1 where your soldier can see, 0 behind walls, smoke and their back
       vec2 r=P.xz-eye.xy; float d=length(r), a=atan(r.y,r.x), tall=mix(.45,3.2,smoothstep(.3,2.4,P.y)), los=0.;
@@ -155,6 +155,11 @@ export const Air = {
       if(beam.w>.01){ vec3 o=beam.xyz-cam; float b=dot(D,beamD.xyz), e=dot(D,o), h=dot(beamD.xyz,o), s=clamp((b*e-h)/max(1.-b*b,.02),0.,beamD.w), tt=min(e+b*s,L+.4), r=length(cam+D*tt-beam.xyz-beamD.xyz*s)/(.05+s*.36); glow+=vec3(.75,.87,1.)*beam.w*exp(-r*r*2.2)/(1.2+s*.75)*smoothstep(beamD.w,beamD.w*.5,s); }
       c=mix(c,fogCol*(1.-.45*hid),k)+glow*(.55+.9*n)*(1.-.35*hid);
       float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,sat),0.); c=.18*pow(c/.18,vec3(con)); c*=mix(lift,gain,smoothstep(0.,.55,l));
+      if(heat>.001){                                                               // the thermal sight: cold grey world, warm bodies white, fading with distance
+        float hot=smoothstep(3.5,7.,max(t.r,max(t.g,t.b)))*(1.-.75*hid), g=dot(vec3(f(t.r),f(t.g),f(t.b)),vec3(.2126,.7152,.0722)), cold=.035+.2*pow(clamp(g,0.,1.6)/1.6,.7)+.05*n, fade=smoothstep(150.,40.,L)*(1.-sky);
+        float th=mix(cold,mix(.3,1.45,fade),hot); th+=(fract(sin(dot(floor(gl_FragCoord.xy*.5)+fract(time*7.)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)*.07; th*=.93+.07*sin(gl_FragCoord.y*1.7+time*40.);
+        c=mix(c,vec3(th*.94,th,th*.97),heat);
+      }
       vec2 v=(u-.5)*vec2(mix(1.,aspect,.45),1.); c*=1.-vig*smoothstep(.28,.95,length(v)*1.25); c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*vec3(.62,.58,.55),rim*.75);
       c*=1.+(fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.035;
       gl_FragColor=vec4(c,1.);

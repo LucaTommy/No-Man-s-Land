@@ -2,6 +2,8 @@
 // speed: metres a second, slower than life so you can see a bullet go. reach: how far away a bot likes to use it.
 
 import { ROCKET } from './arms.js';
+import { MODERN } from './era.js';
+import { WEAPONS } from '../weapons.js';
 
 const UNDER = { F: [0.72, 0.18, -0.68], P: [0.12, 1, 0.05], grip: 0.75 }, SUPPORT = { F: [0.12, -0.28, -0.95], P: [1, 0.1, 0.1], grip: 0.8 };
 const FIRE = { F: [0.06, 0.06, -1], P: [-1, 0.02, -0.05], grip: 1 }, WRIST = { F: [-0.05, -0.32, -1], P: [-0.9, -0.35, 0], grip: 0.9 };
@@ -9,7 +11,7 @@ const PISTOL_HOLD = { hip: [-0.15, -0.05, -0.49], ads: [-0.165, 0.045, -0.57], b
 const rifle = (ref) => ({ ref, hip: [-0.05, -0.03, -0.1], ads: [-0.065, 0.03, -0.11], blade: 0.74 });
 const PULL = { F: [0.5, -0.1, -0.85], P: [0.3, -0.95, 0] };
 
-export const GUNS = [
+const OLD_GUNS = [
   {
     id: 'ww2_thompson_m1928', spare: 150, noise: 70, speed: 200, reach: 22, move: 1.02, falloff: 18, name: 'Drum Sub 28', cls: 'Submachine gun', mode: 'auto', rpm: 700, mag: 50, dmg: 23, spread: 0.75, bloom: 0.15,
     hold: rifle([0, -0.02, 0.36]), rhand: { at: [0, -0.02, 0.072], ...FIRE }, lhand: { at: [0, -0.012, -0.235], ...UNDER },
@@ -73,29 +75,62 @@ export const GUNS = [
 ];
 /** Against tanks. One shot, then a new one from the back. */
 const TUBE = { rocket: true, shell: null, spare: 2, noise: 100, cls: 'Rocket', mode: 'semi', rpm: 60, mag: 1, spread: 0.25, bloom: 0, projectile: true, mech: {}, reload: 'rocket', magPart: 'Warhead', flash: 1.6, recoil: { back: 0.05, up: 3, side: 1, cam: 2.4 } };
-export const LAUNCHERS = [
+const OLD_LAUNCHERS = [
   { ...TUBE, id: 'lnch_panzerfaust_60', name: 'Fist Rocket', move: 0.98, dmg: 430, arm: ROCKET[0], hold: { ref: [0, 0, 0.42], hip: [-0.02, 0.1, 0], ads: [-0.03, 0.12, 0], blade: 0.35 }, rhand: { at: [0, -0.027, 0.059], ...FIRE }, lhand: { at: [0, -0.028, -0.107], ...UNDER }, magOut: [-0.03, -0.02, -0.3] },
   { ...TUBE, id: 'lnch_bazooka', name: 'Tube Rocket', move: 0.93, dmg: 390, arm: ROCKET[1], hold: { ref: [0, 0, 0.3], hip: [-0.02, 0.1, 0], ads: [-0.03, 0.12, 0], blade: 0.35 }, rhand: { at: [0, -0.1, -0.06], ...FIRE }, lhand: { at: [0, -0.1, -0.2], ...UNDER }, magOut: [-0.05, -0.03, -0.3] },
 ];
-export const ALL = [...GUNS, ...LAUNCHERS];
+
+// Today's war: the same guns as the Depot, with the numbers of a battlefield. laser: a beam shows where it points (L turns yours off).
+const DEPOT = Object.fromEntries(WEAPONS.map((w) => [w.id, w])), now = (id, o) => ({ ...DEPOT[id], laser: true, ...o });
+const NEW_GUNS = [
+  now('rifle_ak47_akm', { spare: 150, noise: 90, speed: 300, reach: 42, falloff: 45, name: 'Rifle K47', dmg: 33 }),
+  now('rifle_m4a1_sopmod', { spare: 180, noise: 85, speed: 310, reach: 40, falloff: 42, name: 'Carbine R4', dmg: 27 }),
+  now('smg_hk_mp5a3', { spare: 180, noise: 65, speed: 230, reach: 24, move: 1.06, falloff: 20, dmg: 22 }),
+  now('sg_remington_870_tact', { spare: 36, noise: 85, speed: 210, reach: 12, falloff: 10, dmg: 15 }),
+  now('lmg_m249_saw', { spare: 300, noise: 95, speed: 300, reach: 55, falloff: 50, dmg: 24, bipod: true }),
+  now('sniper_ai_awm', { spare: 30, noise: 100, speed: 380, reach: 90, dmg: 150 }),
+  now('pistol_desert_eagle_50', { spare: 28, noise: 70, speed: 190, reach: 16, falloff: 15, dmg: 58 }),
+  now('pistol_m1911a1', { spare: 35, noise: 60, speed: 180, reach: 14, falloff: 13 }),
+];
+const NEW_LAUNCHERS = [{ ...DEPOT.lnch_rpg7, spare: 2, noise: 100, cls: 'Rocket', dmg: 460, arm: ROCKET[0] }];
+export const GUNS = MODERN ? NEW_GUNS : OLD_GUNS, LAUNCHERS = MODERN ? [NEW_LAUNCHERS[0], NEW_LAUNCHERS[0]] : OLD_LAUNCHERS;
+export const ALL = MODERN ? [...GUNS, NEW_LAUNCHERS[0]] : [...GUNS, ...LAUNCHERS];
 export const gunOfId = (id) => ALL.find((g) => g.id === id);
 
 /** What each class carries and does. `gear` is what the H key puts down. */
-export const CLASSES = {
+const OLD_CLASSES = {
   assault: { name: 'Assault', gun: ['ww2_mp40', 'ww2_thompson_m1928'], frags: 4, smokes: 1, gear: null, about: 'Fast and close. Carries grenades, and rockets against tanks.' },
   medic: { name: 'Medic', gun: ['ww2_gewehr_43', 'ww2_m1_garand'], frags: 2, smokes: 3, gear: 'bandages', about: 'Gets fallen soldiers back on their feet. H drops a medical bag.' },
   support: { name: 'Support', gun: ['lmg_mg42', 'ww2_browning_bar'], frags: 2, smokes: 1, gear: 'ammo', about: 'Pins them down. H drops ammunition. Crouch and stand still for a steady gun.' },
   scout: { name: 'Scout', gun: ['ww2_kar98k', 'ww2_lee_enfield_no4'], frags: 2, smokes: 1, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
 };
+const NEW_CLASSES = {
+  assault: { name: 'Assault', gun: ['rifle_ak47_akm', 'rifle_m4a1_sopmod'], frags: 4, smokes: 1, gear: null, about: 'Rifle with a laser, grenades, and rockets against tanks.' },
+  medic: { name: 'Medic', gun: ['smg_hk_mp5a3', 'smg_hk_mp5a3'], frags: 2, smokes: 3, gear: 'bandages', about: 'Quiet and fast. Gets fallen soldiers back on their feet. H drops a medical bag.' },
+  support: { name: 'Support', gun: ['lmg_m249_saw', 'lmg_m249_saw'], frags: 2, smokes: 1, gear: 'ammo', about: 'A hundred rounds a belt. H drops ammunition. Repairs vehicles.' },
+  scout: { name: 'Scout', gun: ['sniper_ai_awm', 'sniper_ai_awm'], frags: 2, smokes: 1, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
+};
+export const CLASSES = MODERN ? NEW_CLASSES : OLD_CLASSES;
 export const ORDER = Object.keys(CLASSES);
 
-export const ARMIES = [
+const OLD_ARMIES = [
   { id: 'ge', name: 'Germany', of: 'German', skin: 'Soldier', side: 'hist_walther_p38', flag: ['#1b1b1b', '#c8102e', '#f2b632'], tracer: [4.6, 5.8, 1.7] },
   { id: 'us', name: 'United States', of: 'American', skin: 'Infantry', side: 'pistol_m1911a1', flag: 'us', tracer: [7.2, 3, 0.9] },
 ];
+// Two made-up armies: no real country, flag or badge. The Pact wears black, the Coalition green.
+const NEW_ARMIES = [
+  { id: 'pact', name: 'Iron Pact', of: 'Pact', skin: 'Pact', side: 'pistol_desert_eagle_50', flag: ['#25272b', '#a3231f', '#25272b'], tracer: [7.4, 2.2, 1.2], laser: [1, 0.12, 0.08] },
+  { id: 'coal', name: 'Coalition', of: 'Coalition', skin: 'Coalition', side: 'pistol_m1911a1', flag: ['#1f4f8a', '#e6e2d6', '#1f4f8a'], tracer: [3.4, 6.6, 2.4], laser: [0.2, 1, 0.25] },
+];
+export const ARMIES = MODERN ? NEW_ARMIES : OLD_ARMIES;
 export const SQUADS = ['Apples', 'Butter', 'Charlie', 'Duff', 'Edward', 'Freddy', 'George'];
 export const SIZE = 32, TEAM = 5;                           // soldiers in an army, in a squad
-export const NAMES = [
+const OLD_NAMES = [
   'Albrecht Bauer Becker Brandt Dietrich Engel Fischer Franke Fuchs Graf Haas Hartmann Hoffmann Jung Kaiser Keller Koch Krause Lange Lehmann Lorenz Maier Neumann Otto Peters Richter Roth Schubert Seidel Sommer Vogel Vogt Wagner Weber Winkler Wolf Ziegler Zimmermann'.split(' '),
   'Adams Baker Bennett Brooks Carter Collins Cooper Davis Dawson Ellis Evans Fisher Foster Grant Harris Hayes Hughes Jackson Kelly Lewis Mason Miller Morgan Murphy Nelson Parker Porter Reed Riley Russell Sawyer Sullivan Taylor Turner Walker Ward Wilson Young'.split(' '),
 ];
+const NEW_NAMES = [
+  'Antonov Barin Belov Danko Drago Egorov Farkas Gorin Hadek Ivko Jarek Kador Karev Kostin Lazar Lenko Markov Milos Novak Orlov Pavlek Petrov Radek Rusin Savin Sokol Stanek Tarkov Teodor Urban Valek Vasko Volkov Yarin Zoran Zubek'.split(' '),
+  'Abbott Bishop Blake Boyd Calder Chase Cross Dalton Drake Ellison Finch Fletcher Garrett Hale Hunter Irwin Keane Knox Lane Lowell Maddox Mercer Nash Pierce Quinn Reyes Rhodes Shaw Slade Stone Tate Vance Wade Walsh Wolfe York'.split(' '),
+];
+export const NAMES = MODERN ? NEW_NAMES : OLD_NAMES;

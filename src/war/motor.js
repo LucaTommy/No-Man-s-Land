@@ -5,6 +5,7 @@ import { HX, HZ, WATER } from './land.js';
 import { BASES } from './map.js';
 import { Crew } from './crew.js';
 import { ARMS, ROCKET, rackName } from './arms.js';
+import { MODERN } from './era.js';
 export { ARMS, ROCKET };
 
 // Tanks and jeeps: how they drive, aim, shoot, break and come back. Nothing in this file draws anything (see garage.js), so it runs
@@ -33,7 +34,23 @@ export const KINDS = {
     seats: [{ name: 'Driver', role: 'drive', sit: true, wheel: V(-0.34, 1.05, -0.25), at: V(-0.35, 0.36, 0.28) }, { name: 'Machine gun', role: 'gun', at: V(0, 0.5, 1.08), mount: V(0, 1.46, 0.62), arm: 'browning_30', gun: 'Willys_Gun' }, { name: 'Passenger', role: 'ride', sit: true, at: V(0.35, 0.36, 0.28) }],
   },
 };
-const FLEET = [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']], KEEP = 45;                  // seconds an empty one is left standing
+// Today's vehicles: the same three for both armies, painted differently (dye).
+const KODIAK = {
+  model: 'Kodiak', name: 'Kodiak tank', tank: true, links: false, hp: 1250, wide: 1.9, long: 3.6, tall: 1.6, road: 11, off: 8.6, back: 5, turn: 0.9, gain: 3.6, weight: 60, face: [0.45, 1, 1.6], back_in: 60,
+  ring: V(0, 1.58, 0.45), trunnion: V(0, 0.4, -1.87), barrel: 4.6, coax: V(0.45, 0.05, -0.5), lay: 0.95, tilt: [-0.18, 0.32], head: [1.1, 1.25, 0.95, 0.15], cannon: 'kodiak120', coaxial: 'coax762', track: [1.59, 0.5],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.6) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(0.5, 0.1, 0.3), mount: V(0.5, 1.38, 0.3), orbit: 0.46, arm: 'hmg50', gun: 'Willys_Gun' }],
+};
+const LANCER = {
+  model: 'Lancer', name: 'Lancer carrier', tank: true, links: false, hp: 760, wide: 1.45, long: 3.5, tall: 2.2, road: 15, off: 11, back: 6, turn: 1.15, gain: 4.6, weight: 22, face: [0.6, 1, 1.4], back_in: 50,
+  ring: V(0, 2.2, 0.6), trunnion: V(0, 0.35, -1.5), barrel: 3.3, coax: V(0.32, 0.05, -0.4), lay: 1.4, tilt: [-0.15, 0.5], head: [1.05, 1.2, 0.85, 0.15], cannon: 'ac30', coaxial: 'coax762', track: [1.37, 0.56],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 1.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 1.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 2) }],
+};
+const RANGER = {
+  model: 'Ranger', name: 'Ranger', tank: false, hp: 420, wide: 1.15, long: 2.45, tall: 2, road: 21, off: 14.5, back: 7, turn: 1.75, gain: 6.8, weight: 3, face: [1, 1, 1], back_in: 32,
+  seats: [{ name: 'Driver', role: 'drive', sit: true, wheel: V(-0.45, 1.25, -0.45), at: V(-0.45, 0.55, 0.05) }, { name: 'Roof gun', role: 'gun', at: V(0, 0.55, 1.05), mount: V(0, 1.83, 0.88), arm: 'hmg50', gun: 'Ranger_Top' }, { name: 'Passenger', role: 'ride', sit: true, at: V(0.45, 0.55, 0.05) }],
+};
+for (const [id, K] of [['kodiak', KODIAK], ['lancer', LANCER], ['ranger', RANGER]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
+const FLEET = MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'ranger_0', 'ranger_0'], ['kodiak_1', 'kodiak_1', 'lancer_1', 'ranger_1', 'ranger_1']] : [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']], KEEP = 45;                  // seconds an empty one is left standing
 /** Where a mounted gun sits: on its post, or on the ring of a hatch that turns with the gunner. */
 export const post = (S, yaw, out) => { out.copy(S.mount); if (S.orbit) { out.x -= Math.sin(yaw) * S.orbit; out.z -= Math.cos(yaw) * S.orbit; } return out; };
 const TILT = [-0.42, 0.85], UP = V(0, 1, 0), a = V(), b = V(), c = V(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();

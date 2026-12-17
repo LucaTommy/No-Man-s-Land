@@ -13,7 +13,8 @@ export class Pilot extends Crew {
   update(dt) {
     const m = this.m; for (let i = 1; i < m.crew.length; i++) { const s = m.crew[i]; if (s?.alive && !s.human) this.gun(s, i, dt); }
     const d = m.driver, I = m.I; if (!d) { I.way = m.yaw + 0.5; I.gas = I.wheel = 0; I.fire = I.mg = I.drop = I.low = false; for (const s of m.people) if (!s.human && Math.random() < dt * 0.4) m.swap(s, 0); return; } if (d.human || !d.alive) return;
-    I.fire = I.mg = I.drop = I.low = false; I.wheel = I.gas = 0; if (m.M.over) { I.way = m.yaw + 0.4; return; } if ((this.next -= dt) < 0) { this.next = rand(0.3, 0.5); this.decide(d); } this.t += dt; this.calm -= dt; this[this.mode](d, dt); this.apart();
+    I.fire = I.mg = I.drop = I.low = false; I.wheel = I.gas = 0; I.mx = I.mz = 0; if (m.M.over) { I.way = m.yaw + 0.4; return; } if ((this.next -= dt) < 0) { this.next = rand(0.3, 0.5); this.decide(d); } this.t += dt; this.calm -= dt; this[this.mode](d, dt); this.apart();
+    if (m.flare?.ready && this.now - (m.threat ?? -9) > 0.4 && this.now - m.threat < 2.5 && this.now - (this.flared ?? -9) > 3) { this.flared = this.now; if (Math.random() < 0.45 + 0.45 * d.skill) I.drop = true; }      // a missile is coming
   }
   head(p) { this.m.I.way = Math.atan2(-(p.x - this.m.pos.x), -(p.z - this.m.pos.z)); }
   set(mode) { if (this.mode !== mode) { this.mode = mode; this.t = 0; } }
@@ -44,7 +45,7 @@ export class Pilot extends Crew {
   hunt(d, dt) {
     const m = this.m, I = m.I, e = this.foe; if (this.dodge > this.now) return this.evade(d); if (!e?.shown) { this.foe = null; return this.patrol(d); }
     const l = flat(e.pos, m.pos), D = m.gun.D; lead(m.pos, e, D.speed, at); this.head(at); I.gas = l > 75 ? 1 : l < 26 ? -1 : 0; m.aim.copy(at).add(this.error(d, l, e)); if (l < 9) { this.away(1.6); return; }
-    const on = Math.abs(wrap(I.way - m.yaw)) < 0.15; this.dry = on && l < 120 ? 0 : this.dry + dt; if (this.dry > 8) { this.dry = 0; this.away(rand(1.6, 2.8)); return; } if (on && l < 115 && this.calm < 0) { if (this.burst(dt)) this.fire(d, e, dt); }
+    const on = Math.abs(wrap(I.way - m.yaw)) < 0.15; this.dry = on && l < 120 ? 0 : this.dry + dt; if (m.rack.D.seek && on && l > 40 && l < 240 && m.rack.ready && Math.random() < dt * (0.2 + 0.35 * d.skill)) I.mg = true; if (this.dry > 8) { this.dry = 0; this.away(rand(1.6, 2.8)); return; } if (on && l < 115 && this.calm < 0) { if (this.burst(dt)) this.fire(d, e, dt); }
   }
   burst(dt) { if ((this.pull = (this.pull || 0) - dt) > 0) return true; if (this.pull < -rand(0.25, 0.8)) this.pull = rand(0.5, 1.3); return false; }
   fire(d, e, dt) { const m = this.m; m.I.fire = true; if (!m.far || (this.dice_ = (this.dice_ || 0) - dt) > 0) return; this.dice_ = 0.35; if (Math.random() > 0.2 + 0.35 * d.skill) return; if (e.K) e.K.tank ? 0 : e.hurt(e.K.air ? rand(16, 40) : rand(15, 35), d, { id: m.K.guns }); else m.M.hurt(e, rand(30, 80), d, { id: m.K.guns, zone: 'body' }); }
@@ -59,6 +60,28 @@ export class Pilot extends Crew {
   bomb(d) {
     const m = this.m, I = m.I, g = this.spot; if (!g) return this.patrol(d); const l = flat(g, m.pos); this.head(g); const off = Math.abs(wrap(I.way - m.yaw)); if (l < 60 && off > 1.2) { this.away(6); return; }
     if (this.going || (flat(m.sight, g) < 24 && off < 0.5)) { this.going = true; I.way = m.yaw; I.mg = true; if (!m.rack.left || m.rack.left === m.rack.D.n - 8) { this.going = false; this.away(8); } }
+  }
+}
+
+/** A helicopter crew: it stands off from what it hunts, circles, shoots in bursts and keeps its rockets for vehicles. */
+export class Rotor extends Pilot {
+  decide(d) {
+    const m = this.m, T = d.team, M = m.M; if (m.health < 0.35 && this.mode !== 'home') { this.set('home'); this.spot = null; return; } if (this.mode === 'home') { if (m.health < 0.9 && this.t < 45) return; this.set('patrol'); }
+    if (this.spot && this.mode === 'attack' && (this.spot.K ? this.spot.live && this.spot.side !== null : this.spot.alive) && this.t < 25) return; let best = null, bs = 1e9;
+    for (const v of m.fleet.list) if (!v.K.air && v.live && v.side === 1 - T) { const s = flat(v.pos, m.pos) - (v.K.tank ? 80 : 30) + rand(30); if (s < bs && s < 300) { bs = s; best = v; } }
+    for (const e of M.armies[1 - T]) if (e.alive && !e.hidden && !e.ride) { const s = flat(e.pos, m.pos) + rand(40); if (s < bs && s < 230) { bs = s; best = e; } }
+    if (best) { if (best !== this.spot) { this.orbit = Math.random() < 0.5 ? -1 : 1; this.calm = rand(0.4, 1.2); } this.spot = best; this.set('attack'); } else { this.spot = null; this.set('patrol'); }
+  }
+  move(x, z, k) { const l = Math.hypot(x, z) || 1; this.m.I.mx = (x / l) * k; this.m.I.mz = (z / l) * k; }
+  patrol(d) { const m = this.m, g = (this.goal ||= pick(m.M.flags)); this.head(g); const l = flat(g, m.pos); if (l > 50) this.move(g.x - m.pos.x, g.z - m.pos.z, 1); else this.goal = pick(m.M.flags.filter((f) => f !== g)); }
+  home(d) { const m = this.m, B = m.M.bases[d.team], l = flat(B, m.pos); this.head(B); if (l > 40) this.move(B.x - m.pos.x, B.z - m.pos.z, 1); }
+  attack(d, dt) {
+    const m = this.m, I = m.I, e = this.spot; if (!e || (e.K ? !e.live : !e.alive)) { this.spot = null; return this.patrol(d); } const l = flat(e.pos, m.pos), want = e.K?.tank ? 100 : 75, dx = e.pos.x - m.pos.x, dz = e.pos.z - m.pos.z;
+    this.head(e.pos); const k = l > want + 15 ? 1 : l < want - 25 ? -0.7 : 0; I.mx = (dx / l) * k - (dz / l) * this.orbit * 0.5; I.mz = (dz / l) * k + (dx / l) * this.orbit * 0.5; I.low = !e.K && l < 140;
+    if ((this.flip_ = (this.flip_ ?? rand(3, 7)) - dt) < 0) { this.flip_ = rand(3, 7); this.orbit = -this.orbit; }
+    m.aim.copy(e.pos).addScaledVector(e.vel || u.set(0, 0, 0), l / 330).add(this.error(d, l, e)); m.aim.y = e.pos.y + 0.8; const off = Math.abs(wrap(I.way - m.yaw));
+    if (off < 0.6 && l < 170 && this.calm < 0 && this.burst(dt) && !e.K?.tank) this.fire(d, e, dt);
+    if (e.K && off < 0.1 && l < 170 && l > 30 && m.rack.ready && (this.beat -= dt) < 0) { this.beat = rand(0.2, 0.9); I.mg = true; if (m.far && Math.random() < 0.3 + 0.3 * d.skill) e.struck(u.copy(e.pos).sub(m.pos).normalize(), m.K.load, d); }
   }
 }
 

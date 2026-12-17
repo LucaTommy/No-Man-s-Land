@@ -1,3 +1,5 @@
+import { MODERN } from './era.js';
+
 // The guns of the vehicles, and the rockets people carry against them. Same meaning of every field as in ../weapons.js.
 
 /** What is bolted on. load: seconds to reload. face: how much of a hit goes through the front, the side, the back. */
@@ -26,5 +28,23 @@ export const RACKS = {
   bomb: { id: 'bomb', name: 'Bomb', bomb: true, big: true, n: 1, gap: 1, load: 20, fall: 15, r: 10, power: 330, steel: 4.4 }, bomb_us: { id: 'bomb', name: 'Bomb', bomb: true, big: true, us: true, n: 1, gap: 1, load: 20, fall: 15, r: 10, power: 330, steel: 4.4 },
   stick: { id: 'bomb_small', name: 'Bombs', bomb: true, n: 10, gap: 0.24, load: 17, fall: 15, r: 7.6, power: 240, steel: 1.9 }, stick_us: { id: 'bomb_small', name: 'Bombs', bomb: true, us: true, n: 10, gap: 0.24, load: 17, fall: 15, r: 7.6, power: 240, steel: 1.9 },
 };
+// Today's air war. seek: it steers itself at the plane it was locked on; flares make it lose its way.
+Object.assign(ARMS, {
+  gau25: { ...WING, id: 'gau25', name: '25 mm cannon', rpm: 900, mag: 180, load: 3.4, dmg: 40, air: 19, speed: 420 },
+  chin30: { ...WING, id: 'chin30', name: '30 mm chin gun', rpm: 420, mag: 120, load: 4, dmg: 55, air: 22, speed: 330, blast: [1.6, 45], crater: 'rocket', heavy: true, flash: 1.3 },
+});
+Object.assign(RACKS, {
+  aam: { id: 'aam', name: 'Missiles', n: 4, gap: 0.8, load: 18, speed: 115, rocket: true, seek: true, agile: 2.4, dmg: 520, air: 520, blast: [5, 220], crater: 'rocket', heavy: true, flash: 1.6 },
+  hydra: { id: 'hydra', name: 'Rockets', n: 14, pair: 2, gap: 0.22, load: 14, speed: 115, rocket: true, dmg: 280, blast: [4.2, 160], crater: 'rocket', heavy: true, flash: 1.2 },
+  flares: { id: 'flares', name: 'Flares', n: 3, gap: 1.5, load: 16 },
+});
 export const rackName = (id) => Object.values(RACKS).find((r) => r.id === id)?.name.replace(/s$/, '');
-export const ROCKET = [ARMS.panzerfaust, ARMS.bazooka];
+// Today's guns on vehicles.
+Object.assign(ARMS, {
+  kodiak120: { id: 'kodiak120', name: '120 mm cannon', cls: 'Cannon', speed: 300, dmg: 420, blast: [6.8, 270], crater: 'shell', load: 5.5, carry: 32, kick: 1.2, heavy: true, flash: 3.2 },
+  ac30: { id: 'ac30', name: '30 mm autocannon', cls: 'Cannon', mode: 'auto', rpm: 220, mag: 20, speed: 320, dmg: 95, blast: [2.6, 80], crater: 'rocket', load: 4.5, carry: 200, kick: 0.22, heavy: true, flash: 1.6 },
+  coax762: { ...MG, id: 'coax762', name: 'Coaxial gun', rpm: 750, mag: 100, carry: 800, load: 3.4, dmg: 26, speed: 300, falloff: 60, spread: 0.5 },
+  hmg50: { ...MG, id: 'hmg50', name: 'Heavy machine gun', rpm: 520, mag: 80, carry: 560, load: 4, dmg: 44, speed: 320, falloff: 75, spread: 0.45 },
+});
+ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };
+export const ROCKET = MODERN ? [ARMS.rpg7, ARMS.rpg7] : [ARMS.panzerfaust, ARMS.bazooka];

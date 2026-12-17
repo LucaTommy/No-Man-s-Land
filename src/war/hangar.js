@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { V, clamp, clamp01, damp, rand, pick } from '../math.js';
 import { terrain } from '../ground.js';
 import { HX, HZ } from './land.js';
-import { Body, paint } from './garage.js';
+import { Body, paint, dyed } from './garage.js';
 import { post } from './motor.js';
+import { warm } from './optics.js';
 
 // How everything in the sky looks: planes with their propellers, smoke and gunfire, parachutes, bombs on their way down, the guns that
 // shoot at them, and the soldiers you see from up there. Everything here follows what plane.js says.
@@ -31,8 +32,9 @@ const disc = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fal
 
 export class Flyer {
   constructor(garage, v) {
-    Object.assign(this, { garage, v }); const K = v.K, F = garage.parts; this.U = { burn: { value: 0 }, veil: { value: 0 } }; const mat = skin(this.U), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
-    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${K.model}_Hull`]); this.blur = disc(); const g = F[`${K.model}_Prop`]; g.computeBoundingBox(); const r = g.boundingBox.max.y; this.props = K.engines.map((p) => { const m = mesh(g), d = new THREE.Mesh(garage.ring, this.blur); d.matrixAutoUpdate = false; d.frustumCulled = false; d.renderOrder = 4; this.root.add(d); return { p, m, d, r }; });
+    Object.assign(this, { garage, v }); const K = v.K, F = K.dye ? dyed(garage, K.dye) : garage.parts; this.U = { burn: { value: 0 }, veil: { value: 0 } }; const mat = skin(this.U), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
+    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${K.model}_Hull`]); this.blur = disc(); const g = F[`${K.model}_Prop`], spinner = () => { const d = new THREE.Mesh(garage.ring, this.blur); d.matrixAutoUpdate = false; d.frustumCulled = false; d.renderOrder = 4; this.root.add(d); return d; }; if (g) g.computeBoundingBox(); this.props = g ? K.engines.map((p) => ({ p, m: mesh(g), d: spinner(), r: g.boundingBox.max.y })) : [];
+    if (F[`${K.model}_Rotor`]) { this.rotor = mesh(F[`${K.model}_Rotor`]); this.disc = spinner(); }
     this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null)); this.domes = K.seats.map((s, i) => (s.gun && !/Belly|Tail|Rear/.test(s.name) ? mesh(F.Dome) : null)); this.bombs = K.bomb ? mesh(F[K.team ? 'Bomb_Us' : 'Bomb_Ge']) : null; this.spin = 0; this.fume = this.fire = 0; this.riders = [];
   }
   clean() { this.U.burn.value = 0; }
@@ -43,13 +45,15 @@ export class Flyer {
     // Whatever flies between you and the ground must not hide the fight.
     const cam = G.camera, mine = G.mine?.() === v, d = cam ? cam.position.distanceTo(v.pos) : 99; this.U.veil.value = damp(this.U.veil.value, mine || down ? 0 : clamp01(1 - d / (K.span * 11)) * 0.9, 12, dt);
     for (const { p, m, d: D, r } of this.props) { m1.makeRotationZ(this.spin); m1.setPosition(p); set(m, m1.premultiply(H)); const on = !fall && !down; D.visible = on; if (on) { m1.makeScale(r, r, r); m1.setPosition(p.x, p.y, p.z - 0.2); set(D, m1.premultiply(H)); } }
+    if (this.rotor) { const on = !down, s = (this.spin * (fall ? 0.5 : 0.3)) % (Math.PI * 2); m1.makeRotationY(-s); m1.setPosition(K.rotor); set(this.rotor, m1.premultiply(H)); this.disc.visible = on; if (on) { m1.compose(a.copy(K.rotor).setY(K.rotor.y + 0.05), q1.setFromAxisAngle(X, -Math.PI / 2), c.setScalar(K.blade)); set(this.disc, m1.premultiply(H)); } }
     this.guns.forEach((g, i) => { if (!g) return; const S = K.seats[i], w = v.mounts[i]; q1.setFromEuler(e1.set(w.pitch, w.yaw, 0)); m1.compose(post(S, w.yaw, b).addScaledVector(a.set(0, 0, 1).applyQuaternion(q1), (w.kick || 0) * 0.04), q1, c.set(1, 1, 1)); set(g, m1.premultiply(H)); const O = this.domes[i]; if (O) { m1.compose(b.set(S.mount.x, S.mount.y - 0.18, S.mount.z), q1.setFromAxisAngle(a.set(0, 1, 0), w.yaw), c.set(1, 1, 1)); set(O, m1.premultiply(H)); } });
     if (this.bombs) { this.bombs.visible = !down && v.bay.left > 0; m1.makeTranslation(0, -0.98, -0.2); set(this.bombs, m1.premultiply(H)); }
     // Wing tips draw lines in the air in a hard turn. Engines smoke when hurt, burn when lost.
-    const hard = Math.abs(v.spin) / K.turn; if (v.live && hard > 0.72 && K.job !== 'bomber') for (const s of [-1, 1]) { const p = a.set(s * K.span, 0.05, 0.6).applyMatrix4(H).clone(), o = (this.tip ||= [])[s + 1]; if (o && o.distanceTo(p) < 5) P.add({ p: o, life: 0.75, size: [0.05, 0.16], col: [0.9, 0.93, 0.97], alpha: 0.24 * clamp01((hard - 0.72) * 5), add: 3, axis: b.copy(p).sub(o).normalize().clone(), len: o.distanceTo(p) }); this.tip[s + 1] = p; } else this.tip = null;
+    const hard = Math.abs(v.spin) / K.turn; if (v.live && hard > 0.72 && K.job !== 'bomber' && !K.heli) for (const s of [-1, 1]) { const p = a.set(s * K.span, 0.05, 0.6).applyMatrix4(H).clone(), o = (this.tip ||= [])[s + 1]; if (o && o.distanceTo(p) < 5) P.add({ p: o, life: 0.75, size: [0.05, 0.16], col: [0.9, 0.93, 0.97], alpha: 0.24 * clamp01((hard - 0.72) * 5), add: 3, axis: b.copy(p).sub(o).normalize().clone(), len: o.distanceTo(p) }); this.tip[s + 1] = p; } else this.tip = null;
     const at = (z = 0) => { const E = pick(K.engines); return V(E.x + rand(-0.3, 0.3), E.y + rand(0, 0.5), E.z + 1.4 + z).applyMatrix4(H); }, hurt = v.health, smoke = down ? clamp01((30 - v.t) / 10) * 0.8 : fall ? 1 : hurt < 0.55 ? (0.6 - hurt) * 1.5 : 0, fire = fall ? 1 : down ? clamp01((24 - v.t) / 8) : v.burning ? 0.6 : 0;
     this.fume += dt * smoke * (down ? 14 : 46); while (this.fume > 1) { this.fume--; const k = v.burning || fall || down ? 0.06 : 0.34, p = at(down ? rand(-1, 2) : 0); P.add({ p, v: down ? V(rand(0.1, 0.6), rand(1.2, 2.6), rand(-0.2, 0.3)) : a.copy(v.vel).multiplyScalar(0.12).add(b.set(rand(-0.7, 0.7), rand(-0.4, 0.9), rand(-0.7, 0.7))).clone(), life: down ? rand(1.8, 4.5) : rand(1.3, 3.2), size: [0.45, rand(1.4, down ? 4 : 3)], col: [k, k * 0.95, k * 0.9], alpha: 0.2 + 0.24 * Math.min(1, smoke), spr: SMOKE(), drag: 0.8, spin: rand(-0.6, 0.6), fadeIn: 0.05 }); }
     if (fire && Math.random() < dt * 60 * fire) { const p = at(down ? rand(-1, 2) : rand(0, 1.5)); P.add({ p, v: down ? V(rand(-0.2, 0.3), rand(1, 2.2), rand(-0.2, 0.2)) : v.vel.clone().multiplyScalar(0.55), life: rand(0.25, 0.6), size: [rand(0.9, 1.6), 0.3], col: pick([[2.2, 0.7, 0.08], [2.8, 1.2, 0.2], [1.3, 0.25, 0.03]]), spr: 8 + (Math.random() < 0.5 ? 1 : 0), add: 0.35, alpha: 0.95, spin: rand(-3, 3) }); }
+    if (K.jet && v.live && !fall) for (const E of K.engines) P.add({ p: a.set(E.x, E.y, E.z + 0.3).applyMatrix4(H).clone(), v: v.vel.clone().multiplyScalar(0.85), life: 0.06, size: [v.I.gas > 0 ? 0.9 : 0.5, 0.3], col: v.I.gas > 0 ? [5, 2.4, 0.9] : [2.2, 1.3, 0.8], alpha: 0.9, add: 1, spr: 18 });
     if (v.live && v.I.gas > 0 && Math.random() < dt * 9) P.add({ p: at(), v: v.vel.clone().multiplyScalar(0.3), life: 0.5, size: [0.15, 0.5], col: [0.3, 0.3, 0.3], alpha: 0.13, spr: SMOKE() });
   }
 }
@@ -64,7 +68,7 @@ export class Emplacement extends Body {
   }
 }
 /** What stands in for each kind of vehicle. */
-export const bodyOf = (garage, v) => (v.K.air ? new Flyer(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v));
+export const bodyOf = (garage, v) => { const b = v.K.air ? new Flyer(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v); warm(b.root); return b; };
 
 const FIG = 220;
 /** Parachutes, falling bombs, and a small figure for every soldier without a body. */

@@ -39,7 +39,7 @@ export class Character {
       if (o.isSkinnedMesh) { o.material.flatShading = true; bodyLook(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
     });
     // A multi-material character is imported as a Group of skinned meshes.
-    for (const n of ['Soldier', 'Swat', 'Infantry', 'Operative']) {
+    for (const n of ['Soldier', 'Swat', 'Infantry', 'Operative', 'Pact', 'Coalition']) {
       const node = body.getObjectByName(n);
       if (node) { const meshes = []; node.traverse((o) => o.isSkinnedMesh && meshes.push(o)); this.skins.push({ name: n, node, meshes }); }
     }

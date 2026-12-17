@@ -10,7 +10,7 @@ import { Hands, WAIT } from './hands.js';
 import { Guide, GRIP, gripOf } from '../pad.js';
 
 /** How close and how far the camera can be: it depends on what you hold or drive. A scope sees furthest. */
-const lensOf = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.air ? (v.K.job === 'bomber' ? [105, 215] : [85, 190]) : v.K.still ? [85, 170] : v.K.tank ? [46, 98] : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
+const lensOf = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.heli ? [64, 140] : v.K.air ? (v.K.job === 'bomber' ? [105, 215] : [85, 190]) : v.K.still ? [85, 170] : v.K.tank ? [46, 98] : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
 const GUN_Y = 1.3;
 export { WAIT };
 

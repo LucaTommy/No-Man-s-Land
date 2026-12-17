@@ -14,9 +14,17 @@ const SMOKE = () => 5 + ((Math.random() * 3) | 0);
 const RUN = {
   tiger: { loop: [[-2.62, 0.76, 0.46], [-1.98, 0.46, 0.43], [1.94, 0.46, 0.43], [2.56, 0.7, 0.35], [0, 0.5, 0.42]], pitch: 0.13, x: 1.42, r: { WS: 0.43, WI: 0.32, W: 0.4 }, pipes: [[-0.45, 1.75, 2.95], [0.45, 1.75, 2.95]] },
   sherman: { loop: [[-2.3, 0.82, 0.37], [-1.86, 0.32, 0.29], [1.82, 0.32, 0.29], [2.42, 0.64, 0.33], [-1.5, 0.95, 0.17], [-0.02, 0.95, 0.17], [1.46, 0.95, 0.17]], pitch: 0.14, x: 1.13, r: { WS: 0.34, WI: 0.3, WR: 0.14, W: 0.26 }, pipes: [[-0.4, 1.1, 2.85], [0.4, 1.1, 2.85]] },
+  kodiak: { x: 1.59, r: { W: 0.405 }, pipes: [[-0.6, 1.2, 4.6], [0.6, 1.2, 4.6]] }, lancer: { x: 1.37, r: { WF: 0.56, WB: 0.56 }, pipes: [[0.8, 1.5, 3.4]] }, ranger: { r: { WF: 0.457, WB: 0.457 }, pipes: [[0.5, 0.4, 2.5]] },
   kubel: { r: { W: 0.35 }, pipes: [[0.5, 0.35, 1.8]] }, willys: { r: { W: 0.411 }, pipes: [[0.45, 0.35, 1.7]] },
 };
 
+/** The same parts with the olive paint swapped for another army's colour; the dark details stay. */
+export function dyed(garage, dye) {
+  const key = dye.join(); if (garage.dyes?.[key]) return garage.dyes[key]; const out = {}, seen = new Map(); for (const [n, g] of Object.entries(garage.parts)) {
+    if (!seen.has(g)) { const h = g.clone(), C = h.attributes.color; for (let i = 0; i < C.count; i++) { const r = C.getX(i), gr = C.getY(i), b = C.getZ(i); if (gr > r * 1.08 && gr > b * 1.08 && gr > 0.02) { const k = (r + gr + b) / 3 / 0.11; C.setXYZ(i, dye[0] * k, dye[1] * k, dye[2] * k); } } seen.set(g, h); }
+    out[n] = seen.get(g);
+  } return ((garage.dyes ||= {})[key] = out);
+}
 /** One piece with its colours baked in. */
 function bake(node) {
   node.updateWorldMatrix(true, true); const inv = node.matrixWorld.clone().invert(), parts = []; node.traverse((o) => {
@@ -35,9 +43,11 @@ export function paint(U) {
     #endif
     mPos=vec3(position.xz,(modelMatrix*w).y-floorY); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 mPos; uniform float burn; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
+    varying vec3 mPos; uniform float burn, grime; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-    { float n=n2(mPos.xy*3.1+mPos.z*2.3)*.6+n2(mPos.xy*9.+mPos.z*7.)*.4, mud=smoothstep(1.15,.1,mPos.z+n*.5)*.75+smoothstep(.62,.95,n)*.16; diffuseColor.rgb=mix(diffuseColor.rgb*1.35,vec3(.17,.125,.075),clamp(mud,0.,.82)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.75+.25*n)); }`);
+    { float n=n2(mPos.xy*3.1+mPos.z*2.3)*.6+n2(mPos.xy*9.+mPos.z*7.)*.4, mud=smoothstep(1.15,.1,mPos.z+n*.5)*.75+smoothstep(.62,.95,n)*.16; diffuseColor.rgb=mix(diffuseColor.rgb*1.35,vec3(.17,.125,.075),clamp(mud,0.,.82));
+    if(grime>0.){ float sp=n2(mPos.xy*23.+mPos.z*17.)*.55+n2(mPos.xy*57.+mPos.z*41.)*.45, streak=n2(vec2((mPos.x+mPos.y)*8.,mPos.z*1.1)), dust=smoothstep(.45,.85,n2(mPos.xy*2.6+mPos.z*1.9+7.)), chip=smoothstep(.83,.9,n2(mPos.xy*44.+mPos.z*37.+3.));
+      diffuseColor.rgb*=1.-grime*(smoothstep(.4,.95,sp)*.3+streak*.22); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.17,.12),grime*dust*.4); diffuseColor.rgb+=grime*chip*.05; } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.75+.25*n)); }`);
   }; mat.customProgramCacheKey = () => 'motor'; return mat;
 }
 /** The line the track follows: the tightest band round its wheels, cut into equal steps. */
@@ -87,11 +97,11 @@ class Marks {
 
 export class Body {
   constructor(garage, v, still = false) {
-    Object.assign(this, { garage, v }); const K = v.K, F = garage.parts, name = K.model; this.U = { burn: { value: 0 }, floorY: { value: 0 } }; const mat = (this.mat = paint(this.U)), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
-    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
-    this.riders = K.seats.map(() => null); this.fly = null; if (still) return; this.run = RUN[K.id]; this.wheels = []; const by = new Map(); for (const [n, p] of Object.entries(garage.spots)) { if (!n.startsWith(`${name}_W`)) continue; const kind = n.split('_')[1].replace(/[\d-]+$/, ''), w = { x: p.x, y: p.y, z: p.z, r: this.run.r[kind] ?? this.run.r[kind[0]], front: kind === 'WF', side: Math.sign(p.x) }, g = F[n]; if (!by.has(g)) by.set(g, []); by.get(g).push(w); }
+    Object.assign(this, { garage, v }); const K = v.K, name = K.model; let F = garage.parts; this.U = { burn: { value: 0 }, floorY: { value: 0 }, grime: { value: K.base ? 1 : 0 } }; const mat = (this.mat = paint(this.U)), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
+    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); if (K.dye) F = dyed(garage, K.dye); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
+    this.riders = K.seats.map(() => null); this.fly = null; if (still) return; this.run = RUN[K.base || K.id]; this.wheels = []; const by = new Map(); for (const [n, p] of Object.entries(garage.spots)) { if (!n.startsWith(`${name}_W`)) continue; const kind = n.split('_')[1].replace(/[\d-]+$/, ''), w = { x: p.x, y: p.y, z: p.z, r: this.run.r[kind] ?? this.run.r[kind[0]], front: kind === 'WF', side: Math.sign(p.x) }, g = F[n]; if (!by.has(g)) by.set(g, []); by.get(g).push(w); }
     for (const [g, list] of by) { const m = new THREE.InstancedMesh(g, mat, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); this.wheels.push({ m, list }); }
-    if (K.tank) { this.band = garage.bands[K.id] ||= band(this.run); const n = this.band.n * 2, m = (this.links = new THREE.InstancedMesh(F[`${name}_Link`], mat, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); }
+    if (K.tank && K.links !== false) { this.band = garage.bands[K.id] ||= band(this.run); const n = this.band.n * 2, m = (this.links = new THREE.InstancedMesh(F[`${name}_Link`], mat, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); }
     this.way = [0, 0]; this.steer = 0; this.last = [0, 0]; this.puff = this.dust = this.fire = 0;
   }
   clean() { this.U.burn.value = 0; this.fly = null; this.last = [0, 0]; }
