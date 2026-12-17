@@ -1,3 +1,5 @@
+import { bodyLook } from './look.js';
+import { terrain } from './ground.js';
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { V, clamp, clamp01, lerp, smooth, damp, wrap, dampAngle, frameQuat, Spring } from './math.js';
@@ -7,9 +9,23 @@ const GRID = { x: -0.36, y: 0.7, s: 0.02, w: 37, h: 53 };      // torso height m
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
 const a = V(), b = V(), c = V(), d = V(), e = V();
 
+// One step of one leg, as keys of the swing: [time, forward (-1 = where it left the ground, 1 = where it lands), ankle height, toes down].
+const TOE = [0.19, 0.113], FLAT = 0.113, LEG_FRONT = 0.3;
+const SWING = {
+  walk: [[0, -1, 0.1, 0.8], [0.32, -0.45, 0.13, 0.65], [0.66, 0.5, 0.075, 0], [0.88, 1.02, 0.035, -0.28], [1, 1, 0, -0.2]],
+  jog: [[0, -1, 0.11, 0.95], [0.3, -0.85, 0.27, 1.25], [0.6, 0.25, 0.19, 0.45], [0.86, 1.12, 0.06, -0.12], [1, 1, 0, -0.08]],
+  run: [[0, -1, 0.12, 1.05], [0.3, -0.82, 0.43, 1.65], [0.58, 0.35, 0.34, 0.75], [0.84, 1.3, 0.11, -0.1], [1, 1, 0, -0.05]],
+};
+/** Smooth curve through the keys; writes [forward, height, pitch]. */
+function swing(K, t, out) {
+  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const p = K[i], q = K[i + 1], o = K[Math.max(0, i - 1)], r = K[Math.min(K.length - 1, i + 2)], h = q[0] - p[0], u = (t - p[0]) / h, u2 = u * u, u3 = u2 * u;
+  for (let k = 1; k < 4; k++) { const m = ((q[k] - o[k]) / (q[0] - o[0])) * h, n = ((r[k] - p[k]) / (r[0] - p[0])) * h; out[k - 1] = p[k] * (2 * u3 - 3 * u2 + 1) + m * (u3 - 2 * u2 + u) + q[k] * (3 * u2 - 2 * u3) + n * (u3 - u2); } return out;
+}
+const s1 = [0, 0, 0], s2 = [0, 0, 0], s3 = [0, 0, 0], step = { z: 0, y: 0, pitch: 0, down: false };
+
 /**
  * Rigged character. The pack only ships idle/walk/run, so those clips drive the legs and the rest is layered on:
- *   clips -> hips + foot IK (stance, strafing, crouch, jump) -> spine aim twist -> head look -> arm IK on the gun
+ *   clips (arms only) -> hips and legs by a stride of our own + foot IK (strafing, crouch, slopes) -> spine aim twist -> head look -> arm IK on the gun
  * The rest pose faces +Z with the left side on +X.
  */
 export class Character {
@@ -20,7 +36,7 @@ export class Character {
     const bones = (this.bones = {});
     body.traverse((o) => {
       if (o.isBone) bones[o.name] = o;
-      if (o.isSkinnedMesh) { o.material.flatShading = true; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isSkinnedMesh) { o.material.flatShading = true; bodyLook(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
     });
     // A multi-material character is imported as a Group of skinned meshes.
     for (const n of ['Soldier', 'Swat', 'Infantry', 'Operative']) {
@@ -214,16 +230,13 @@ export class Character {
     this.residual = dampAngle(this.residual, res, 12, dt);
     const turnRate = Math.abs(wrap(this.hips - before)) / Math.max(dt, 1e-4);
 
-    // Phase-locked walk/run blend.
-    const W = this.act.walk.userData, R = this.act.run.userData;
-    const run = smooth((speed - 2.1) / 2.2), step = Math.max(this.move, this.turning * 0.5 * clamp01(turnRate / 2));
-    this.wRun = damp(this.wRun, run * this.move, 9, dt); this.wWalk = damp(this.wWalk, step * (1 - run), 9, dt);
-    // Faster than the clip's natural pace: lengthen the stride as well as the cadence, so legs never blur.
-    const stride = lerp(W.stride, R.stride, run), natural = stride / lerp(W.dur, R.dur, run);
-    this.stretch = damp(this.stretch ?? 1, moving ? clamp(Math.sqrt(speed / natural), 0.75, 1.36) : 1, 10, dt);
-    const rate = moving ? speed / (stride * this.stretch) : turnRate > 0.4 ? 1.25 : 0;
-    const old = this.phase;
-    this.phase = (((this.phase + rate * dt * (this.backward ? -1 : 1) * (1 - this.air * 0.8)) % 1) + 1) % 1;
+    // How long a stride is at this speed, and how much of it each foot spends on the ground.
+    const W = this.act.walk.userData, R = this.act.run.userData, run = smooth((speed - 2.3) / 1.5), step = Math.max(this.move, this.turning * 0.6 * clamp01(turnRate / 2)), back = this.backward;
+    this.wRun = damp(this.wRun, run * this.move, 9, dt); this.wWalk = damp(this.wWalk, step * (1 - run), 9, dt); this.gait = damp(this.gait || 0, step, 13, dt);
+    const L = Math.max(0.5, back ? 0.5 + 0.34 * speed : lerp(0.35 + 0.46 * speed, 0.75 + 0.42 * speed, run)) * (1 - 0.14 * this.crouch), duty = Math.min(0.6, 0.86 / L);
+    this.L = moving ? L : damp(this.L || 0.5, 0.5, 8, dt); this.duty = damp(this.duty || duty, duty, 14, dt); this.fast = damp(this.fast || 0, moving ? speed : 0, 12, dt);
+    const rate = moving ? speed / L : turnRate > 0.4 ? 1.5 : 0, old = this.phase;
+    this.phase = (((this.phase + rate * dt * (back ? -1 : 1) * (1 - this.air * 0.8)) % 1) + 1) % 1;
     this.idleT += dt;
     this.act.walk.setEffectiveWeight(this.wWalk); this.act.run.setEffectiveWeight(this.wRun);
     this.act.idle.setEffectiveWeight(Math.max(0.0001, 1 - this.wWalk - this.wRun));
@@ -234,7 +247,7 @@ export class Character {
     this.mixer.update(0);
     for (const n in this.bones) { const c = (this.clip[n] = this.clip[n] || { p: V(), q: new THREE.Quaternion() }); c.p.copy(this.bones[n].position); c.q.copy(this.bones[n].quaternion); }
 
-    this.root.position.copy(s.pos); this.root.rotation.y = this.hips;
+    this.root.position.copy(s.pos); this.root.rotation.set(0, this.hips, 0);      // set all three: lying down leaves the body tilted otherwise
     this.poseLegs(dt, s);
     this.poseSpine(dt, s);
 
@@ -243,39 +256,52 @@ export class Character {
     this.stepped = rate > 0 && this.air < 0.3 && (moving || this.turning) ? (crossed(0) ? 'L' : crossed(0.5) ? 'R' : null) : null;
   }
 
-  poseLegs(dt, s) {
-    const B = this.bones, inv = this.root.matrixWorld;
-    this.root.updateMatrixWorld(true);
-    const toLocal = new THREE.Matrix4().copy(inv).invert(), rq = this.root.quaternion;
-    const stance = (1 - this.move) * (1 - this.turning * 0.6);
-    const dip = this.land.update(dt), foot = {};
-    for (const [k, n] of [['L', 'LeftFoot'], ['R', 'RightFoot']]) {
-      const side = k === 'L' ? 1 : -1, r = this.rest[n].pos;
-      const p = B[n].getWorldPosition(V()).applyMatrix4(toLocal), q = B[n].getWorldQuaternion(new THREE.Quaternion());
-      // Bend the stride toward the direction of travel.
-      const dx = p.x - r.x, dz = (p.z - r.z) * this.stretch, cs = Math.cos(this.residual), sn = Math.sin(this.residual);
-      p.x = r.x + dx * cs + dz * sn; p.z = r.z + dz * cs - dx * sn;
-      // Wide, staggered shooting stance when standing still.
-      const w = stance * (1 - s.relax * 0.45);
-      p.x += side * (0.055 + this.crouch * 0.05) * w + side * 0.03 * this.crouch * this.move; p.z += (k === 'L' ? 0.15 + this.crouch * 0.1 : -0.15 - this.crouch * 0.14) * w;
-      if (k === 'R') p.y += this.crouch * 0.05 * stance;
-      // Airborne tuck.
-      const up = s.vy > 0 ? 1 : 0.55;
-      p.lerp(V(r.x, r.y + (k === 'L' ? 0.3 : 0.14) * up, r.z + (k === 'L' ? 0.16 : -0.2)), this.air * 0.85);
-      q.premultiply(q1.setFromAxisAngle(UP, this.residual * 0.45 + (k === 'L' ? 0.12 : -0.55) * w));
-      foot[k] = { p, q };
+  /** Where one ankle is: `u` 0..1, from the moment this foot lands to the next time it does. Into `step`. */
+  stride(u) {
+    const D = this.duty, E = Math.min(this.L * D, this.fast < 0.3 ? 0.04 : 9), F = Math.min(LEG_FRONT, E * 0.42), end = F - E;
+    const jog = this.backward ? 0 : smooth((this.fast - 2.3) / 1.4) * (1 - 0.55 * clamp01(Math.abs(this.residual) / 0.8)), top = this.backward ? 0 : smooth((this.fast - 4.1) / 1.7), off = lerp(lerp(0.8, 0.95, jog), 1.05, top);
+    const roll = (p, o) => { const q = Math.max(0, p), c = 1 - Math.cos(q), n = Math.sin(q); o.y = TOE[0] * n - TOE[1] * c; return TOE[0] * c + TOE[1] * n; };
+    step.down = u < D;
+    if (step.down) { const t = u / D, p = t < 0.2 ? lerp(-0.16, 0, smooth(t / 0.2)) : off * Math.pow(clamp01((t - 0.48) / 0.52), 1.6); step.pitch = p; step.z = F - E * t + roll(p, step); }
+    else {
+      const t = (u - D) / (1 - D); swing(SWING.walk, t, s1); swing(SWING.jog, t, s2); swing(SWING.run, t, s3); for (let i = 0; i < 3; i++) s1[i] = lerp(lerp(s1[i], s2[i], jog), s3[i], top);
+      const z0 = end + roll(off, step), y0 = step.y, k = 1 - t, high = 1 - 0.35 * this.crouch; step.z = lerp(z0, F, (s1[0] + 1) / 2); step.y = Math.max(0, s1[1] * high + (y0 - lerp(lerp(0.1, 0.11, jog), 0.12, top) * high) * k * k); step.pitch = s1[2];
     }
+    return step;
+  }
+
+  poseLegs(dt, s) {
+    const B = this.bones, inv = this.root.matrixWorld, H = B.Hips, R = this.rest, g = this.gait, ph = this.phase * Math.PI * 2, top = smooth((this.fast - 2.4) / 3), calm = 1 - 0.55 * s.ads;
+    // The hips: they turn with the leading leg, sink as a foot takes the weight, and lie over the standing leg.
+    this.yawP = -lerp(0.1, 0.19, top) * Math.cos(ph) * g * (this.backward ? 0.5 : 1) * calm; const lift = Math.cos(2 * (ph - Math.PI * this.duty)) * g;
+    H.position.copy(R.Hips.lpos); H.quaternion.copy(R.Hips.local).premultiply(q1.setFromAxisAngle(UP, this.yawP)).premultiply(q1.setFromAxisAngle(a.set(0, 0, 1), 0.05 * Math.sin(ph) * g));
+    H.position.x += 0.022 * Math.sin(ph) * g * (1 - top); H.position.y -= g * lerp(0.05, 0.085, top) + lift * lerp(0.012, 0.032, top);
+    this.root.updateMatrixWorld(true);
+    const rq = this.root.quaternion, stance = 1 - g, dip = this.land.update(dt), foot = {}, cs = Math.cos(this.residual), sn = Math.sin(this.residual);
+    for (const [k, n] of [['L', 'LeftFoot'], ['R', 'RightFoot']]) {
+      const side = k === 'L' ? 1 : -1, r = R[n].pos, o = this.stride((this.phase + (k === 'L' ? 0 : 0.5)) % 1), w = stance * (1 - s.relax * 0.5);
+      // Along the direction of travel; runners put their feet nearly on one line, a shooter keeps them apart.
+      const wide = r.x * lerp(1, 0.55, top * Math.max(0, cs)) + side * (0.02 + 0.04 * this.crouch) * (1 - top), p = V(lerp(r.x, wide + o.z * sn, g), FLAT + o.y * g, lerp(r.z, o.z * cs - 0.02, g));
+      // Feet apart and one in front when standing still.
+      p.x += side * (0.075 + this.crouch * 0.05) * w; p.z += (k === 'L' ? 0.17 + this.crouch * 0.1 : -0.17 - this.crouch * 0.14) * w; let pitch = o.pitch * g;
+      if (k === 'R') { p.y += this.crouch * 0.075 * stance; pitch += this.crouch * 0.6 * stance; }
+      const up = s.vy > 0 ? 1 : 0.55; p.lerp(V(r.x, r.y + (k === 'L' ? 0.3 : 0.14) * up, r.z + (k === 'L' ? 0.16 : -0.2)), this.air * 0.85);
+      const q = new THREE.Quaternion().setFromAxisAngle(UP, this.residual * 0.5 * g + (k === 'L' ? 0.12 : -0.6) * w).multiply(q1.setFromAxisAngle(a.set(1, 0, 0), pitch)); foot[k] = { p, q, pitch };
+    }
+    // Uneven ground: each foot finds its own height and lies on the slope, the hips go down with the lower one.
+    let drop = 0; if (terrain.uneven) for (const k of ['L', 'R']) {
+      const f = foot[k], w = f.p.clone().applyMatrix4(inv), up = clamp(terrain.at(w.x, w.z) - s.pos.y, -0.4, 0.4); if (Math.abs(up) < 1e-4) continue; const n = terrain.normal(w.x, w.z).applyQuaternion(q1.copy(rq).invert()), air = clamp01((f.p.y - FLAT) / 0.2);
+      f.p.y += up; f.q.premultiply(q1.setFromUnitVectors(UP, n).slerp(q2.identity(), air * 0.8)); drop = Math.min(drop, up);
+    }
+    this.sink2 = damp(this.sink2 || 0, drop * 0.8 - 0.26 * (s.duck || 0) * this.crouch * (1 - this.move * 0.6), 14, dt);
     const breathe = Math.sin(this.idleT * 1.7) * 0.004 * (1 - this.move);
-    B.Hips.position.y += -0.035 * stance - this.crouch * lerp(0.36, 0.3, this.move) - Math.max(-0.02, dip) + breathe;
-    B.Hips.position.z += -0.03 * this.crouch;
-    B.Hips.updateMatrixWorld(true);
-    for (const [k, chain, n] of [['L', this.legL, 'LeftFoot'], ['R', this.legR, 'RightFoot']]) {
-      const side = k === 'L' ? 1 : -1, t = foot[k].p.applyMatrix4(inv);
-      const pole = V(side * (0.14 + 0.22 * this.crouch), 0, 1).applyQuaternion(rq);
-      const sol = this.limb(chain, t, pole);
+    H.position.y += -0.05 * stance * (1 - s.relax * 0.6) - this.crouch * lerp(0.36, 0.27, this.move) - Math.max(-0.02, dip) + breathe + this.sink2;
+    H.position.z += -0.03 * this.crouch; H.updateMatrixWorld(true);
+    for (const [k, chain, n, toe] of [['L', this.legL, 'LeftFoot', 'LeftToeBase'], ['R', this.legR, 'RightFoot', 'RightToeBase']]) {
+      const side = k === 'L' ? 1 : -1, f = foot[k], t = f.p.applyMatrix4(inv), pole = V(side * (0.14 + 0.22 * this.crouch) * (1 - 0.5 * top), 0, 1).applyAxisAngle(UP, this.residual * 0.35 * g).applyQuaternion(rq), sol = this.limb(chain, t, pole);
       this.setWorldQuat(chain[0].bone, frameQuat(sol.up, sol.p, q1).multiply(chain[0].k));
       this.setWorldQuat(chain[1].bone, frameQuat(sol.lo, sol.p, q1).multiply(chain[1].k));
-      this.setWorldQuat(B[n], foot[k].q);
+      this.setWorldQuat(B[n], f.q.premultiply(rq).multiply(R[n].quat)); if (B[toe]) { B[toe].quaternion.copy(R[toe].local); if (f.pitch > 0.05) { B[toe].updateMatrixWorld(true); B[toe].getWorldQuaternion(q2); q2.premultiply(q1.setFromAxisAngle(a.set(1, 0, 0).applyQuaternion(rq), -0.5 * Math.min(f.pitch, 1))); this.setWorldQuat(B[toe], q2.clone()); } }
     }
   }
 
@@ -284,7 +310,9 @@ export class Character {
     const right = V(-1, 0, 0).applyQuaternion(aimYaw), fwd = V(0, 0, 1).applyQuaternion(aimYaw);
     const combat = 1 - this.sprint, chest = s.aim - s.blade * combat * (1 - s.relax * 0.35);
     const twist = clamp(wrap(chest - this.hips), -1.7, 1.7);
-    const lean = (-0.1 - 0.1 * s.ads + s.relax * 0.07 - this.crouch * 0.2) * combat - 0.1 * this.sprint;
+    const top = smooth((this.fast - 2.4) / 3) * (this.backward ? -0.3 : 1), lean = (-0.12 - 0.1 * s.ads + s.relax * 0.07 - this.crouch * 0.2 - 0.07 * top) * combat - 0.34 * this.sprint;
+    // The shoulders turn against the hips when running; with the gun up they keep still.
+    const counter = -this.yawP * (1 + (0.35 * top + 0.75 * this.sprint) * (1 - s.ads));
     const pitch = s.pitch * 0.62 * combat + lean + s.recoil + this.flinch.update(dt), roll = this.sway.update(dt) - (s.bank || 0);
     this.twist = damp(this.twist ?? twist, twist, 22, dt);
     const parts = ['Spine', 'Spine1', 'Spine2'];
@@ -292,7 +320,7 @@ export class Character {
       const bone = B[n];
       bone.quaternion.slerp(this.rest[n].local, lerp(0.75, 0.35, this.sprint)); bone.updateMatrixWorld(true);
       bone.getWorldQuaternion(q2);
-      q2.premultiply(q1.setFromAxisAngle(UP, this.twist / 3)).premultiply(q1.setFromAxisAngle(right, pitch / 3)).premultiply(q1.setFromAxisAngle(fwd, roll / 3));
+      q2.premultiply(q1.setFromAxisAngle(UP, (this.twist + counter) / 3)).premultiply(q1.setFromAxisAngle(right, pitch / 3)).premultiply(q1.setFromAxisAngle(fwd, roll / 3));
       this.setWorldQuat(bone, q2.clone());
     }
     // Head looks where the gun points; cheek goes to the stock when aiming.

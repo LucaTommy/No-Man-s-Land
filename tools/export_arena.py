@@ -1,6 +1,6 @@
 """Exports arena pieces and throwables from Assets.blend, each re-centred with its base at the origin.
 
-blender -b <Assets.blend> --python tools/export_arena.py -- <output dir>
+blender -b <Assets.blend> --python tools/export_arena.py -- <output dir> [arena] [items] [breach]
 """
 import bpy, sys, os
 from mathutils import Vector, Matrix
@@ -40,5 +40,5 @@ def export(path, names):
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, use_active_scene=True, export_yup=True, export_apply=False, export_animations=False)
-export(os.path.join(out, 'arena.glb'), PIECES)
-export(os.path.join(out, 'items.glb'), HELD)
+SETS = {'arena': PIECES, 'items': HELD, 'breach': ['Dynamite_Pack', 'Brick_Plain']}
+for n in sys.argv[sys.argv.index('--') + 2:] or SETS: export(os.path.join(out, n + '.glb'), SETS[n])

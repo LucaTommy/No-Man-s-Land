@@ -2,6 +2,40 @@
 
 Where the game is today, what is wrong with it, what it could become, and the order I would build it in.
 
+-----------------
+MTD // Missing to do
+
+### New tools that make it fun
+
+- **Breaching charge:** stick it on a wall, step back, detonate.
+- **Shaped charge:** clean hole, little damage behind it.
+- **Sledgehammer:** slow and quieter, opens house walls by hand.
+- **Digging tool / sandbags:** make or repair cover.
+- **Enemy breachers** who come through the wall instead of the door.
+
+Performace must be fixed.
+
+| **One small map, same start** | 48 × 48 m, you always begin in the same corner. | Random start first, then new maps (section 10). | S, then L |
+| **Nothing is kept** | Close the tab and it is all gone. | Save settings, unlocks, best scores and progress. | S |
+
+- The M249's ammo box touches the left forearm (2-3 cm), and its stock grazes the arm while sprinting (3-4 cm).
+- The Winchester's stock grazes the arm when relaxed (up to 5 cm).
+- Hands are simple blocks without fingers. At the normal camera height you will not notice. In a close-up or a character screen you would.
+- The asset pack has only **idle, walk, run, sitting and dead** animations. Everything else is calculated by code. Vaulting, rolling, crawling, melee, opening doors and reviving all need new animations, either from code or from a free library such as Mixamo retargeted to this skeleton.
+
+### Movement // to do
+
+- **Vault** low walls and through windows. Enemies too. (M)
+- **Dodge roll or slide,** costing stamina. (M)
+- **Lean and peek** around corners. (M)
+- **Doors:** open quietly, kick, lock, block, breach. (M)
+- **Prone and crawl,** needed for craters and gaps under walls. (M)
+- **Stairs, roofs, ladders.** Hard with this camera: upper floors must fade out. (XL)
+
+Sounds rework
+Animations rework
+----------------
+
 **Contents**
 
 1. [The short version](#1-the-short-version)
@@ -25,7 +59,7 @@ Size labels: **S** = small change, **M** = a feature of its own, **L** = touches
 
 ---
 
-## 1. The short version
+## 1. The short version // done
 
 The base is good: shooting, throwables, reloads, cover and enemy tactics all work. What is missing is **a reason to think**. You see every enemy all the time, you carry every gun, ammo barely matters, and the only goal is "kill the wave".
 
@@ -46,7 +80,7 @@ Build those on the current map first. Every mode then uses the same parts.
 
 Based on reading the code and on automated test fights (about 70 runs with a scripted player).
 
-### 2.1 Hurts the game most
+### 2.1 Hurts the game most // done
 
 | Flaw | What happens now | Fix | Size |
 |---|---|---|---|
@@ -54,10 +88,8 @@ Based on reading the code and on automated test fights (about 70 runs with a scr
 | **No choices before a fight** | All 12 guns are carried at once. | Primary, secondary, throwables, one gadget (section 7). | M |
 | **Ammo does not matter** | Spare ammo is unlimited for everything but the RPG. | Limited magazines, ammo on bodies and in crates. | S |
 | **One goal** | Waves only, and they stop changing after wave 7. | Objectives and modes (section 5). | L |
-| **One small map, same start** | 48 × 48 m, you always begin in the same corner. | Random start first, then new maps (section 10). | S, then L |
-| **Nothing is kept** | Close the tab and it is all gone. | Save settings, unlocks, best scores and progress. | S |
 
-### 2.2 Combat and balance
+### 2.2 Combat and balance // done
 
 | Flaw | What happens now | Fix | Size |
 |---|---|---|---|
@@ -67,7 +99,7 @@ Based on reading the code and on automated test fights (about 70 runs with a scr
 | **Bullets stop at anything** | A wooden crate protects as well as concrete. | Material strength: wood and thin metal let bullets through, weakened. | M |
 | **Blasts are nearly blocked by cover** | A frag behind a crate does 12% damage. | Better once cover itself can be destroyed (section 3). | M |
 
-### 2.3 Enemies
+### 2.3 Enemies // done
 
 | Flaw | What happens now | Fix | Size |
 |---|---|---|---|
@@ -78,7 +110,7 @@ Based on reading the code and on automated test fights (about 70 runs with a scr
 | **They are hard to tell apart** | Four body models, no team colours. | A silhouette and colour per role, and a clear team marker. | S |
 | **Same difficulty for everyone** | No easy or hard setting. | Four levels that change reaction, accuracy and teamwork, not health. | S |
 
-### 2.4 Animation and holding guns
+### 2.4 Animation and holding guns // done
 
 You were right about this one. I measured all 12 guns in every stance:
 
@@ -92,23 +124,11 @@ You were right about this one. I measured all 12 guns in every stance:
 
 Running had its own fault: sprinting away from the mouse twisted the spine past its limit, so the hands jumped 40-80 cm in one frame. Now the body turns to where it runs, the path curves instead of snapping between eight directions, and it leans into bends.
 
-**Still not right:**
+### 2.5 Sound // not done
 
-- The M249's ammo box touches the left forearm (2-3 cm), and its stock grazes the arm while sprinting (3-4 cm).
-- The Winchester's stock grazes the arm when relaxed (up to 5 cm).
-- Hands are simple blocks without fingers. At the normal camera height you will not notice. In a close-up or a character screen you would.
-- The asset pack has only **idle, walk, run, sitting and dead** animations. Everything else is calculated by code. Vaulting, rolling, crawling, melee, opening doors and reviving all need new animations, either from code or from a free library such as Mixamo retargeted to this skeleton.
+WIP - SOUNDS.md
 
-### 2.5 Sound
-
-| Flaw | Fix | Size |
-|---|---|---|
-| Only "hurt" has several versions. Every other sound repeats the same clip, which gets tiring on footsteps and gunshots. | 3-4 versions of the ones heard most (section 13). | You generate, S to add |
-| No music, wind or distant sounds. | Music layers that react to danger, one background loop per map. | S |
-| Indoors and outdoors sound the same. | Echo inside rooms, muffling through walls. | M |
-| `heal.mp3` is very quiet. I boost it three times. | A louder version would be cleaner. | - |
-
-### 2.6 Comfort and technical
+### 2.6 Comfort and technical // Ui must be improved
 
 | Flaw | Fix | Size |
 |---|---|---|
@@ -129,7 +149,7 @@ Yes, this would be very cool, and the game is in a good position for it. Walls a
 
 ### How it would work
 
-**Walls**
+**Walls** // done
 
 - Each wall becomes a row of panels about 0.5 m wide, in two layers: lower and upper.
 - An explosion breaks panels within its radius. Debris flies, dust hangs, rubble stays.
@@ -137,7 +157,7 @@ Yes, this would be very cool, and the game is in a good position for it. Walls a
 - Neighbouring panels crack first, so you can see that a wall is weak.
 - Enemies notice at once: new routes, new sight lines, new places to be shot from.
 
-**Craters**
+**Craters** // done
 
 - The ground is pushed down in a bowl up to about 0.8 m deep, with a raised rim and scorched dirt.
 - Anyone can walk in. Feet, guns, grenades and bodies follow the new ground.
@@ -146,7 +166,7 @@ Yes, this would be very cool, and the game is in a good position for it. Walls a
 - Two blasts in the same spot dig deeper, up to a limit.
 - **Tunnelling:** a crater beside a thin wall or fence leaves a gap *under* it that you can crawl through.
 
-### What breaks what
+### What breaks what // can be modified
 
 | Material | Bullets | Frag | Breaching charge | RPG |
 |---|---|---|---|---|
@@ -158,15 +178,7 @@ Yes, this would be very cool, and the game is in a good position for it. Walls a
 | Dirt, sand | - | Small crater | Medium crater | Large crater |
 | Concrete floor | - | Scorch mark | Shallow crater | Medium crater |
 
-### New tools that make it fun
-
-- **Breaching charge:** stick it on a wall, step back, detonate.
-- **Shaped charge:** clean hole, little damage behind it.
-- **Sledgehammer:** slow and quieter, opens house walls by hand.
-- **Digging tool / sandbags:** make or repair cover.
-- **Enemy breachers** who come through the wall instead of the door.
-
-### Risks
+### Risks // Must do
 
 - **Performance.** All fixed scenery is one merged object, which is why it runs well. I would split it into tiles and rebuild only the damaged one.
 - **The floor is flat everywhere in the code.** Craters need a ground-height lookup used by feet, bullets, grenades, bodies and camera. That is most of the work.
@@ -181,27 +193,18 @@ Yes, this would be very cool, and the game is in a good position for it. Walls a
 
 Ordered by how much they add for the effort.
 
-### Seeing and being seen
+### Seeing and being seen // done
 
 - **Vision cone** with a small circle around you. Aiming narrows and lengthens it. (M)
 - **Sound rings:** running, shots and reloads show roughly where, not exactly. (S)
 - **Light and dark:** night maps, torches, shooting out lamps, flares, night vision. (L)
 - **Stealth:** unaware, suspicious, alert. Silent takedowns, hiding bodies. (L)
 
-### Movement
+### Combat // done
 
-- **Vault** low walls and through windows. Enemies too. (M)
-- **Dodge roll or slide,** costing stamina. (M)
-- **Lean and peek** around corners. (M)
-- **Doors:** open quietly, kick, lock, block, breach. (M)
-- **Prone and crawl,** needed for craters and gaps under walls. (M)
-- **Stairs, roofs, ladders.** Hard with this camera: upper floors must fade out. (XL)
-
-### Combat
-
-- **Armour plates** that absorb damage and are swapped by hand. (M)
+- **Armour plates** that absorb damage and are swapped by hand. (Built.)
 - **Bullets through materials.** (M)
-- **Suppression:** near misses blur the edges and shake your aim. Enemies already react to it. (S)
+- **Suppression:** near misses blur the edges and shake your aim. (Built.)
 - **Down but not out:** crawl, be revived by a teammate. (M)
 - **Wounds:** bleeding needs a bandage, a leg hit slows you. For tactical modes only. (M)
 - **Melee and throwing knives.** The pack has knives, swords, katanas and shields. (M)
@@ -231,7 +234,7 @@ Ordered by how much they add for the effort.
 - Enemies, hostages and traps move each time, so a plan can never be memorised.
 - Scored on time, injuries, civilians and noise. One life each.
 - **Needs:** vision, doors, interaction, objectives, squad orders, breakable walls.
-- **Size L.** The best fit for this camera and this AI. I would make it the main mode.
+- **Size L.** The best fit for this camera and this AI. It stays the best mode for planning; war is the one for spectacle.
 
 ### 5.2 Battle royale
 
@@ -280,6 +283,56 @@ Ordered by how much they add for the effort.
 | **Daily challenge** | Same map and rules for everyone, one try. | S |
 | **Training range** | Targets, moving dummies, time trials, test any gun. Your original idea lives on. | S |
 | **Co-op** | Two on one computer, then online. | M, then XL |
+
+### 5.6 War (the mode being built now)
+
+*Two armies, six flags, one huge map. You are one soldier in the middle of it.*
+
+Your idea, in the spirit of Battlefield 1. On 15 December you moved it to the front, ahead of siege. It has its own page (`war.html`) and its own map, and shares the soldiers, guns, effects and sounds with the Depot.
+
+**From the menu to the fight**
+
+1. **Country.** Germany or the United States, 32 soldiers each. A full army cannot be joined, so you get the other one.
+2. **Squad.** Apples, Butter, Charlie and so on, five soldiers each. A person who joins takes the place of a bot; when they leave, a bot takes over again.
+3. **Class and gun.** See below.
+4. **Spawn point.** Your headquarters, any flag your army holds, or a squad mate who is not under fire.
+
+**How a round goes**
+
+- Six flags, A to F. More of your soldiers near a flag than theirs, and it slowly turns yours.
+- Every flag you hold earns points. After 20 minutes the army with more points wins.
+- **An army that loses every flag loses its spawn points.** Those still alive have 30 seconds to take one back. If they fail, the round is lost and a new one starts.
+
+**Your squad is closer to you than the army**
+
+- Everyone in your army is on the map. Your squad is green, and only your squad answers your calls: a medic, ammo, support, or an attack on the place you point at.
+- Most wounds do not kill at once. You lie there for a while, and somebody from your squad can bring you back.
+
+**Four classes**
+
+| Class | Germany | United States | Job |
+|---|---|---|---|
+| **Assault** | MP 40 | Thompson | Storms flags, most grenades |
+| **Medic** | Gewehr 43 | M1 Garand | Revives, drops a medical bag |
+| **Support** | MG 42 | BAR | Pins people down, drops ammunition |
+| **Scout** | Kar98k | Lee-Enfield | Kills from far away, flare that shows enemies |
+
+**Bots with a character.** Some push, some hold back, snipers look for height, gunners pin you down, medics run into fire for a wounded friend. Squads decide together whether to attack, go round, hold or fall back. They are written so that the same brain can climb into a tank or a plane later.
+
+**Bullets you can see.** Each one really flies, drops over distance and leaves a glowing streak.
+
+**The map.** 1280 × 960 m, over 500 times the Depot yard: hills, a town, villages, farms, woods, a river, trenches and a cratered front line. Explosions dig it up and the holes stay until the round ends.
+
+**Four parts, each one playable**
+
+| Part | What you can play | State |
+|---|---|---|
+| **1. On foot** | The map, the screens, flags, rounds, 32 against 32, squads, glowing bullets | **Built 15 December, ready to test** |
+| **2. Vehicles** | Jeeps and two tanks per army, for you and for bots. W is forward | **Built 15 December** |
+| **3. Planes** | Two fighters, an attack plane and a bomber per army, parachutes, anti-aircraft guns | **Built 16 December, ready to test** |
+| **4. Online** | A server, so that people take the place of bots. It also has to check aim and auto-fire, so nobody gains from pretending to use a touchpad | Later, needs a machine to run on |
+
+Kept for later: shelling that walks across the field, the airship and the great tank for the losing side, jumping over fences, houses you can enter.
 
 ---
 
@@ -349,7 +402,7 @@ Your Arsenal folder has **128 guns and the game uses 12**. Each new one needs it
 2. **Themed sets:** WW2 (16 available), western (8), historic (8) for special modes and gun game.
 3. **The rest** as unlocks.
 
-**Attachments:** scopes, suppressor, grips, larger magazine, laser, torch, under-barrel launcher. Each gives something and costs something. Check first which guns have clean mounting points.
+**Attachments (built):** suppressor, red dot, combat scope, foregrip, bipod, large magazine, on eight guns. Each gives something and costs something. Still open: laser, under-barrel launcher, and earning them by using a gun.
 
 ### Gadgets
 
@@ -398,7 +451,7 @@ The pack has **about 110 people with a skeleton**. The game uses 4.
 
 1. **Use destruction:** breach walls to reach you, avoid weak cover, hide in craters. (M)
 2. **Real squad moves:** one fires while others move, split up, regroup, pull back together. (M)
-3. **Better searching:** in pairs, checking corners, returning to their post when they give up. (M)
+3. **Better searching:** in pairs, checking corners, returning to their post when they give up. (Built.)
 4. **Morale:** shaken when the leader dies, may flee or surrender. (M)
 5. **Memory within a run:** camp a corner and they bring grenades, snipe and they bring smoke. (M)
 6. **More roles:** medic, shield, engineer, drone operator, dog, leader, heavy. (M each)
@@ -425,6 +478,7 @@ Built from what you already own.
 | **Old Temple** | Egypt, India or Japan sets | 100 m | Themed, sword modes |
 | **Construction Site** | Scaffolding, cranes, pipes | 80 m | Destruction showcase |
 | **Amusement Park** | Ferris wheel, coaster, carousel | 120 m | Night map |
+| **The Front** | 30 m hill, valley and plain pieces, trenches, wire, bunkers, ruined village | 160 m, then 400 m | War |
 | **The Island** | All of the above joined | 400 m+ | Battle royale |
 
 **Tools**
@@ -441,7 +495,7 @@ Built from what you already own.
 - **Start with three:** a fast bike, a car for four, an armoured truck.
 - Passengers can shoot. Tyres burst, engines smoke, fuel explodes.
 - Cars are moving cover, and break light walls.
-- A tank or helicopter works better as an **event or boss** than as something you drive.
+- **Tanks, armoured cars and fighters are driven by you in the war mode** (section 5.6). In the small modes a tank or helicopter works better as an event or boss.
 - They only make sense on maps of 150 m or more. **Size L.**
 
 ---
@@ -452,6 +506,7 @@ Built from what you already own.
 
 - **Main menu:** mode, map, loadout, with your character standing there. (M)
 - **Settings:** volume per type, mouse speed, all keys, graphics level, screen shake, blood on or off. (M)
+- **In-game screen in the spirit of Battlefield 1:** a two-coloured bar at the top, a round map with a compass, lettered markers, who killed whom, and thin white text straight on the picture. (M)
 - **Minimap** that shows only what you know. (M)
 - **Throwable wheel** on a held key. (S)
 - **Tutorial** of five minutes on the training range. (M)
@@ -494,8 +549,10 @@ Not exciting, but it decides whether the rest is possible.
 | **Maps as data files** (the map is now written in code) | Any second map, editor | M |
 | **Scenery in tiles** | Destruction, large maps | M |
 | **Ground height** | Craters, hills | L |
+| **AI in three levels of detail:** full, simple, counted | War, battle royale | L |
 | **AI in a background thread** | More than about 12 fighters | M |
-| **Simplified distant characters** | Battle royale | M |
+| **Simplified distant characters** | War, battle royale | M |
+| **Vehicle driving, seats, armour** | War, battle royale | L |
 | **Save system** | Progress, loadouts | S |
 | **Load only what is needed** | More maps and guns without long waits | M |
 | **Fixed time step and repeatable randomness** | Replays, online | M |
@@ -515,27 +572,36 @@ Each phase ends with something better to play.
 
 | Phase | Contents | Result |
 |---|---|---|
-| **0. Safety** | Version control, tests kept in the project, settings screen, saving | Nothing can be lost |
-| **1. Make it tactical** | Vision and sound rings, loadouts, limited ammo, armour, gun roles, AI fixes, interaction key, random start | The same map becomes a different game |
-| **2. Break things** | Breakable walls, breaching charge, then craters, AI that uses both | The signature feature |
-| **3. Siege** | Building and buying between waves, special waves, bosses | First complete mode |
-| **4. Raid** | Doors, vaulting, teammates and orders, planning, objectives, Suburb map | The main mode |
+| **0. Safety** | Version control, settings screen, saving. Done with the lobby. | Nothing can be lost |
+| **1. Make it tactical** | *Part 1:* limited sight, footprints where you hear somebody, limited ammo, supply crates, random start, gun roles, a knife as fourth weapon, new in-game screen with map and attachments. *Part 2:* armour plates and vests, enemies that search in pairs, suppression you can feel. Both built 15 December, waiting for your test | The same map becomes a different game |
+| **2. Break things** | *Part 1:* breakable walls, breaching charge, dangerous explosions, enemies that use them. Built 15 December, waiting for your test. *Part 2:* craters. Built 15 December, waiting for your test | The signature feature |
+| **3. War** | *Part 1:* the big map on foot, 32 against 32, squads, flags, rounds. *Part 2:* jeeps and tanks. *Part 3:* planes. *Part 4:* online. See 5.6 | The big one |
+| **3b. Left over from phase 2** | Digging under walls, breakable crates and barriers, lying down | Wanted, after the war mode |
+| **3c. Siege** | Building and buying between waves, special waves, bosses | A mode about building |
+| **4. Raid** | Doors, vaulting, teammates and orders, planning, objectives, Suburb map | The planning mode |
 | **5. Content** | 8 new guns, attachments, skins, progression, quick modes, two maps | Reasons to come back |
 | **6. Story act 1** | Three missions, hideout, dialogue | A campaign begins |
-| **7. Battle royale with bots** | Large map, loot, storm, vehicles | The big mode |
+| **7. Battle royale with bots** | Loot, storm, the first large map, jeeps and armoured cars | The big mode |
 | **8. Command, acts 2-3** | Strategic mode, rest of the story | |
-| **9. Online** | Only if phase 7 is fun | |
+| **9. Online** | Battle royale with friends | |
+
+**Why war now?** It is the hardest mode, and you asked for it first. It brings vehicles, a large map and an AI for crowds, which battle royale needs as well.
 
 **Why not battle royale first?** It needs almost everything else: vision, loot, armour, vehicles, a large map and faster AI. Built first, it would be large and empty.
 
-**What I would leave out:** multi-floor buildings (poor fit for this camera), driveable aircraft, crafting, and hunger or thirst.
+**What I would leave out:** multi-floor buildings (poor fit for this camera), crafting, and hunger or thirst.
 
 ---
 
 ## 16. Decisions only you can make
 
-1. **What comes first?** I suggest phases 0 and 1, then destruction. Going straight to destruction also works, if that excites you most.
+1. **What comes first?** Decided on 15 December: the war mode, straight after phase 2.
 2. **Realistic or arcade?** Wounds, permanent death and limited sight, or faster and more forgiving. I suggest realistic for Raid and story, arcade for quick modes.
 3. **Serious or playful?** Soldiers only, or astronauts and samurai too. I suggest serious in the story, anything goes elsewhere.
 4. **Just for you and friends, or public?** This decides licences, names and whether online is worth it.
 5. **Is the story direction right?** Names, theme and places are all easy to change now.
+
+Zombie mode
+
+### 16 December, after the first plane test
+Tank smoke (G), roll (B), slide (C while running), revive and get-up moves from the user's Mixamo files (`tools/export_moves.py` -> `public/models/moves.json`, `src/moves.js`), new sounds in use, calmer crops, take-off protection for planes, Back to lobby on the deploy and pause screens. Prone (Z) and vaulting (run or Space) built the same day, bots use both; camera presets moved to Y. Not used yet: crawling while down, doors, kicks, hit reactions.

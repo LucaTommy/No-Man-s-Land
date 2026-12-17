@@ -64,7 +64,7 @@ export class Gun {
     if (D.hammer) { const t = this.sinceShot; this.offset('Hammer', [0, 0, 0, Math.abs(D.hammer) * (t < 0.2 ? Math.sin(clamp01(t / 0.2) * Math.PI) : 0), 0, 0]); }
     if (D.cylinder) { this.cyl += (this.cylTarget - this.cyl) * (1 - Math.exp(-28 * dt)); this.offset('Cylinder', [0, 0, 0, 0, 0, (this.cyl * Math.PI * 2) / D.cylinder]); }
 
-    let ammoShow = this.ammo > 0 || D.cylinder ? 1 : 0, magShow = D.projectile ? (this.loaded ? 1 : 0) : 1;
+    let ammoShow = this.ammo > 0 || D.cylinder ? 1 : 0, magShow = D.projectile ? (this.loaded ? 1 : 0) : D.clipOnly ? 0 : 1;
     for (const [k, t] of tracks) {
       if (k.parts) for (const n in k.parts) if (k.parts[n].length) this.offset(n, kf(k.parts[n], t));
       if (k.swing) {                                       // revolver crane: cylinder orbits the crane pivot

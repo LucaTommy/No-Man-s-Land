@@ -1,4 +1,5 @@
 import { clamp } from './math.js';
+import { terrain } from './ground.js';
 
 const CELL = 0.5, R = 0.42;       // grid size and body radius
 
@@ -32,7 +33,7 @@ export class Solids {
   /** True when nothing solid (or, optionally, no smoke) stands between two points. */
   clear(a, b, smoke = false) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); if (l < 1e-4) return true;
-    if (this.ray(a.x, a.y, a.z, dx / l, dy / l, dz / l, l)) return false;
+    if (this.ray(a.x, a.y, a.z, dx / l, dy / l, dz / l, l) || !terrain.clear(a, dx / l, dy / l, dz / l, l)) return false;
     if (smoke) for (const s of this.smokes) {                       // a thin edge can be seen through, the middle cannot
       const t = clamp(((s.x - a.x) * dx + (s.y - a.y) * dy + (s.z - a.z) * dz) / (l * l), 0, 1), px = a.x + dx * t - s.x, py = a.y + dy * t - s.y, pz = a.z + dz * t - s.z;
       if (px * px + py * py + pz * pz < s.r * s.r * 0.6) return false;
@@ -68,10 +69,11 @@ export class Nav {
   pz(i) { return (Math.floor(i / this.n) + 0.5) * CELL - this.half; }
   walkable(x, z) { const i = this.idx(x, z); return i >= 0 && !this.block[i]; }
 
-  bake() {
+  /** Works out where a body fits; with an `area` { x0, x1, z0, z1 } only there. */
+  bake(area = null) {
     const p = { x: 0, z: 0 };
     for (let i = 0; i < this.block.length; i++) {
-      p.x = this.px(i); p.z = this.pz(i); const x = p.x, z = p.z; let b = this.open(x, z) ? 0 : 1, nr = 0;
+      p.x = this.px(i); p.z = this.pz(i); const x = p.x, z = p.z; if (area && (x < area.x0 || x > area.x1 || z < area.z0 || z > area.z1)) continue; let b = this.open(x, z) ? 0 : 1, nr = 0;
       for (const s of this.solids.list) {
         if (!s.on) continue;
         const rx = x - s.x, rz = z - s.z, lx = Math.abs(rx * s.c - rz * s.s) - s.hw, lz = Math.abs(rx * s.s + rz * s.c) - s.hd, d = Math.hypot(Math.max(0, lx), Math.max(0, lz));
@@ -132,18 +134,22 @@ export class Nav {
   }
 
   /** Samples the edge of every obstacle for standable spots. Low ones protect a crouching body, high ones a standing one. */
-  findCover() {
-    this.cover = []; const D = 0.56;
+  findCover(area = null) {
+    const D = 0.56, inside = (x, z, e = 0) => !area || (x > area.x0 - e && x < area.x1 + e && z > area.z0 - e && z < area.z1 + e), old = area ? this.cover.filter((c) => inside(c.x, c.z)) : []; this.cover = area ? this.cover.filter((c) => !inside(c.x, c.z)) : [];
     for (const b of this.solids.list) {
-      if (!b.on || b.h < 0.8 || b.tag === 'barrel') continue;
+      if (!b.on || b.h < 0.8 || b.tag === 'barrel' || !inside(b.x, b.z, b.r)) continue;
       const side = (len, f) => { const n = Math.max(1, Math.round(len / 0.8)); for (let i = 0; i < n; i++) f(-len / 2 + (len * (i + 0.5)) / n); };
       const put = (lx, lz, nx, nz) => {
         const x = b.x + lx * b.c + lz * b.s, z = b.z - lx * b.s + lz * b.c;
-        if (Math.abs(x) > 22.6 || Math.abs(z) > 22.6 || !this.walkable(x, z)) return;
+        if (!inside(x, z) || Math.abs(x) > 22.6 || Math.abs(z) > 22.6 || !this.walkable(x, z)) return;
         if (this.cover.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < 0.3)) return;
-        this.cover.push({ x, z, nx: nx * b.c + nz * b.s, nz: -nx * b.s + nz * b.c, low: b.h < 1.45, h: b.h, user: null });
+        const same = old.find((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < 0.04) || { user: null, seenAt: -99 }; this.cover.push(Object.assign(same, { x, z, nx: nx * b.c + nz * b.s, nz: -nx * b.s + nz * b.c, low: b.h < 1.45, h: b.h }));
       };
       side(b.hw * 2, (t) => { put(t, b.hd + D, 0, 1); put(t, -b.hd - D, 0, -1); }); side(b.hd * 2, (t) => { put(b.hw + D, t, 1, 0); put(-b.hw - D, t, -1, 0); });
+    }
+    for (const c of terrain.pits) {                                           // a crater covers you from every side, as long as you stay down
+      if (c.deep < 0.6 || !inside(c.x, c.z) || !this.walkable(c.x, c.z)) continue; this.cover = this.cover.filter((o) => o.user || Math.hypot(o.x - c.x, o.z - c.z) > 0.7);
+      this.cover.push(Object.assign(old.find((o) => o.pit === c) || { user: null, seenAt: -99 }, { x: c.x, z: c.z, nx: 0, nz: 0, low: true, h: c.deep, y: -c.deep, pit: c }));
     }
   }
 }

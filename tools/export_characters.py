@@ -1,6 +1,6 @@
 """Pulls the rigged characters, animation clips and props out of Assets.blend.
 
-blender -b --python tools/export_characters.py -- <Assets.blend> <output dir>
+blender -b --python tools/export_characters.py -- <Assets.blend> <output dir> [war]
 
 The source hands have no finger bones, so a knuckle is cut into each finger block and
 "GripL"/"GripR" shape keys curl it. The game drives those as morph targets.
@@ -9,7 +9,7 @@ import bpy, bmesh, math, os, sys
 from mathutils import Vector, Matrix
 
 src, out = sys.argv[sys.argv.index('--') + 1:][:2]
-CHARS = {'SKM_Man_Swat': 'Swat', 'SKM_Man_Soldier': 'Soldier', 'SKM_Man_Soldier_Us': 'Infantry', 'SKM_Woman_Scifi_Goggles': 'Operative'}
+CHARS = {'SKM_Man_Soldier_Ge': 'Soldier', 'SKM_Man_Soldier_Us': 'Infantry'} if 'war' in sys.argv else {'SKM_Man_Swat': 'Swat', 'SKM_Man_Soldier': 'Soldier', 'SKM_Man_Soldier_Us': 'Infantry', 'SKM_Woman_Scifi_Goggles': 'Operative'}
 CLIPS = {'idle-standing': 'idle', 'walk-cycle': 'walk', 'run-cycle': 'run'}
 PROPS = ['Training_Dummie_Empire', 'Shotgun_Bullet', 'Pistol_Bullet']
 
@@ -104,8 +104,10 @@ def export(path, sel, **kw):
     bpy.context.view_layer.objects.active = sel[0]
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=False, **kw)
 
-export(os.path.join(out, 'characters.glb'), [arm] + [objs[n] for n in CHARS], export_animations=True, export_animation_mode='ACTIONS',
+export(os.path.join(out, 'soldiers.glb' if 'war' in sys.argv else 'characters.glb'), [arm] + [objs[n] for n in CHARS], export_animations=True, export_animation_mode='ACTIONS',
        export_morph=True, export_morph_normal=True, export_skins=True, export_influence_nb=4, export_optimize_animation_size=False, export_frame_range=False, export_anim_slide_to_zero=True)
+
+if 'war' in sys.argv: sys.exit()
 
 # Props. The dummy is split so the body can rock on its stand.
 d = objs['Training_Dummie_Empire']

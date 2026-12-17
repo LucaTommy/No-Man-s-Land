@@ -1,0 +1,156 @@
+import * as THREE from 'three';
+import { V, clamp, clamp01, lerp, smooth } from '../math.js';
+import { terrain } from '../ground.js';
+import { U, HEAD, share, worldPos } from '../look.js';
+
+// The ground of the war map: 1280 x 960 m of hills, a river, trenches and craters. Heights are kept every half metre. A block
+// of ground that nothing ever dug into is drawn with one point every two metres; blocks with a trench or a crater get them all.
+// Because the in-between heights lie exactly on the coarse ones, no gap can open between the two.
+
+export const HX = 640, HZ = 480, WATER = -0.62;              // half the size of the map, height of the river
+const DEEP = 1.5, C = 0.5, NX = (HX * 2) / C + 1, NZ = (HZ * 2) / C + 1, G = 4, MX = (NX - 1) / G + 1, MZ = (NZ - 1) / G + 1, BLOCK = 32, T = BLOCK / C, BX = (HX * 2) / BLOCK, BZ = (HZ * 2) / BLOCK;
+export const GRID = { MX, MZ, STEP: G * C, NX, NZ, C };
+export const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+/** The same numbers every time, so the map never changes. */
+export const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+/** Smooth hills, -1..1. */
+export function noise(x, z, seed = 0) { const i = Math.floor(x), j = Math.floor(z), f = smooth(x - i), g = smooth(z - j); return (lerp(lerp(hash(i, j, seed), hash(i + 1, j, seed), f), lerp(hash(i, j + 1, seed), hash(i + 1, j + 1, seed), f), g) - 0.5) * 2; }
+
+export class Land {
+  constructor() {
+    this.h = new Float32Array(NX * NZ); this.h0 = null; this.dirt = new Uint8Array(NX * NZ); this.soot = new Uint8Array(NX * NZ); this.cut = new Uint8Array(NX * NZ);
+    this.fine = new Uint8Array(BX * BZ); this.pits = []; this.blocks = new Map(); this.dirty = new Set();
+  }
+
+  /** Fills the map from heights every two metres. */
+  raise(M) {
+    for (let j = 0; j < NZ; j++) { const v = j / G, J = Math.min(MZ - 2, v | 0), g = v - J; for (let i = 0; i < NX; i++) { const u = i / G, I = Math.min(MX - 2, u | 0), f = u - I, k = J * MX + I; this.h[j * NX + i] = (M[k] * (1 - f) + M[k + 1] * f) * (1 - g) + (M[k + MX] * (1 - f) + M[k + MX + 1] * f) * g; } }
+  }
+  /** From here on this is what "untouched" means. */
+  settle() { this.h0 = this.h.slice(); this.dirt0 = this.dirt.slice(); this.soot0 = this.soot.slice(); this.fine0 = this.fine.slice(); this.pits0 = this.pits.slice(); this.dirty.clear(); }
+
+  grid(a, x, z) { const u = clamp((x + HX) / C, 0, NX - 1.001), v = clamp((z + HZ) / C, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * NX + i; return (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + NX] * (1 - f) + a[k + NX + 1] * f) * g; }
+  at(x, z) { return this.grid(this.h, x, z); }
+  base(x, z) { return this.grid(this.h0 || this.h, x, z); }
+  normal(x, z, out = V()) { const e = 0.3; return out.set(this.at(x - e, z) - this.at(x + e, z), 2 * e, this.at(x, z - e) - this.at(x, z + e)).normalize(); }
+  /** Distance along a ray (unit length) to the ground, or -1. Takes long steps high up and short ones close to it. */
+  ray(ox, oy, oz, dx, dy, dz, far) {
+    let t = 0, last = 0, h = oy - this.at(ox, oz); if (h < 0) return h > -0.06 && dy > 0 ? -1 : 0;
+    while (t < far) {
+      last = t; t = Math.min(far, t + Math.max(0.22, h * 0.62)); h = oy + dy * t - this.at(ox + dx * t, oz + dz * t);
+      if (h < 0) { let lo = last, hi = t; for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2; if (oy + dy * m < this.at(ox + dx * m, oz + dz * m)) hi = m; else lo = m; } return lo; }
+    }
+    return -1;
+  }
+  clear(a, dx, dy, dz, l) { return this.ray(a.x, a.y, a.z, dx, dy, dz, l - 0.06) < 0; }
+
+  each(x, z, r, fn) {
+    const lo = (v, H) => Math.max(0, Math.floor((v - r + H) / C)), hi = (v, H, N) => Math.min(N - 1, Math.ceil((v + r + H) / C)), i0 = lo(x, HX), i1 = hi(x, HX, NX), j0 = lo(z, HZ), j1 = hi(z, HZ, NZ);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const px = i * C - HX, pz = j * C - HZ, d = Math.hypot(px - x, pz - z); if (d <= r) fn(j * NX + i, px, pz, d); }
+    for (let j = Math.floor(Math.max(0, j0 - 1) / T); j <= Math.min(BZ - 1, Math.floor((j1 + 1) / T)); j++) for (let i = Math.floor(Math.max(0, i0 - 1) / T); i <= Math.min(BX - 1, Math.floor((i1 + 1) / T)); i++) { const k = j * BX + i; this.fine[k] = 1; this.dirty.add(k); }
+  }
+  /** Blows a bowl into the ground, deeper where there already is one. Nothing solid that stands on it loses its footing. */
+  dig(x, z, r, depth, solids) {
+    const L = r * 1.75, near = solids?.near(x, z, L + 0.6).filter((b) => !b.soft) || [], turn = hash(x, z) * 6.28, touched = [], h = this.h; let low = 0;
+    const firm = (px, pz) => { let d = 9; for (const b of near) { const rx = px - b.x, rz = pz - b.z; d = Math.min(d, Math.hypot(Math.max(0, Math.abs(rx * b.c - rz * b.s) - b.hw), Math.max(0, Math.abs(rx * b.s + rz * b.c) - b.hd)) - 0.1); } return smooth(d / 0.8); };
+    this.each(x, z, L, (k, px, pz, d) => {
+      const a = Math.atan2(pz - z, px - x) + turn, R = r * (1 + 0.1 * Math.sin(a * 3) + 0.06 * Math.sin(a * 7 + 1)), q = d / R, m = q > 1.75 ? 0 : firm(px, pz); if (m <= 0) return; const lump = hash(px, pz) - 0.5, was = this.h0 ? h[k] - this.h0[k] : 0;
+      const bowl = q < 1 ? (1 - q * q) ** 1.15 : 0, rim = Math.exp(-(((q - 1.14) / 0.26) ** 2)) * Math.min(0.3, depth * 0.34); let to = was + m * (-(depth * bowl * (1 + lump * 0.16)) * (was < 0 ? Math.max(0, 1 + was / DEEP) : 1) + rim * (1 + lump * 0.7) * clamp01(1 + was * 3)); to = clamp(to, -Math.max(DEEP, depth), 0.34);
+      h[k] += to - was; low = Math.min(low, to); this.dirt[k] = Math.max(this.dirt[k], 255 * m * smooth((1.5 - q) / 0.42) * clamp01(depth * 4)); touched.push(k);
+    });
+    const at = (k) => h[k] ?? 0, next = touched.map((k) => { const s = Math.max(Math.abs(at(k - 1) - at(k + 1)), Math.abs(at(k - NX) - at(k + NX))) / (2 * C); return lerp(h[k], (at(k - 1) + at(k + 1) + at(k - NX) + at(k + NX)) / 4, s > 1.1 ? 0.6 : 0.12); }); touched.forEach((k, i) => { h[k] = next[i]; });
+    this.burn(x, z, r * 2, 1); if (low > -0.06) return null;
+    const old = this.pits.find((c) => Math.hypot(c.x - x, c.z - z) < r * 0.5), c = old ? { ...old } : { x, z, r: 0, bowl: 0, deep: 0 }; if (old) this.pits.splice(this.pits.indexOf(old), 1);
+    c.r = Math.max(c.r, r * 1.75); c.bowl = Math.max(c.bowl, r); c.deep = Math.max(c.deep, -low); this.pits.push(c); return c;
+  }
+  burn(x, z, r, k = 1) { this.each(x, z, r, (i, px, pz, d) => { const a = Math.atan2(pz - z, px - x), q = d / (r * (0.72 + 0.28 * Math.sin(a * 9 + x * 5) * Math.sin(a * 4 + z * 3))); if (q < 1) this.soot[i] = Math.max(this.soot[i], 255 * k * (1 - q) ** 0.8); }); }
+  /** Whole again, for a new round. */
+  reset() {
+    if (!this.h0) return false; this.h.set(this.h0); this.dirt.set(this.dirt0); this.soot.set(this.soot0); this.pits.length = 0; this.pits.push(...this.pits0);
+    for (const [k, b] of [...this.blocks]) if (b.fine && !this.fine0[k]) this.drop(k); else if (b.touched) this.dirty.add(k); this.fine.set(this.fine0); return true;
+  }
+
+  // --- drawing -------------------------------------------------------------------------------------------------------
+  /** `splat`: what covers the ground (R road, G paving, B field, A mud); `shade`: how close something stands. One pixel a metre. */
+  start(scene, splat, shade) {
+    this.scene = scene; U.wallT.value = shade;
+    const index = (n) => { const ix = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if ((i + j) & 1) ix.push(a, c, b, b, c, d); else ix.push(a, c, d, a, d, b); } return new THREE.BufferAttribute(new Uint16Array(ix), 1); };
+    this.index = [index(T / G), index(T)]; this.mat = new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.5 }); warGround(this.mat, splat);
+  }
+  build(k) {
+    const bi = k % BX, bj = (k / BX) | 0, fine = !!this.fine[k], st = fine ? 1 : G, n = T / st + 1, i0 = bi * T, j0 = bj * T; let b = this.blocks.get(k); if (b && b.fine !== fine) { this.drop(k); b = null; }
+    if (b) b.touched = true; else {
+      const g = new THREE.BufferGeometry(), at = (s) => new THREE.BufferAttribute(new Float32Array(n * n * s), s); g.setAttribute('position', at(3)); g.setAttribute('normal', at(3)); g.setAttribute('dug', at(2)); g.setIndex(this.index[fine ? 1 : 0]);
+      const m = new THREE.Mesh(g, this.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; this.scene.add(m); this.blocks.set(k, (b = { m, g, fine, touched: fine && !this.fine0?.[k] }));
+    }
+    const P = b.g.attributes.position, N = b.g.attributes.normal, D = b.g.attributes.dug, h = this.h; let lo = 1e9, hi = -1e9;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const I = i0 + i * st, J = j0 + j * st, q = J * NX + I, o = j * n + i, y = h[q]; lo = Math.min(lo, y); hi = Math.max(hi, y); P.array[o * 3] = I * C - HX; P.array[o * 3 + 1] = y; P.array[o * 3 + 2] = J * C - HZ;
+      // Gentle slopes are shaded from far apart points, so both kinds of block look the same; edges of holes from close ones.
+      const e = this.cut[q] || this.dirt[q] > 8 ? 1 : G, l = Math.max(0, I - e), r = Math.min(NX - 1, I + e), u = Math.max(0, J - e), d = Math.min(NZ - 1, J + e), x = (h[J * NX + l] - h[J * NX + r]) / ((r - l) * C), z = (h[u * NX + I] - h[d * NX + I]) / ((d - u) * C), s = 1 / Math.hypot(x, 1, z);
+      N.array[o * 3] = x * s; N.array[o * 3 + 1] = s; N.array[o * 3 + 2] = z * s; D.array[o * 2] = Math.max(this.dirt[q], this.cut[q]) / 255; D.array[o * 2 + 1] = this.soot[q] / 255;
+    }
+    P.needsUpdate = N.needsUpdate = D.needsUpdate = true; b.g.boundingSphere = new THREE.Sphere(V((bi + 0.5) * BLOCK - HX, (lo + hi) / 2, (bj + 0.5) * BLOCK - HZ), Math.hypot(BLOCK * 0.7072, (hi - lo) / 2) + 0.5); return b;
+  }
+  drop(k) { const b = this.blocks.get(k); if (!b) return; this.scene.remove(b.m); b.g.setIndex(null); b.g.dispose(); this.blocks.delete(k); }
+  /** Draws the ground within `r` metres. New blocks are made a few at a time unless `all`. */
+  near(p, r, all = false) {
+    const i0 = Math.max(0, Math.floor((p.x - r + HX) / BLOCK)), i1 = Math.min(BX - 1, Math.floor((p.x + r + HX) / BLOCK)), j0 = Math.max(0, Math.floor((p.z - r + HZ) / BLOCK)), j1 = Math.min(BZ - 1, Math.floor((p.z + r + HZ) / BLOCK)); let made = 0;
+    for (const [k, b] of [...this.blocks]) { const i = k % BX, j = (k / BX) | 0; b.m.visible = i >= i0 && i <= i1 && j >= j0 && j <= j1; if (i < i0 - 5 || i > i1 + 5 || j < j0 - 5 || j > j1 + 5) this.drop(k); }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * BX + i; if (!this.blocks.has(k) && (all || made < 2)) { this.build(k); made++; } }
+  }
+  update() { for (const k of this.dirty) if (this.blocks.has(k)) this.build(k); this.dirty.clear(); }
+  /** Makes this the ground everybody in the shared code walks on. */
+  rule() {
+    for (const k of ['at', 'base', 'normal', 'ray', 'clear', 'dig', 'burn', 'reset', 'update', 'each']) terrain[k] = this[k].bind(this);
+    terrain.pits = this.pits; Object.defineProperty(terrain, 'high', { value: Infinity }); Object.defineProperty(terrain, 'uneven', { value: true });
+  }
+}
+
+/** Grass, roads, cobbles, ploughed fields, mud and blown-up earth, all from one small picture of the map and the shared noise. */
+function warGround(mat, splat) {
+  mat.onBeforeCompile = (s) => {
+    share(s, { splatT: { value: splat } }); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dug; varying vec2 vDug; varying vec3 vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDug=dug; vUp=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 wPos, vUp; varying vec2 vDug; ${HEAD} uniform sampler2D splatT; float pud, damp, open;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 gp=wPos.xz, mp=gp/vec2(${HX * 2}.,${HZ * 2}.)+.5; vec4 n0=texture2D(noiseT,gp*.0043), n1=texture2D(noiseT,gp*.031), n2=texture2D(noiseT,vec2(gp.x*.94+gp.y*.34,gp.y*.94-gp.x*.34)*.137+.37), n3=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*.53)*.5+texture2D(noiseT,vec2(gp.x*.8-gp.y*.6,gp.x*.6+gp.y*.8)*.197+.2)*.5; n3=clamp((n3-.5)*1.35+.5,0.,1.);
+        vec4 sp=texture2D(splatT,mp+(n2.rg-.5)*vec2(.0011,.0014)); vec4 wx=texture2D(wallT,mp); vec2 wl=wx.rg; float steep=1.-smoothstep(.72,.93,normalize(vUp).y);
+        vec3 dirt=vec3(.225,.165,.105)*(.62+.75*n3.r), lush=mix(vec3(.105,.135,.042),vec3(.155,.165,.06),n1.g), dry=mix(vec3(.235,.21,.095),vec3(.3,.25,.12),n2.r);
+        vec3 c=mix(lush,dry,smoothstep(.34,.72,n0.r*.62+n1.b*.38))*(.6+.75*n3.g); c=mix(c,dirt,smoothstep(.66,.78,n1.r+(n2.g-.5)*.35)*.55);
+        float fy=(wx.a*255.-128.)/40.; float row=gp.x*sin(fy)+gp.y*cos(fy); float fur=.5+.5*sin(row*3.4+(n2.g-.5)*1.4); vec3 field=mix(vec3(.2,.135,.075),vec3(.31,.235,.12),fur)*(.7+.55*n3.r); c=mix(c,field,smoothstep(.35,.6,sp.b));
+        c=mix(c,dirt*vec3(.86,.8,.74),steep*.85);
+        float mud=smoothstep(.22,.62,sp.a+(n2.r-.5)*.5); c=mix(c,vec3(.165,.12,.08)*(.5+.5*n3.r+.45*n2.b),mud);
+        float rd=smoothstep(.3,.62,sp.r+(n2.g-.5)*.34); vec3 road=mix(vec3(.31,.245,.165),vec3(.23,.175,.115),n1.r)*(.68+.55*n3.r); 
+        float off=abs(wx.b*255.-128.)/16., rut=exp(-pow((off-.86+(n2.r-.5)*.16)/.21,2.))*rd, green=rd*smoothstep(.5,.12,off+(n3.g-.5)*.75+(n2.b-.5)*.3); road*=1.-.42*rut; road=mix(road,vec3(.36,.31,.24)*(.6+.8*n3.b),smoothstep(.66,.74,n3.r)*.5); c=mix(c,road,rd); c=mix(c,mix(lush,dry,.45)*(.6+.75*n3.g),green*.72);
+        float pv=smoothstep(.42,.58,sp.g+(n2.b-.5)*.16); if(pv>.01){ vec2 q=gp*2.6; q.x+=.5*mod(floor(q.y),2.); vec2 id=floor(q), f=fract(q)-.5; float st=texture2D(noiseT,(id+.5)/256.*7.).r, gap=smoothstep(.5,.36,max(abs(f.x),abs(f.y))); vec3 stone=mix(vec3(.16,.15,.14),vec3(.33,.3,.265),st)*(.78+.4*n2.r)*(.75+.35*n3.g); stone*=1.-.22*exp(-pow((off-.9)/.28,2.))*step(.01,rd+sp.g); c=mix(c,mix(vec3(.1,.085,.065),stone,gap),pv); }
+        c=mix(c,dirt*.9,smoothstep(.45,.95,wl.g+(n2.r-.5)*.5)*.7);
+        open=0.; if(vDug.x+vDug.y>.004){                                                                           // dug out or blown open: raw earth and soot
+          float rag=(n3.r-.5)*.5+(n2.b-.5)*.35; open=smoothstep(.36,.5,vDug.x+rag*vDug.x); float lip=smoothstep(.16,.4,vDug.x+rag*vDug.x)*(1.-open); vec4 n4=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*1.1)*.5+texture2D(noiseT,vec2(gp.x*.6-gp.y*.8,gp.x*.8+gp.y*.6)*.43)*.5;
+          vec3 earth=mix(vec3(.205,.14,.085),vec3(.12,.084,.056),smoothstep(.25,.75,n2.g))*(.55+.5*n3.g+.5*n4.r); earth=mix(earth,vec3(.3,.27,.235)*(.7+.5*n4.g),smoothstep(.64,.72,n4.b)*.6); c=mix(c,earth,open); c*=1.-.35*lip;
+          float so=smoothstep(.06,.75,vDug.y+(n2.g-.5)*.4*step(.02,vDug.y)+(n3.b-.5)*.25*step(.02,vDug.y)); c=mix(c,vec3(.022,.019,.017),so*.78); }
+        float shore=smoothstep(${(WATER + 0.75).toFixed(2)},${(WATER + 0.02).toFixed(2)},wPos.y+(n2.r-.5)*.5); c=mix(c,vec3(.19,.155,.11)*(.6+.6*n3.r),shore*.9); c*=1.-.45*smoothstep(${(WATER + 0.08).toFixed(2)},${(WATER - 0.05).toFixed(2)},wPos.y);
+        float level=texture2D(noiseT,gp*.026,2.5).b*.8+texture2D(noiseT,gp*.11,2.).g*.2+rd*.1+mud*.12; pud=smoothstep(0.,.012,level-mix(1.04,.6,wet))*step(.01,wet)*(1.-steep)*smoothstep(.96,.985,normalize(vUp).y);
+        pud=max(pud,rut*smoothstep(.6,.66,n1.b*.6+n2.g*.4)*(1.-open)*smoothstep(.97,.99,normalize(vUp).y)); damp=wet*(.65+.35*smoothstep(.2,.7,n2.r)); c*=1.-.45*max(damp,pud); c*=wl.r; diffuseColor.rgb=c;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.62,damp),.17,smoothstep(.55,1.,pud));')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 b=(texture2D(noiseT,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)*.9).rg*.6+texture2D(noiseT,vec2(gp.x*.45-gp.y*.89,gp.x*.89+gp.y*.45)*.57).gr*.4-.5)*(.28+.6*smoothstep(.3,.6,vDug.x)); vec2 q=(texture2D(noiseT,gp*.23+vec2(time*.021,time*.013)).rg-.5)*.06; vec3 nw=normalize(mix(normalize(vUp)+vec3(b.x,0.,b.y),vec3(q.x,1.,q.y),pud)); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=q*min(1.,.9/max(max(q.r,max(q.g,q.b)),1e-4)); }');
+  };
+}
+
+/** The river: a strip that follows its banks, with ripples and a hint of the sky. `course`: [x, z, half width, side x, side z]. */
+export function river(scene, course) {
+  const pos = [], bank = [], ix = []; course.forEach(([x, z, w, nx, nz], i) => { pos.push(x - nx * w, WATER, z - nz * w, x, WATER, z, x + nx * w, WATER, z + nz * w); bank.push(-1, 0, 1); if (i) { const a = i * 3 - 3; ix.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('bank', new THREE.Float32BufferAttribute(bank, 1)); g.setIndex(ix);
+  const m = new THREE.MeshStandardMaterial({ color: '#3d5652', roughness: 0.16, transparent: true, opacity: 0.8, envMapIntensity: 1.25, depthWrite: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    share(s); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float bank; varying float vBank;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBank=bank;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wPos; varying float vBank; ${HEAD}`).replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 p=wPos.xz; float e=abs(vBank), a=texture2D(noiseT,p*.05+vec2(0.,time*.012)).g, b=texture2D(noiseT,p*.31+vec2(time*.02,-time*.03)).r, f=texture2D(noiseT,p*.9+vec2(-time*.03,time*.05)).b; vec3 c=mix(vec3(.05,.085,.072),vec3(.15,.145,.08),smoothstep(.3,1.,e+(a-.5)*.4)); c*=.7+.7*b;
+          float foam=smoothstep(.9,.99,e+(b-.5)*.22)*smoothstep(.42,.62,f); c=mix(c,vec3(.42,.44,.38),foam*.55); diffuseColor.rgb=c; }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 p=wPos.xz; vec2 q=(texture2D(noiseT,p*.06+vec2(time*.004,time*.022)).rg-texture2D(noiseT,p*.13+vec2(-time*.008,time*.03)).gr)*.16; normal=normalize((viewMatrix*vec4(normalize(vec3(q.x,1.,q.y)),0.)).xyz); diffuseColor.a=mix(.93,.6,smoothstep(.6,1.,abs(vBank)))-.1+.2*texture2D(noiseT,p*.05+vec2(0.,time*.02)).r; }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=q*min(1.,1.6/max(max(q.r,max(q.g,q.b)),1e-4)); }');
+  };
+  const w = new THREE.Mesh(g, m); w.receiveShadow = true; w.renderOrder = 1; scene.add(w); return w;
+}

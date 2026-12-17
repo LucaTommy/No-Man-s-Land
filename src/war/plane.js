@@ -1,0 +1,180 @@
+import * as THREE from 'three';
+import { V, clamp, clamp01, damp, rand, wrap } from '../math.js';
+import { terrain } from '../ground.js';
+import { HX, HZ } from './land.js';
+import { BASES } from './map.js';
+import { ARMS, RACKS } from './arms.js';
+import { Motor, KINDS, Arm } from './motor.js';
+import { Pilot, Gunner } from './pilot.js';
+
+// Everything that flies, and the guns that shoot at it. A plane is a Motor like a tank: seats, crew, guns, damage, coming back. It flies
+// where its pilot points. Height takes care of itself: planes follow the land, go round nothing, and dive when you ask. Nothing in this
+// file draws anything (see hangar.js).
+
+const gunner = (name, at, mount, arm, gun) => ({ name, role: 'gun', shut: true, at, mount, arm, gun, tilt: [-0.95, 0.9] });
+// cruise, fast, slow: metres a second. turn: the tightest, radians a second. agile: how quickly it gets into a turn. high, low: above the land. span: half the wings.
+Object.assign(KINDS, {
+  bf109: { id: 'bf109', model: 'Bf109', name: 'Bf 109', team: 0, air: true, job: 'fighter', about: 'Fighter', hp: 330, wide: 0.9, long: 4.3, span: 5, cruise: 40, fast: 53, slow: 27, turn: 1.5, agile: 5.5, bank: 1.15, high: 27, low: 12, climb: 15, dive: 24, back_in: 45,
+    guns: 'mg151', muzzles: [V(-2, -0.2, -1.6), V(2, -0.2, -1.6), V(-0.14, 0.46, -3.1), V(0.14, 0.46, -3.1)], load: RACKS.roll, engines: [V(0, 0.02, -3.28)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, 0.2) }] },
+  stuka: { id: 'stuka', model: 'Stuka', name: 'Stuka', team: 0, air: true, job: 'attack', about: 'Tank hunter', hp: 520, wide: 1, long: 4.9, span: 6.7, cruise: 34, fast: 44, slow: 22, turn: 1.15, agile: 4, bank: 0.95, high: 27, low: 12, climb: 12, dive: 27, back_in: 60, siren: true,
+    guns: 'mg17', muzzles: [V(-1.9, -0.8, -1.4), V(1.9, -0.8, -1.4)], load: RACKS.bk37, racks: [V(-2.75, -1.02, -2.9), V(2.75, -1.02, -2.9)], bomb: RACKS.bomb, engines: [V(0, 0, -3.95)],
+    seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, -0.3) }, gunner('Rear gun', V(0, 0.4, 1.3), V(0, 1.05, 1.75), 'mg81', 'Twin_Gun')] },
+  heinkel: { id: 'heinkel', model: 'Heinkel', name: 'He 111', team: 0, air: true, job: 'bomber', about: 'Bomber', hp: 900, wide: 1.2, long: 6.3, span: 8.7, cruise: 30, fast: 38, slow: 21, turn: 0.78, agile: 2.6, bank: 0.6, high: 29, low: 17, climb: 9, dive: 13, back_in: 80,
+    guns: 'mg131', muzzles: [V(0, -0.1, -5.3)], load: RACKS.stick, engines: [V(-2.2, -0.14, -3.5), V(2.2, -0.14, -3.5)],
+    seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.4, -3.4) }, gunner('Top gun', V(0, 0.4, 0.5), V(0, 1.12, 0.75), 'mg81', 'Twin_Gun'), gunner('Belly gun', V(0, -0.2, 1.6), V(0, -0.7, 2.2), 'mg81', 'Single_Gun')] },
+  mustang: { id: 'mustang', model: 'Mustang', name: 'P-51 Mustang', team: 1, air: true, job: 'fighter', about: 'Fighter', hp: 330, wide: 0.9, long: 4.4, span: 5.6, cruise: 41, fast: 55, slow: 27, turn: 1.42, agile: 5.5, bank: 1.15, high: 27, low: 12, climb: 15, dive: 24, back_in: 45,
+    guns: 'm2_six', muzzles: [V(-2.2, -0.3, -1.4), V(2.2, -0.3, -1.4), V(-2.6, -0.3, -1.3), V(2.6, -0.3, -1.3)], load: RACKS.roll, engines: [V(0, 0.04, -3.45)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, 0.2) }] },
+  thunderbolt: { id: 'thunderbolt', model: 'Thunderbolt', name: 'P-47 Thunderbolt', team: 1, air: true, job: 'attack', about: 'Ground attack', hp: 560, wide: 1.1, long: 4.5, span: 6.1, cruise: 36, fast: 48, slow: 23, turn: 1.15, agile: 4, bank: 0.95, high: 27, low: 12, climb: 12, dive: 26, back_in: 60,
+    guns: 'm2_eight', muzzles: [V(-2.1, -0.3, -1.6), V(2.1, -0.3, -1.6), V(-2.6, -0.3, -1.4), V(2.6, -0.3, -1.4)], load: RACKS.rockets, racks: [V(-3.4, -0.7, -0.6), V(3.4, -0.7, -0.6), V(-4.2, -0.6, -0.4), V(4.2, -0.6, -0.4)], bomb: RACKS.bomb_us, engines: [V(0, 0, -3.38)],
+    seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, 0.3) }] },
+  mitchell: { id: 'mitchell', model: 'Mitchell', name: 'B-25 Mitchell', team: 1, air: true, job: 'bomber', about: 'Bomber', hp: 900, wide: 1.2, long: 6.2, span: 8.3, cruise: 31, fast: 39, slow: 21, turn: 0.78, agile: 2.6, bank: 0.6, high: 29, low: 17, climb: 9, dive: 13, back_in: 80,
+    guns: 'm2_nose', muzzles: [V(-0.78, 0.05, -4.8), V(0.78, 0.05, -4.8), V(-0.78, -0.3, -4.7), V(0.78, -0.3, -4.7)], load: RACKS.stick_us, engines: [V(-2.25, 0.13, -3.16), V(2.25, 0.13, -3.16)], domes: [V(0, 0.82, 0.9)],
+    seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.6, -2.8) }, gunner('Top turret', V(0, 0.5, 0.9), V(0, 1.06, 0.9), 'browning_50', 'Twin_Gun'), gunner('Tail gun', V(0, 0.3, 6.6), V(0, 0.36, 7), 'browning_50', 'Single_Gun')] },
+  flak: { id: 'flak', model: 'Flak', name: 'Flak 38', team: 0, still: true, about: 'Anti-aircraft gun', hp: 420, wide: 0.75, long: 0.85, tall: 1.3, weight: 30, face: [0.7, 1, 1.2], back_in: 70, ring: V(0, 0.5, 0), turn: 2.4, seats: [{ name: 'Gunner', role: 'gun', sit: true, turret: true, at: V(0, 0.16, 0.8), mount: V(0, 0.8, 0), reach: 2.2, arm: 'flak38', gun: 'Flak_Gun', tilt: [-0.35, 0.97] }] },
+  bofors: { id: 'bofors', model: 'Bofors', name: 'Twin 20 mm', team: 1, still: true, about: 'Anti-aircraft gun', hp: 420, wide: 0.75, long: 0.85, tall: 1.3, weight: 30, face: [0.7, 1, 1.2], back_in: 70, ring: V(0, 0.5, 0), turn: 2.4, seats: [{ name: 'Gunner', role: 'gun', sit: true, turret: true, at: V(0, 0.16, 0.8), mount: V(0, 0.8, 0), reach: 2.2, arm: 'twin20', gun: 'Bofors_Gun', tilt: [-0.35, 0.97] }] },
+});
+const CHUTE = { id: 'chute', model: 'Chute', name: 'Parachute', team: -1, air: true, chute: true, hp: 1e9, wide: 0.3, long: 0.3, tall: 1.2, face: [1, 1, 1], seats: [{ name: 'Parachute', role: 'ride', sit: true, at: V(0, 0, 0), tilt: [-0.95, 0.6] }] };
+const SQUADRON = [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']];
+const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
+
+/** Bombs, rockets, heavy shells: so many on board, and some time after the last one the racks are full again. */
+class Rack {
+  constructor(D) { this.D = D; this.fill(); }
+  fill() { this.left = this.D.n; this.cool = this.wait = 0; }
+  get ready() { return this.left > 0 && this.cool <= 0; }
+  update(dt) { this.cool -= dt; if (this.left < this.D.n && (this.wait -= dt) < 0) { this.left = this.D.n; return true; } return false; }
+  shot() { this.left--; this.cool = this.D.gap; this.wait = this.D.load * (this.left ? 1.3 : 1); }
+}
+
+export class Plane extends Motor {
+  constructor(fleet, K, i) {
+    super(fleet, K, i); this.brain = new Pilot(this); this.gun = new Arm(ARMS[K.guns]); this.rack = new Rack(K.load); this.bay = K.bomb ? new Rack(K.bomb) : null; this.up = false; this.lane = (i % 4) * 1.1; this.front = V(0, 0, -1); this.nose = V(); this.sight = V(); this.n = this.k = 0;
+    const w = { ...this.box, hw: K.span, hd: 1.2 }; w.r = Math.hypot(w.hw, w.hd); this.box.h = w.h = 2.6; this.boxes.push((this.wings = w));
+  }
+  /** In the air and whole. A plane that waits for a pilot is nowhere on the map. */
+  get shown() { return this.live && this.up; }
+  get alive() { return this.shown; }
+  get hidden() { return false; }
+  get human() { return !!this.driver?.human; }
+  get parked() { return this.live && !this.up; }
+  get chest() { return this.mid.copy(this.pos); }
+  get far() { return Math.hypot(this.pos.x - this.M.focus.x, this.pos.z - this.M.focus.z) > 210; }
+  get burning() { return this.health < 0.25; }
+  get high() { return this.pos.y - terrain.at(this.pos.x, this.pos.z); }
+  get rolling() { return this.trick > 0; }
+
+  arrive() {
+    const B = BASES[this.home]; this.state = 'ready'; this.up = false; this.hp = this.K.hp; this.pos.set(B.x, 400, B.z); this.yaw = this.v = this.spin = this.pitch = this.roll = this.ty = this.tp = this.vy = this.trick = this.idle = this.went = this.store = 0; this.vel.set(0, 0, 0); this.by = this.killer = null; this.fired = this.hot = -9; for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
+    this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); for (const m of this.mounts) { m.yaw = m.pitch = 0; m.fire = false; } this.reset(0); this.brain.start(); this.place(); this.fleet.on.arrive?.(this);
+  }
+  reset(i) { super.reset(i); if (i === 0) { const I = this.I; I.way = null; I.low = I.drop = false; } }
+  /** Only your own army flies it, and people may take the stick from a bot. */
+  room(s) { return this.live && s.team === this.home && this.crew.some((o) => !o || (s.human && !o.human)); }
+  board(s, seat = -1) { if (!this.room(s) || s.ride || !s.alive) return false; if (s.human && !this.crew.some((o) => o?.human)) { this.hp = this.K.hp; this.by = null; this.stock(); this.up = false; } if (!this.up) this.launch(); this.trade = true; const ok = super.board(s, seat); this.trade = false; return ok; }
+  /** Comes in over its own lines. */
+  launch() { const B = BASES[this.home], e = Math.sign(B.x), p = this.pos; p.set(e * (HX - 30), 0, clamp(B.z + rand(-110, 110), 60 - HZ, HZ - 60)); p.y = terrain.base(p.x, p.z) + this.K.high + 8; this.yaw = Math.atan2(p.x * 0.7, p.z * 0.4); this.v = this.K.cruise; this.vy = 0; this.up = true; this.floor = p.y; this.look_ = 0; this.pitch = this.roll = this.spin = this.lean = this.trick = this.dip = 0; this.safe = this.M.now + 5; this.place(); }
+
+  /** Out of the door: a parachute opens. */
+  out(s) {
+    const i = this.crew.indexOf(s); if (i < 0) return; this.crew[i] = null; this.reset(i); s.ride = null; const C = this.fleet.chutes.find((o) => !o.up); if (C && s.alive && this.up && this.high > 5) { C.open(s, this); this.fleet.on.ride?.(s, C, true); } else { const o = this.map.field.open(this.pos.x, this.pos.z, 20) || BASES[this.home]; s.pos.set(o.x, this.map.land.at(o.x, o.z), o.z); s.vel.set(0, 0, 0); this.fleet.on.ride?.(s, this, false); }
+    if (s.human && !this.crew.some((o) => o?.human)) for (const o of this.people) if (i === 0 || o.squad === s.squad) this.out(o); if (!this.people.length && this.live && !this.trade) this.wreck(null, { id: this.K.id });
+  }
+  /** Nobody is shot down while still taking off. */
+  hurt(n, by, cause) { if (this.M.now < (this.safe ?? -9)) return; super.hurt(n, by, cause); }
+  inside() { return false; }
+  reach(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z, (p.y ?? 0) - this.pos.y); }
+  place() {
+    super.place(); const B = this.box, W = this.wings, r = Math.abs(Math.cos(this.roll)); if (!W) return; W.x = B.x; W.z = B.z; W.c = B.c; W.s = B.s; W.hw = Math.max(1.6, this.K.span * r); B.y = W.y = this.pos.y - 1.2;
+  }
+
+  // --- flying -------------------------------------------------------------------------------------------------------------------
+  /** The height to keep: the land ahead, and whatever stands on it. */
+  survey() {
+    const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), S = this.map.solids; let g = -9, t = -9; for (const d of [0, 18, 40, 66]) { const x = clamp(p.x + fx * d, 2 - HX, HX - 2), z = clamp(p.z + fz * d, 2 - HZ, HZ - 2); g = Math.max(g, terrain.base(x, z) - d * 0.03); for (const q of S.near(x, z, 7)) if (!q.vehicle && q.h > 5) t = Math.max(t, q.y + q.h); } this.ground = g; this.tops = t;
+  }
+  fly(dt) {
+    const K = this.K, I = this.I, p = this.pos, hurt = this.health < 0.25 ? 0.85 : 1; if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
+    let way = I.way ?? this.yaw, wheel = I.wheel || 0; const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), ox = Math.abs(p.x) > HX - 45 ? Math.sign(p.x) * fx : 0, oz = Math.abs(p.z) > HZ - 45 ? Math.sign(p.z) * fz : 0; if (ox > 0 || oz > 0) this.home_ = 1.1; this.home_ = (this.home_ || 0) - dt; this.edge = this.home_ > 0; if (this.edge) { way = Math.atan2(p.x, p.z); wheel = 0; }      // the battle is the other way
+    const turn = wheel ? wheel * 1.1 : clamp(wrap(way - this.yaw) * 2.6, -1, 1); this.spin = damp(this.spin, turn * K.turn * hurt, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); const hard = Math.abs(this.spin) / K.turn, top = (I.gas > 0 ? K.fast : I.gas < 0 ? K.slow : K.cruise) * hurt;
+    this.v = damp(this.v, top * (1 - 0.16 * hard), 0.9, dt) - clamp(this.vy, -30, 20) * 0.28 * dt;
+    const dip = this.dip > 0 ? 5 : 0, want = Math.max((this.ground ?? 0) + (I.low ? K.low : K.high - dip) + this.lane, (this.tops ?? -9) + 3.5); this.floor = damp(this.floor, want, 5, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.5, -K.dive, K.climb), 3.4, dt); this.dip = (this.dip || 0) - dt;
+    p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y = Math.max(p.y + this.vy * dt, terrain.at(p.x, p.z) + 3.5); this.vel.set(fx * this.v, this.vy, fz * this.v); this.went += this.v * dt;
+    const wob = Math.sin(this.M.now * 1.3 + this.i * 2) * 0.025; if (this.trick > 0) this.trick = Math.max(0, this.trick - dt / 0.8); const t = this.trick, flip = t > 0 ? (1 - t * t * (3 - 2 * t)) * Math.PI * 2 * this.side_ : 0; this.lean = damp(this.lean || 0, clamp(this.spin / K.turn, -1.1, 1.1) * K.bank + wob, 6, dt); this.roll = this.lean + flip;
+    this.pitch = damp(this.pitch, Math.atan2(this.vy, this.v) * 1.05 + hard * 0.06 - (dip ? 0.12 : 0), 5, dt); this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
+  }
+  /** Where a bomb would land if it left now. */
+  fallAt(D, out = this.sight) { const p = this.pos; let t = 1, y = terrain.at(p.x, p.z); for (let i = 0; i < 4; i++) { const h = Math.max(0.5, p.y - 1 - y), v = this.vel.y; t = (v + Math.sqrt(v * v + 2 * D.fall * h)) / D.fall; out.set(p.x + this.vel.x * t, 0, p.z + this.vel.z * t); y = terrain.at(clamp(out.x, 2 - HX, HX - 2), clamp(out.z, 2 - HZ, HZ - 2)); } out.y = y; out.t = t; return out; }
+
+  // --- what it carries ------------------------------------------------------------------------------------------------------------
+  arm(dt) {
+    const K = this.K, I = this.I, s = this.driver, on = this.fleet.on, w = a.copy(this.aim).sub(this.pos), l = Math.hypot(w.x, w.z), off = wrap(Math.atan2(-w.x, -w.z) - this.yaw), q = this.yaw + clamp(off, -0.17, 0.17), up = clamp(Math.atan2(w.y, Math.max(l, 1)), -0.7, 0.55), far = clamp(Math.hypot(l, w.y), 45, 220);
+    this.off = off; this.front.set(-Math.sin(q) * Math.cos(up), Math.sin(up), -Math.cos(q) * Math.cos(up)); this.nose.copy(this.pos).addScaledVector(this.front, far); const G = this.gun; G.update(dt); if (this.rack.update(dt)) on.ready?.(this, K.load); if (this.bay?.update(dt)) on.ready?.(this, K.bomb); if (!s?.alive) return; this.fallAt((K.bomb || K.load).fall ? K.bomb || K.load : RACKS.bomb);
+    const from = (L) => b.copy(L[this.n++ % L.length]).applyMatrix4(this.hull), ground = up < -0.12;
+    for (let n = 0; n < 3 && I.fire && G.ready; n++) { const late = Math.min(0, G.cool); G.shot(); G.cool += Math.max(-dt, late); this.fired = s.fired = this.M.now; if (ground) this.dip = 0.35; const f = from(K.muzzles), d = c.copy(this.nose).sub(f).normalize(); on.round?.(this, s, f.clone(), d.clone(), G.D, this.nose); }
+    const R = this.rack, D = K.load; if (I.mg && R.ready) { if (D.roll) { this.trick = 1; this.side_ = Math.sign(this.spin || rand(-1, 1)); on.roll?.(this); R.shot(); } else this.release(R, D, s); } if (I.drop && this.bay?.ready) this.release(this.bay, K.bomb, s); else if (I.drop && !this.bay && D.bomb && R.ready) this.release(R, D, s);
+  }
+  release(R, D, s) {
+    const on = this.fleet.on; R.shot(); s.fired = this.fired = this.M.now; if (D.bomb) { on.bomb?.(this, s, b.set(D.n > 1 ? rand(-0.7, 0.7) : 0, -1.1, 0).applyMatrix4(this.hull).clone(), D); return; } const pair = D.pair || 1; for (let i = 0; i < pair; i++) { const f = b.copy(this.K.racks[this.k++ % this.K.racks.length]).applyMatrix4(this.hull), d = c.copy(this.nose).sub(f).normalize(); on.heavy?.(this, s, f.clone(), d.clone(), D, this.nose); } this.dip = 0.4; if (D.kick) this.v -= D.kick;
+  }
+  stock() { this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); }
+
+  // --- damage ----------------------------------------------------------------------------------------------------------------------
+  struck(d, D, by) { if (!this.live) return 0; const n = (D.air ?? (D.blast ? D.dmg : D.dmg * 0.5)) * rand(0.9, 1.1); this.hurt(n, by, { id: D.id }); return n; }
+  facing() { return 1; }
+  /** Shot down. It falls burning; whoever is quick can still jump. */
+  wreck(by, cause) {
+    if (!this.live) return; this.state = 'fall'; this.hp = 0; this.t = 0; this.killer = by; this.cause = cause; this.flop = Math.random() < 0.5 ? -1 : 1; this.I.fire = this.I.mg = this.I.drop = false; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { by.score += this.K.job === 'bomber' ? 300 : 200; by.planes = (by.planes || 0) + 1; }
+    this.jump = men.filter((s) => !s.human && Math.random() < 0.55).map((s) => [s, rand(0.3, 1.5)]); this.fleet.on.down?.(this, by, cause, foe);
+  }
+  fall(dt) {
+    const p = this.pos, I = this.I; this.vy = Math.max(-34, this.vy - 13 * dt); this.v = damp(this.v, 24, 0.5, dt); this.spin = damp(this.spin, this.flop * 0.55 + (I.wheel || 0) * 0.5, 1.5, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.roll += this.flop * Math.min(2.6, this.t * 1.6) * dt; this.pitch = damp(this.pitch, -0.75, 1.1, dt); const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y += this.vy * dt; this.vel.set(fx * this.v, this.vy, fz * this.v);
+    for (const j of this.jump) if (j[1] > 0 && (j[1] -= dt) <= 0 && j[0].ride === this && this.high > 7) this.out(j[0]); const y = terrain.at(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)); if (p.y < y + 0.9) { p.y = y + 0.5; this.crash(); }
+  }
+  crash() { this.state = 'wreck'; this.t = 0; this.v = 0; this.up = false; this.pitch = -0.12; this.roll = this.flop * 0.22; for (const s of this.people) { this.drop(s); s.hp = -100; this.M.kill(s, this.killer, { ...(this.cause || { id: this.K.id }), zone: 'blast', crew: this.K.id }); } this.place(); this.fleet.on.crash?.(this); }
+
+  update(dt) {
+    if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') return; if (this.state === 'fall') { this.fall(dt); if (this.state === 'fall') { this.place(); this.carry(); } return; } if (!this.up) return;
+    if (!this.people.length) { this.wreck(null, { id: this.K.id }); return; } this.brain.update(dt); this.fly(dt); this.place(); this.arm(dt); this.shoot(dt); this.carry();
+    // Over headquarters the ground crew does its work without a landing.
+    const B = this.M.bases[this.home], home = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 130; this.fixing = home && this.hp < this.K.hp; if (this.fixing) this.mend(this.K.hp * 0.09 * dt); else if (this.burning && this.M.now - this.hot > 1.5) { this.hp -= 5 * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } }
+    if (home && (this.store -= dt) < 0) { this.store = 3; if (this.gun.left < this.gun.D.carry * 0.6 || this.rack.left < this.rack.D.n || (this.bay && !this.bay.left)) { this.stock(); this.fleet.on.stock?.(this); } }
+  }
+}
+
+/** An anti-aircraft gun: it stands still, the gunner turns with it. */
+export class Nest extends Motor {
+  constructor(fleet, K, i, pad, team) { super(fleet, K, i); this.home = team; this.pad = pad; this.brain = new Gunner(this); }
+  get parked() { return false; }
+  arrive() { super.arrive(); }
+  place() { super.place(); this.top.multiplyMatrices(this.hull, M.compose(this.K.ring, Q.setFromAxisAngle(UP, this.ty), ONE)); }
+  room(s) { const T = this.side; return this.live && (T === null || T === s.team) && (!this.crew[0] || (s.human && !this.crew[0].human)); }
+  board(s) { const o = this.crew[0]; if (!this.room(s) || s.ride || !s.alive) return false; if (o) this.out(o); return super.board(s, 0); }
+  update(dt) {
+    if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') return; this.brain.update(dt); const s = this.crew[0], w = this.mounts[0]; if (s?.alive) { const x = w.at.x - this.pos.x, z = w.at.z - this.pos.z, off = Math.hypot(x, z) > 1 ? wrap(Math.atan2(-x, -z) - this.yaw - this.ty) : 0; this.whirl = damp(this.whirl || 0, clamp(off * 9, -this.K.turn, this.K.turn), 16, dt); this.ty = wrap(this.ty + this.whirl * dt); }
+    this.rock.update(dt); this.sway.update(dt); this.place(); this.shoot(dt); this.carry(); if (this.hp < this.K.hp && this.M.now - this.hot > 12) this.mend(12 * dt); if (!s && this.M.now - this.hot > 20) this.arms[0]?.fill();
+  }
+}
+
+/** Somebody under a parachute. They can steer a little, and shoot. */
+export class Chute extends Motor {
+  constructor(fleet, i) { super(fleet, CHUTE, i); this.up = false; this.state = 'ready'; this.hp = 1e9; this.yaw = this.ty = this.pitch = this.roll = this.v = this.spin = 0; }
+  get parked() { return false; }
+  get shown() { return this.up; }
+  room() { return false; }
+  swap() { return false; }
+  open(s, v) { this.up = true; this.t = 0; this.pos.copy(v.pos).add(a.set(rand(-1, 1), -1.5, rand(-1, 1))); this.vel.copy(v.vel).multiplyScalar(0.7); this.vel.y = Math.min(0, this.vel.y); this.yaw = v.yaw; this.crew[0] = s; s.ride = this; s.seat = 0; s.foe = null; this.reset(0); this.mounts[0].d.set(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)); this.mounts[0].at.copy(this.pos).addScaledVector(this.mounts[0].d, 20); this.place(); this.carry(); }
+  update(dt) {
+    if (!this.up) return; const s = this.crew[0], p = this.pos; this.t += dt; if (!s || s.ride !== this) { this.up = false; this.crew[0] = null; return; } const k = clamp01((this.t - 0.35) / 0.6); let mx = this.I.mx, mz = this.I.mz; if (!s.human) { const f = this.M.flags.reduce((m, o) => (Math.hypot(o.x - p.x, o.z - p.z) < Math.hypot(m.x - p.x, m.z - p.z) ? o : m)), l = Math.hypot(f.x - p.x, f.z - p.z) || 1; mx = (f.x - p.x) / l; mz = (f.z - p.z) / l; }
+    this.vel.x = damp(this.vel.x, mx * 6.5 + 0.8, 0.6 + k * 1.4, dt); this.vel.z = damp(this.vel.z, mz * 6.5, 0.6 + k * 1.4, dt); this.vel.y = damp(this.vel.y, k < 1 ? -11 : -5.4, 3, dt); p.addScaledVector(this.vel, dt); p.x = clamp(p.x, 12 - HX, HX - 12); p.z = clamp(p.z, 12 - HZ, HZ - 12); const w = this.mounts[0]; this.yaw = wrap(this.yaw + wrap(Math.atan2(-w.d.x, -w.d.z) - this.yaw) * (1 - Math.exp(-3 * dt))); this.pitch = damp(this.pitch, Math.sin(this.t * 1.7) * 0.07, 3, dt); this.roll = damp(this.roll, Math.cos(this.t * 1.3) * 0.08, 3, dt); this.place(); this.shoot(dt); this.carry();
+    let y = terrain.at(p.x, p.z); for (const q of this.map.solids.near(p.x, p.z, 0.6)) if (!q.vehicle && q.tag !== 'tree' && Math.hypot(Math.max(0, Math.abs((p.x - q.x) * q.c - (p.z - q.z) * q.s) - q.hw), Math.max(0, Math.abs((p.x - q.x) * q.s + (p.z - q.z) * q.c) - q.hd)) < 0.4) y = Math.max(y, q.y + q.h); if (p.y < y + 0.12) { this.up = false; super.out(s); this.fleet.on.landed?.(s); }
+  }
+  /** Killed on the way down. */
+  out(s) { this.up = false; super.out(s); }
+}
+
+/** What the sky adds to the fleet: the squadrons, the guns on the ground, and parachutes for everyone. */
+export function sky(fleet) {
+  const F = fleet.map.field, M0 = fleet.match, list = SQUADRON.flatMap((row) => row.map((k, i) => new Plane(fleet, KINDS[k], i))), spots = [], put = (id, x, z, team, n) => { const o = F.roomy(x, z, F.wide.tank); let best = null, bs = 1e9; for (let d = 0; d < 26 && !best; d += 2) for (let q = 0; q < 6.28; q += 0.7) { const X = o.x + Math.cos(q) * d, Z = o.z + Math.sin(q) * d, r = fleet.map.road(X, Z); if (r < 2.6 || !F.walkable(X, Z) || !fleet.clearing(X, Z, 2.1) || spots.some((s) => Math.hypot(s.x - X, s.z - Z) < 14)) continue; const s = d + r * 0.2; if (s < bs) { bs = s; best = { x: X, z: Z }; } } best ||= o; spots.push(best); list.push(new Nest(fleet, KINDS[id], n, { ...best, yaw: Math.atan2(best.x, best.z) }, team)); };
+  for (const t of [0, 1]) { const B = BASES[t], e = -Math.sign(B.x), id = t ? 'bofors' : 'flak'; put(id, B.x + e * 46, B.z - 34, t, 0); put(id, B.x + e * 40, B.z + 40, t, 1); } M0.flags.forEach((f, i) => put(i % 2 ? 'bofors' : 'flak', f.x + (i % 2 ? 19 : -19), f.z + (i % 3 ? 15 : -15), -1, 2 + i));
+  fleet.chutes = [...Array(12)].map((_, i) => new Chute(fleet, i)); return list;
+}

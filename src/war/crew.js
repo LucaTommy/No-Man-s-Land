@@ -1,0 +1,96 @@
+import { V, clamp, rand, wrap } from '../math.js';
+import { terrain } from '../ground.js';
+
+// The bots inside a vehicle. The driver picks a flag, finds a road wide enough, keeps some distance and works the cannon; everyone
+// else has a gun. They only use what a person can use: direction, aim, fire. Far from the camera hits are decided by dice.
+
+const eye = V(), at = V(), dir = V();
+const flat = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+
+export class Crew {
+  constructor(m) { this.m = m; this.to = { x: 0, z: 0 }; this.err = V(); this.guns = m.K.seats.map(() => ({ foe: null, look: 0, rest: 0, pull: 0, err: V(), errT: 0, beat: 0 })); this.start(); }
+  start() { Object.assign(this, { goal: null, age: 0, think: rand(0.5), foe: null, since: 0, shots: 0, wait: 1, stuck: 0, back: 0, beat: 0, mend: false, pause: 0, there: 0, errT: 0, pull: 0, rest: 0 }); this.mark = { x: this.m.pos.x, z: this.m.pos.z }; for (const g of this.guns) g.foe = null; }
+  get now() { return this.m.M.now; }
+  get kind() { return this.m.K.tank ? 'tank' : 'jeep'; }
+
+  update(dt) {
+    const m = this.m, d = m.driver; if (d?.alive && !d.human) this.drive(d, dt); else if (!d) { m.I.mx = m.I.mz = 0; m.I.fire = m.I.mg = m.I.fix = false; }
+    for (let i = 1; i < m.crew.length; i++) { const s = m.crew[i]; if (s?.alive && !s.human) this.gun(s, i, dt); }
+  }
+  /** Free view from this vehicle to a point, or to another vehicle. */
+  sees(p, other = null) { const S = this.m.map.solids; S.skip = this.m; S.skip2 = other; const ok = S.clear(eye.copy(this.m.chest).setY(this.m.pos.y + (this.m.K.tank ? 2.3 : 1.6)), p, true); S.skip = S.skip2 = null; return ok; }
+
+  // --- where to ------------------------------------------------------------------------------------------------------------
+  choose(d) {
+    const m = this.m, M = m.M, F = m.map.field, T = d.team, foe = 1 - T, me = M.me, mine = M.owned(T).length; let best = null, bs = -1e9;
+    for (const f of M.flags) {
+      const busy = m.fleet.list.filter((o) => o !== m && o.side === T && o.brain.goal === f).length, want = f.owner !== T ? 2.6 : f.near[foe] ? 2.3 : -1.5 + Math.max(0, mine - 3) * 0.8;
+      const s = want - F.far(f.wide[this.kind], m.pos.x, m.pos.z) / (m.K.tank ? 130 : 220) - busy * 1.3 + (me?.alive && flat(f, me.pos) < 150 ? 1.1 : 0) + rand(0.8) + (f === this.goal ? 0.7 : 0); if (s > bs) { bs = s; best = f; }
+    } if (best !== this.goal) { this.goal = best; this.there = 0; } this.age = 0;
+  }
+  plan(d) {
+    const m = this.m, M = m.M, K = m.K, g = this.goal; this.age += 0.7; if (!g || this.age > 70 || (g.owner === d.team && !g.near[1 - d.team] && Math.abs(g.hold) >= 1 && this.there > (K.tank ? 8 : 3))) this.choose(d);
+    if (!M.over && m.health < (K.tank ? 0.13 : 0.22) && M.now - m.hot < 2 && Math.random() < 0.3) { for (const s of m.people) if (!s.human) m.out(s); return; }
+    if (K.tank) { if (m.health < 0.34) this.mend = true; else if (m.health > 0.82) this.mend = false; }
+    this.look(d);
+  }
+  /** Tanks first, then people on foot. */
+  look(d) {
+    const m = this.m, M = m.M, T = d.team; let best = null, bs = 1e9; if (!m.K.tank) return;
+    for (const v of m.fleet.list) { if (v === m || !v.live || v.K.air || v.side !== 1 - T) continue; const l = flat(v.pos, m.pos), s = l * (v.K.tank ? 0.5 : 0.75) - (v === this.foe ? 12 : 0); if (l < 92 && s < bs && (m.far || this.sees(v.chest, v))) { bs = s; best = v; } }
+    const near = []; for (const e of M.armies[1 - T]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos); if (l < (e.human ? 44 : 56)) near.push([l - (e === this.foe ? 10 : 0) - (e.cls === 'assault' ? 5 : 0), e]); }
+    near.sort((a, b) => a[0] - b[0]); for (let i = 0, n = 0; i < near.length && n < 4; i++, n++) { if (near[i][0] >= bs) break; const e = near[i][1]; if (m.far || this.sees(e.chest, e.ride)) { best = e; break; } }
+    if (best !== this.foe) { this.foe = best; this.since = this.now; this.shots = 0; this.wait = rand(0.6, 1.5) * (best?.human ? 1.5 : 1); this.errT = 0; }
+  }
+
+  drive(d, dt) {
+    const m = this.m, K = m.K, I = m.I, M = m.M, F = m.map.field, p = m.pos; if ((this.think -= dt) < 0) { this.think = rand(0.5, 0.9); this.plan(d); if (!m.driver) return; } I.mx = I.mz = 0; I.fire = I.mg = I.fix = false; I.face = null; I.fwd = true; if (M.over) return;
+    const G = this.goal, foe = this.foe, l = foe ? flat(foe.pos, p) : 999, calm = this.now - m.hot > 3.5, off = G ? flat(G, p) : 999; let go = !!G, push = 1;
+    if (this.mend) { if (calm) { go = false; I.fix = true; } else if (foe) { I.fwd = false; const k = 1 / (l || 1); I.mx = (p.x - foe.pos.x) * k; I.mz = (p.z - foe.pos.z) * k; go = false; } }
+    else if (K.tank && foe?.K?.tank && l < 66) { this.pause += dt; go = this.pause > 7; if (this.pause > 10) this.pause = 0; if (!go) I.face = foe.pos; }        // tank against tank: stand, show the front, move on now and then
+    else if (K.tank && foe && l < 24) { go = false; I.face = foe.pos; }
+    if (go && off < (K.tank ? 15 : 8)) { go = false; this.there += dt; if (K.tank && foe) I.face = foe.pos; if (!K.tank) this.arrive(d); } else if (go && K.tank && foe && l < 45) push = 0.55;
+    if (this.back > 0) { this.back -= dt; I.fwd = false; const a = m.yaw + this.turn; I.mx = Math.sin(a); I.mz = Math.cos(a); }
+    else if (go && F.track(G.wide[this.kind], F.wide[this.kind], p, this.to, 10)) {
+      let dx = this.to.x - p.x, dz = this.to.z - p.z; const r = Math.hypot(dx, dz) || 1; dx /= r; dz /= r; const fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
+      for (const o of m.fleet.list) { if (o === m || o.state === 'gone' || o.K.air) continue; const x = o.pos.x - p.x, z = o.pos.z - p.z, ahead = x * fx + z * fz, side = x * -fz + z * fx; if (ahead > 0 && ahead < K.long + o.K.long + 4 && Math.abs(side) < K.wide + o.K.wide + 0.8) { const a = side >= 0 ? 0.8 : -0.8, c = Math.cos(a), s = Math.sin(a), q = dx; dx = q * c + dz * s; dz = -q * s + dz * c; push = Math.min(push, 0.6); break; } }
+      const me = M.me; if (me?.alive && !me.ride && me.team === d.team) { const x = me.pos.x - p.x, z = me.pos.z - p.z, ahead = x * fx + z * fz; if (ahead > 0 && ahead < 9 && Math.abs(x * -fz + z * fx) < K.wide + 0.7) push = 0.12; }
+      I.mx = dx * push; I.mz = dz * push;
+    }
+    // The engine roars and nothing moves.
+    if ((this.beat += dt) > 1.3) { this.beat = 0; const gone = flat(this.mark, p); this.mark.x = p.x; this.mark.z = p.z; if (go && push > 0.3 && this.back <= 0 && gone < 0.7) { this.stuck++; this.back = rand(1.2, 2.2); this.turn = rand(-0.75, 0.75); if (this.stuck > 4 && flat(p, M.focus) > 110) { const o = F.roomy(this.to.x, this.to.z, F.wide[this.kind]); p.x = o.x; p.z = o.z; this.stuck = 0; this.back = 0; } } else if (gone > 4) this.stuck = 0; }
+    if (K.tank) { if (M.now - m.hot < 1.5 && m.health < 0.5 && Math.random() < dt * 0.6) m.veil(); this.shoot(d, dt, l); }
+  }
+  /** A jeep is there: whoever has no gun to stay with gets out. */
+  arrive(d) {
+    const m = this.m, M = m.M, T = d.team; for (let i = 2; i < m.crew.length; i++) if (m.crew[i] && !m.crew[i].human) m.out(m.crew[i]); const g = this.goal; if (this.there > 20 && g.near[1 - T] && !m.crew.some((s) => s?.human)) for (const s of m.people) m.out(s); else if (this.there > 2 && Math.random() < 0.004 && !m.crew[1]?.human) { for (const s of m.people) if (!s.human) m.out(s); }
+    if (M.now - m.hot < 1 && m.health < 0.4 && Math.random() < 0.03) for (const s of m.people) if (!s.human) m.out(s);
+  }
+
+  // --- the cannon ------------------------------------------------------------------------------------------------------------
+  shoot(d, dt, l) {
+    const m = this.m, I = m.I, M = m.M, foe = this.foe, G = m.cannon; if (!foe || (foe.K ? !foe.live : !foe.alive || foe.hidden)) { this.foe = null; const a = m.yaw + Math.sin(this.now * 0.35 + m.i) * 0.5; m.aim.set(m.pos.x - Math.sin(a) * 40, m.pos.y + 1.8, m.pos.z - Math.cos(a) * 40); return; }
+    this.wait -= dt; if (m.far) { this.dice(d, foe, G, l); return; }
+    const tank = !!foe.K, man = !tank && foe.human, full = G.ready; if ((this.errT -= dt) < 0) { this.errT = rand(0.9, 1.7); const k = l * (0.014 + 0.026 * (1 - d.skill)) * (this.shots ? 1 : 1.7) * (man || (tank && foe.driver?.human) ? 1.35 : 1) + 0.15; this.err.set(rand(-k, k), rand(-k, k) * 0.16, rand(-k, k)); }
+    at.copy(foe.pos).setY(foe.pos.y + (tank ? 1.15 : full ? 0.35 : 1.1)).addScaledVector(foe.vel, l / (full ? G.D.speed : 270)).addScaledVector(this.err, full ? 1 : 0.6); m.aim.copy(at);
+    if (m.aimed && full && this.wait < 0 && l > 7) { if (M.armies[d.team].some((s) => s.alive && s.ride !== m && flat(s.pos, at) < 6.5)) { this.wait = rand(0.4, 0.9); } else if (this.sees(at.setY(at.y + 0.5), tank ? foe : foe.ride)) { I.fire = true; this.shots++; this.wait = rand(0.2, 0.8); this.errT = 0; } else this.wait = 0.5; }
+    if (!tank && !full && Math.abs(m.off) < 0.05 && this.now - this.since > 0.8) { if (this.pull > 0) { this.pull -= dt; I.mg = true; if (this.pull <= 0) this.rest = rand(0.4, 1.1); } else if ((this.rest -= dt) < 0) this.pull = rand(0.4, 1); }
+  }
+  /** Nobody is watching: no shells in the air, only what they would have done. */
+  dice(d, foe, G, l) {
+    const m = this.m, M = m.M; if (this.wait > 0 || !G.ready) return; G.shot(); this.wait = rand(0.3, 1.4); this.shots++; d.fired = this.now; m.seen[1 - d.team] = this.now; dir.copy(foe.pos).sub(m.pos).normalize();
+    if (foe.K) { if (Math.random() < 0.3 + 0.35 * d.skill) foe.struck(dir, G.D, d); } else for (const e of [...M.armies[1 - d.team]]) if (e.alive && !e.hidden && flat(e.pos, foe.pos) < 4.5 && Math.random() < 0.36) M.hurt(e, rand(60, 170), d, { id: G.D.id, zone: 'blast' });
+  }
+
+  // --- machine guns ------------------------------------------------------------------------------------------------------------
+  gun(s, i, dt) {
+    const m = this.m, M = m.M, g = this.guns[i], w = m.mounts[i], S = m.K.seats[i], R = S.role === 'ride' ? 38 : 56; w.fire = false; if (M.over) return;
+    if ((g.look -= dt) < 0) {
+      g.look = rand(0.3, 0.55); let best = null, bd = R; for (const e of M.armies[1 - s.team]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos) * (e === g.foe ? 0.8 : 1) + (e.human ? 4 : 0); if (l < bd && l > 2 && (m.far || this.sees(e.chest, e.ride))) { bd = l; best = e; } } const A = m.K.still ? 165 : m.K.air ? 105 : 78; for (const v of m.fleet.list) { if (!v.K.air || !v.shown || v.side !== 1 - s.team) continue; const l = flat(v.pos, m.pos); if (l < A && (m.K.still || l < bd + 25) && (m.K.air || m.far || this.sees(v.pos))) { const k = (m.K.still ? l * 0.2 : l) - (v === g.foe ? 8 : 0); if (k < bd) { bd = k; best = v; } } } if (best !== g.foe) { g.rest = rand(0.3, 0.8); g.errT = 0; } g.foe = best; s.foe = best;
+      if (best && m.far) { s.fired = this.now; if (best.K) { if (Math.random() < 0.1 + 0.2 * s.skill) best.hurt(rand(12, m.K.still ? 46 : 24), s, { id: m.arms[i]?.D.id || s.gun.id }); } else if (Math.random() < 0.06 + s.skill * 0.07) M.hurt(best, rand(25, 60), s, { id: (S.arm && m.arms[i].D.id) || s.gun.id, zone: 'body' }); }
+    }
+    const e = g.foe; if (!e?.alive) { const a = m.yaw + Math.sin(this.now * 0.5 + i * 2) * 1.3 + (i === 2 ? -0.6 : 0); w.at.set(w.p.x - Math.sin(a) * 20, w.p.y, w.p.z - Math.cos(a) * 20); return; } if (m.far) return;
+    const l = flat(e.pos, w.p), D = m.arms[i]?.D || s.gun; if ((g.errT -= dt) < 0) { g.errT = rand(0.3, 0.6); const k = l * (0.02 + 0.035 * (1 - s.skill)) * (1 + Math.min(1, Math.abs(m.v) / 8)) * (e.human ? 1.3 : 1) * (e.K ? 1.25 : 1) + 0.08; g.err.set(rand(-k, k), rand(-k, k) * 0.4, rand(-k, k)); }
+    w.at.copy(e.chest).addScaledVector(e.vel, ((e.K ? w.p.distanceTo(e.chest) : l) / (D.speed || 250)) * (e.K ? 1.04 : 0.9)).add(g.err); if (g.pull > 0) { g.pull -= dt; if (D.mode === 'semi') { if ((g.beat -= dt) < 0) { g.beat = (60 / D.rpm) * rand(1.2, 2); w.fire = true; } } else w.fire = true; if (g.pull <= 0) g.rest = rand(0.35, 0.9); } else if ((g.rest -= dt) < 0) g.pull = rand(0.4, 1.1);
+  }
+}

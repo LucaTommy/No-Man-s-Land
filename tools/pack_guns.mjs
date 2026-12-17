@@ -1,8 +1,8 @@
 // Packs selected Arsenal guns (LOD0 gltf + bin + PNG maps) into single-file GLBs with WebP textures.
-// node tools/pack_guns.mjs <arsenal root>      (needs ffmpeg on PATH)
+// node tools/pack_guns.mjs <arsenal root> [gun id ...]      (needs ffmpeg on PATH; without ids it packs the guns of the Depot)
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const root = process.argv[2], out = path.resolve('public/models/guns'), tmp = path.resolve('node_modules/.gun-tmp.webp');
-const ids = ['rifle_m4a1_sopmod', 'rifle_ak47_akm', 'smg_hk_mp5a3', 'pistol_m1911a1', 'pistol_desert_eagle_50', 'rev_colt_python_357',
+const ids = process.argv.length > 3 ? process.argv.slice(3) : ['rifle_m4a1_sopmod', 'rifle_ak47_akm', 'smg_hk_mp5a3', 'pistol_m1911a1', 'pistol_desert_eagle_50', 'rev_colt_python_357',
   'sg_remington_870_tact', 'sg_coach_sawed_off', 'west_winchester_1873', 'sniper_ai_awm', 'lmg_m249_saw', 'lnch_rpg7'];
 fs.mkdirSync(out, { recursive: true }); fs.mkdirSync(path.dirname(tmp), { recursive: true });
 const lod0 = path.join(root, 'models/lod0');

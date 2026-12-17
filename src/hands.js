@@ -38,7 +38,7 @@ export class Hands {
       case 'feed': return at(null, [-0.02, 0.1, 0.05], R([0.8, -0.2, -0.55], [0.1, -1, 0], 0.3));
       case 'rcharge': return at('Charging_Handle', [0.025, 0, 0], R([-0.15, 0.1, -1], [-0.9, -0.3, 0.2], 0.7));
       case 'lever': return at('Lever', [0, -0.018, 0.11], { ...D.rhand, F: [-0.05, -0.2, -1] });
-      case 'bolt': return at('Bolt', [0.045, -0.032, -0.002], R([-0.35, 0.35, -0.85], [-0.75, -0.45, -0.35], 0.75));
+      case 'bolt': return at('Bolt', D.boltAt || [0.045, -0.032, -0.002], R([-0.35, 0.35, -0.85], [-0.75, -0.45, -0.35], 0.75));
       default: return at(D.lhand.part, D.lhand.at, D.lhand);       // "hg": the support hand's home
     }
   }
@@ -60,6 +60,18 @@ export class Hands {
       const q = new THREE.Quaternion().setFromAxisAngle(UP, this.aim), back = name === 'cock', at = (a) => V(...a).applyQuaternion(q);
       const pos = this.char.bones.LeftArm.getWorldPosition(V()).add(at(back ? [0.16, 0.24, -0.2] : [-0.1, 0.16, 0.46]));
       return { pos, quat: frameQuat(at(back ? [0.05, 0.9, -0.4] : [0, 0.1, 1]), at(back ? [0, 0.4, 0.9] : [0, -1, 0.1])), grip: back ? 0.9 : 0.1 };
+    }
+    if (name === 'guard') {                      // free hand up in front of the chest, next to a knife
+      const q = new THREE.Quaternion().setFromAxisAngle(UP, this.aim), at = (a) => V(...a).applyQuaternion(q);
+      return { pos: this.char.bones.LeftArm.getWorldPosition(V()).add(at([-0.06, -0.17, 0.3])), quat: frameQuat(at([-0.55, 0.62, 0.55]), at([-0.6, -0.5, -0.1])), grip: 0.55 };
+    }
+    if (name === 'wall') {                       // palm on the charge, on the wall
+      const { p, n } = this.spot, F = V(0, 1, 0), P = n.clone().negate(), s = this.char.bones.LeftArm.getWorldPosition(V()), to = p.clone().addScaledVector(n, 0.12).setY(p.y - 0.06).sub(s), l = to.length(); if (l > 0.56) to.multiplyScalar(0.56 / l);
+      return { pos: s.add(to), quat: frameQuat(F, P), grip: 0.35 };
+    }
+    if (name === 'vest') {                       // flat hand on the front of the chest
+      const q = new THREE.Quaternion().setFromAxisAngle(UP, this.aim), at = (a) => V(...a).applyQuaternion(q);
+      return { pos: this.char.bones.Spine2.getWorldPosition(V()).add(at([0.1, -0.08, 0.24])), quat: frameQuat(at([-0.8, 0.25, -0.1]), at([0, 0, -1])), grip: 0.3 };
     }
     if (name === 'pouch') {
       const q = new THREE.Quaternion().setFromAxisAngle(UP, this.char.hips), far = this.gun.def.reload === 'rocket';

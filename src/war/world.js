@@ -1,0 +1,152 @@
+import * as THREE from 'three';
+import { World, blastAt } from '../combat.js';
+import { Rubble } from '../walls.js';
+import { terrain } from '../ground.js';
+import { V, clamp, clamp01, rand } from '../math.js';
+import { HX, HZ } from './land.js';
+import { ARMIES } from './guns.js';
+import { H } from './field.js';
+
+const DROP = 9.8, ZONE = { head: 2.1, body: 1, legs: 0.7 }, a = V(), u = V();
+
+/** The rules of the fight on the big map: bullets that take time to arrive, things that can be blown away, kit lying on the ground. */
+export class WarWorld extends World {
+  /** Bare earth or grass underfoot, not a road. */
+  soft(p) { const i = (Math.floor(p.z + HZ) * HX * 2 + Math.floor(p.x + HX)) * 4, S = this.map.splat; return !(S[i] > 90 || S[i + 1] > 60); }
+  constructor(scene, map, fx, audio, items, makeProps) {
+    const rubble = new Rubble(scene, map.src.Brick || map.src.Crate_Box);
+    const walls = { list: [], rubble, shot() {}, breach() {}, update: (dt) => rubble.update(dt), reset: () => { rubble.clear(); return false; }, blast: (p, r, k) => { map.props.blast(p.x, p.z, r * 2.6, k * 1.9, (P, K) => this.shatter(P, K, p)); return true; } };
+    const nav = { cover: [], bake() {}, walkable: (x, z) => map.field.walkable(x, z), findCover: (o) => { if (!o) return; const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2; if (map.field.walkable(x, z) && terrain.at(x, z) < terrain.base(x, z) - 0.3) this.extra.push(map.field.nook({ x, z, nx: 0, nz: 0, low: true, any: true })); } };
+    super(scene, { solids: map.solids, nav, walls, barrels: [], mow: (c) => map.mow(c), lamps: map.lamps, shadow: 74 }, fx, audio, items, makeProps);
+    this.map = map; this.bullets = []; this.bombs = []; this.eye = V(); this.kit = []; this.extra = []; this.flares = []; this.soldiers = [];
+    this.flareLight = new THREE.PointLight('#ff9a6a', 0, 70, 1.3); scene.add(this.flareLight);
+  }
+
+  foes(f) { return this.fighters.filter((o) => !o.dead && o.team !== f.team); }
+  contain(f) {
+    const p = f.pos; this.solids.collide(p, 0.34); p.x = clamp(p.x, 7 - HX, HX - 7); p.z = clamp(p.z, 7 - HZ, HZ - 7);
+    for (const o of this.fighters) { if (o === f || o.dead) continue; const dx = p.x - o.pos.x, dz = p.z - o.pos.z; if (dx > 0.62 || dx < -0.62 || dz > 0.62 || dz < -0.62) continue; const d = Math.hypot(dx, dz); if (d < 0.62 && d > 1e-4) { const k = (0.62 - d) * 0.5; p.x += (dx / d) * k; p.z += (dz / d) * k; } }
+  }
+  /** Bridges hold. */
+  firm(p) { return this.map.bridges.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < b.l + 5) ? 0 : 1; }
+
+  /** As in the Depot, and soldiers without a body can be hit as well. */
+  shoot(o, d, far, by) {
+    const hit = super.shoot(o, d, far, by); if (hit.box?.vehicle) { hit.kind = 'motor'; hit.motor = hit.box.vehicle; } for (const m of this.planes || []) { if (!m.shown || m === this.solids.skip || (by && m.side === by.team) || m.rolling) continue; const cx = m.pos.x - o.x, cy = m.pos.y - o.y, cz = m.pos.z - o.z, k = cx * d.x + cy * d.y + cz * d.z; if (k < -9 || k > hit.distance + 9 || cx * cx + cy * cy + cz * cz - k * k > 90) continue; for (const b of m.boxes) if (this.solids.pierce(b, o.x, o.y, o.z, d.x, d.y, d.z, hit.distance, by?.isPlayer ? 0.55 : 0.2)) { hit.kind = 'motor'; hit.motor = m; hit.box = b; hit.fighter = null; hit.distance = H.t; hit.point = o.clone().addScaledVector(d, H.t); hit.normal = d.clone().negate(); } } let t = hit.distance, who = null;
+    for (const s of this.soldiers) {
+      if ((s.f && !s.ride) || s.state !== 'alive' || (by && s.team === by.team) || s.hidden) continue; const tall = s.ride?.K.seats[s.seat].sit ? 1.1 : 1.8, cx = s.pos.x - o.x, cz = s.pos.z - o.z, k = cx * d.x + cz * d.z; if (k < -0.5 || k > t + 0.5 || Math.abs(cx * d.z - cz * d.x) > 0.34) continue; const y = o.y + (d.y * k) / Math.max(0.2, d.x * d.x + d.z * d.z) - s.pos.y; if (y < 0 || y > tall) continue; t = Math.max(0, k); who = s; hit.zone = y > tall - 0.22 ? 'head' : y > tall - 1 ? 'body' : 'legs';
+    }
+    if (who) { hit.kind = 'soldier'; hit.soldier = who; hit.fighter = hit.motor = null; hit.distance = t; hit.point = o.clone().addScaledVector(d, t); hit.normal = d.clone().negate(); } return hit;
+  }
+
+  // --- bullets -----------------------------------------------------------------------------------------------------------
+  /** A round leaves the barrel. It falls on the way, so it starts out a little high: it lands where the gun was pointed. */
+  fly(by, muzzle, from, d, D, at = by.aimPoint || by.want, skip = null) {
+    const v = D.speed || 200, l = at ? Math.min(160, at.distanceTo(from)) : 30; d = d.clone(); d.y += (0.5 * DROP * l) / (v * v); d.normalize();
+    this.bullets.push({ p: from.clone(), v: d.multiplyScalar(v), by, D, t: 0, far: 0, from: muzzle.clone(), col: ARMIES[by.team].tracer, skip, w: D.blast ? (D.rocket ? 1.4 : 3.2) : D.scope ? 1.7 : D.cls === 'Pistol' ? 0.9 : 1.15 });
+  }
+  fly1(b, dt) {
+    const l = b.v.length() * dt; u.copy(b.v).normalize(); this.solids.skip = b.skip; const hit = this.shoot(b.p, u, l, b.by); this.solids.skip = null; const go = hit.distance, d = u.clone(), tail = Math.min(b.far + go, 1.6 + b.D.speed * 0.005), head = b.p.clone().addScaledVector(d, go);
+    // What you see: a burning core with a faint line behind it that hangs in the air for a moment.
+    const P = this.fx.P, c = b.col, p = head.clone().addScaledVector(d, -tail), s = b.far < 0.01 ? b.from.clone() : b.p.clone(), l1 = b.far < 0.01 ? b.from.distanceTo(head) : go;
+    P.add({ p, once: true, life: 1, size: [0.075 * b.w, 0.075 * b.w], col: [c[0] * 0.8 + 1.2, c[1] * 0.8 + 1.2, c[2] * 0.8 + 1], alpha: 1, add: 2, axis: d, len: tail }); P.add({ p: p.clone(), once: true, life: 1, size: [0.24 * b.w, 0.24 * b.w], col: c, alpha: 0.07, add: 2, axis: d, len: tail });
+    if (l1 > 0.05) P.add({ p: s, life: 0.32, size: [0.06 * b.w, 0.13 * b.w], col: c, alpha: 0.07, add: 3, axis: d, len: l1 });
+    for (const f of this.fighters) {                              // rounds snapping past make people duck
+      if (f.dead || f.team === b.by.team || hit.fighter === f) continue; const cx = f.chest.x - b.p.x, cz = f.chest.z - b.p.z, k = cx * d.x + cz * d.z; if (k < 0 || k > go + 0.8 || b.far + k < 1 || Math.abs(cx * d.z - cz * d.x) > 1.3 || Math.abs(b.p.y + d.y * k - f.chest.y) > 1.6) continue;
+      f.suppress = Math.min(1.5, f.suppress + (b.D.heavy ? 0.22 : 0.15)); f.onNear?.(b.by); if (f.isPlayer) this.audio.play('bullet_whiz', { at: a.copy(b.p).addScaledVector(d, k), near: 0.5 });
+    }
+    if (b.D.blast) this.trail(b, head, d, go); if (b.D.puff && this.fuse(b, head, d, go, hit)) return false;
+    b.far += go; b.p.copy(head); b.v.y -= DROP * dt * (b.D.rocket ? 0.6 : 1); b.t += dt;
+    if (hit.kind === 'none') return b.t < (b.D.rocket ? 3 : 1.4) && Math.abs(b.p.x) < HX + 20 && Math.abs(b.p.z) < HZ + 20;
+    if (b.D.blast) return this.arrive(b, d, hit); const drop = this.fade(b.D, b.far); hit.distance = b.far; if (hit.motor) { this.clang(b, d, hit, drop); return false; }
+    if (hit.kind === 'soldier') { const n = b.D.dmg * drop * ZONE[hit.zone]; this.fx.hitBody(hit.point, d, 1); this.hooks.struck?.(hit.soldier, n, b.by, { id: b.D.id, zone: hit.zone }); if (b.by.isPlayer) this.hooks.hit?.(hit.point, n, hit.zone, hit.soldier.dead, false); } else { if (hit.fighter && b.by.stats) b.by.stats.hits++; this.land(b.by, d, hit, b.D, drop); }
+    if (hit.kind === 'ground' && b.p.y < -0.5) this.splash(b.p); return false;
+  }
+  /** Whose vehicle: the army sitting in it, or the one it was built for. */
+  foe(m, by) { return (m.side ?? m.home) !== by.team; }
+  who(by) { return by.s || (by.match ? by : null); }
+  /** What a shell or a rocket leaves in the air. */
+  trail(b, p, d, go) {
+    const P = this.fx.P, n = b.D.rocket ? 4 : 2; for (let i = 0; i < n; i++) { const q = p.clone().addScaledVector(d, -go * (i / n)); P.add({ p: q, v: V(rand(-0.3, 0.3), rand(0, 0.5), rand(-0.3, 0.3)), life: b.D.rocket ? rand(0.7, 1.6) : rand(0.25, 0.6), size: [0.12, b.D.rocket ? rand(0.5, 0.9) : 0.4], col: [0.7, 0.68, 0.65], alpha: b.D.rocket ? 0.3 : 0.12, spr: 5 + ((Math.random() * 3) | 0), drag: 1.5, spin: rand(-1, 1) }); } if (b.D.rocket) P.add({ p: p.clone(), life: 0.05, size: [0.5, 0.3], col: [6, 3, 1], spr: 18, add: 1 });
+  }
+  /** A shell arrives. Steel at a flat angle throws it off again. */
+  arrive(b, d, hit) {
+    const D = b.D, by = this.who(b.by), m = hit.motor, p = hit.point.clone().addScaledVector(d, -0.25); if (m?.live && m.K.tank && !D.rocket && !b.bounced && hit.normal.dot(d) > -0.4) { b.bounced = true; b.v.addScaledVector(hit.normal, -2 * b.v.dot(hit.normal)).multiplyScalar(0.55); b.v.y = Math.abs(b.v.y) + 14; b.p.copy(p); this.fx.sparks(p, hit.normal, 40); this.audio.play('ricochet', { at: p, near: 0.4 }); if (by && this.foe(m, b.by)) m.hurt(D.dmg * 0.2, by, { id: D.id }); return true; }
+    let n = 0; if (m && this.foe(m, b.by)) { n = m.struck(d, D, by); this.fx.sparks(p, hit.normal, 30); this.audio.play('armour_hit', { at: p, near: 0.3 }); if (b.by.isPlayer) this.hooks.hit?.(hit.point, n, m.facing(d) === 2 ? 'back' : 'motor', !m.live); }
+    this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id }); this.direct = null; if (p.y < -0.4) for (let i = 0; i < 6; i++) this.splash(p); return false;
+  }
+  /** A bullet against steel or sheet metal. */
+  clang(b, d, hit, drop) { const m = hit.motor; this.fx.hitWall(hit.point, hit.normal, d, 0.7, true); this.audio.play(m.K.tank ? 'ricochet_small' : 'impact_metal', { at: hit.point, vol: 0.7 }); if (!this.foe(m, b.by)) return; const n = m.struck(d, { ...b.D, dmg: b.D.dmg * drop }, this.who(b.by)); if (b.by.isPlayer && n) this.hooks.hit?.(hit.point, n, 'motor', !m.live); }
+  /** Shells of an anti-aircraft gun burst when they come close enough: a black cloud that hangs in the sky. */
+  fuse(b, head, d, go, hit) {
+    let near = hit.motor?.K.air ? hit.motor : null, k = near ? go : 0; if (!near) for (const m of this.planes || []) { if (!m.shown || m.side === b.by.team || m.rolling) continue; a.copy(m.pos).sub(b.p); const s = clamp(a.dot(d), 0, go), q = a.addScaledVector(d, -s).length(); if (q < 4.2 && s < go) { near = m; k = s; break; } } const old = b.t > 0.62 && hit.kind === 'none' && b.p.y > terrain.base(clamp(b.p.x, 2 - HX, HX - 2), clamp(b.p.z, 2 - HZ, HZ - 2)) + 12; if (!near && !old) return false;
+    const p = b.p.clone().addScaledVector(d, near ? k : go); if (near) { near.struck(d, near === hit.motor ? b.D : { ...b.D, air: b.D.air * 0.55 }, this.who(b.by)); if (b.by.isPlayer) this.hooks.hit?.(p, b.D.air, 'motor', !near.live); } this.cloud(p); return true;
+  }
+  cloud(p) { const P = this.fx.P; P.add({ p: p.clone(), life: 0.09, size: [1.6, 2.4], col: [6, 3.2, 1.1], spr: 18, add: 1 }); for (let i = 0; i < 5; i++) P.add({ p: p.clone(), v: V(rand(-1.6, 1.6), rand(-1.2, 1.6), rand(-1.6, 1.6)), life: rand(1.6, 3.4), size: [0.5, rand(1.5, 2.6)], col: [0.07, 0.065, 0.06], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 2.4, spin: rand(-0.5, 0.5) }); this.audio.play('flak_burst', { at: p, near: 0.35 }); }
+
+  // --- bombs ---------------------------------------------------------------------------------------------------------------
+  /** Let go of one: it keeps the speed of the plane and falls. */
+  drop(by, p, vel, D) { const o = { p: p.clone(), v: vel.clone(), D, by, t: 0 }; this.bombs.push(o); return o; }
+  falling(o, dt) {
+    o.t += dt; o.v.y -= o.D.fall * dt; const l = o.v.length() * dt; u.copy(o.v).normalize(); const h = this.solids.ray(o.p.x, o.p.y, o.p.z, u.x, u.y, u.z, l); o.p.addScaledVector(u, h ? h.distance : l); const y = Math.abs(o.p.x) < HX - 2 && Math.abs(o.p.z) < HZ - 2 ? terrain.at(o.p.x, o.p.z) : -3; if (!h && o.p.y > y && o.t < 12) return true; if (y < -2) return false;
+    const D = o.D, p = o.p; p.y = Math.max(p.y, y + 0.25); if (Math.hypot(p.x - this.eye.x, p.z - this.eye.z) < 175) { this.explode(p, { r: D.r, dmg: D.power, by: o.by, id: D.id, steel: D.steel }); for (let i = 0; i < (D.big ? 26 : 12); i++) this.fx.P.add({ p: V(p.x + rand(-1, 1), y + 0.3, p.z + rand(-1, 1)), v: V(rand(-3, 3), rand(6, D.big ? 19 : 13), rand(-3, 3)), life: rand(1, 2.2), size: [0.5, rand(1.2, 2.6)], col: [0.26, 0.21, 0.16], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 1.1, g: 10, fadeIn: 0.04, spin: rand(-1, 1) }); if (p.y < -0.4) for (let i = 0; i < 9; i++) this.splash(p); return false; }
+    const by = this.who(o.by); for (const s of this.soldiers) if (s.alive && !s.hidden && s.team !== by.team) { const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < D.r) this.hooks.struck?.(s, D.power * blastAt(d, D.r) * rand(0.35, 0.9), by, { id: D.id, zone: 'blast' }); } for (const m of this.motors) if (m.live && !m.K.air && this.foe(m, by)) { const d = m.reach(p); if (d < D.r * 0.75) m.hurt(D.power * blastAt(d, D.r * 0.75) * (m.K.tank ? 0.39 * D.steel : 0.95), by, { id: D.id }); } return false;
+  }
+  /** A rocket leaves a shoulder. */
+  launch(by, from, dir) { this.fly(by, from, from, dir, by.def.arm); }
+  splash(p) { for (let i = 0; i < 5; i++) this.fx.P.add({ p: V(p.x, -0.6, p.z), v: V(rand(-0.6, 0.6), rand(1.5, 4), rand(-0.6, 0.6)), life: rand(0.3, 0.6), size: [0.06, 0.16], col: [0.6, 0.66, 0.7], alpha: 0.5, spr: 5, g: 9 }); }
+
+  explode(p, o) {
+    super.explode(p, o); const by = o.by && this.who(o.by), me = this.rider?.(); if (me) this.fx.shake = Math.min(1.2, this.fx.shake + (9 * o.r) / 6.5 / (Math.hypot(me.x - p.x, me.z - p.z) + 7)); for (const m of this.motors || []) { if (!m.live || m === this.direct) continue; const d = m.reach(p), R = o.r * 0.75; if (d > R || Math.abs(p.y - m.pos.y) > 4 || (m.K.air && !m.up)) continue; const n = o.dmg * blastAt(d, R) * (m.K.tank ? 0.15 * (o.steel ? o.steel * 2.6 : 1) : 0.95) * (!o.by || this.foe(m, o.by) ? 1 : 0.25); if (n > 3) m.hurt(n, by, { id: o.id || 'frag', zone: 'blast' }); }
+    for (const s of this.soldiers) { if (s.hidden || (s.f && !s.ride) || s.state !== 'alive' || (o.by && o.by.team === s.team)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < o.r) this.hooks.struck?.(s, o.dmg * clamp01(1.15 - d / o.r) * (s.ride ? 0.45 : 1), o.by, { id: o.id || 'frag', zone: 'blast' }); }
+  }
+  /** Fences, crates and sandbags come apart. */
+  shatter(P, K, from) {
+    const wood = !/Stone|Rock|Sandbag|Well|Grave|Statue/.test(P.name), c = wood ? [0.3, 0.2, 0.12] : /Sandbag/.test(P.name) ? [0.45, 0.36, 0.24] : [0.4, 0.38, 0.35], n = clamp(Math.round(K.w * K.h * K.d * P.sx * 6), 4, 12), dx = P.x - from.x, dz = P.z - from.z, l = Math.hypot(dx, dz) || 1;
+    for (let i = 0; i < n; i++) this.walls.rubble.add(wood ? 'brick' : 'rock', V(P.x + rand(-0.5, 0.5) * K.w * P.sx, P.y + rand(0.1, K.h * P.sy), P.z + rand(-0.5, 0.5) * K.d * P.sx), V((dx / l) * rand(2, 6) + rand(-2, 2), rand(2, 6), (dz / l) * rand(2, 6) + rand(-2, 2)), wood ? rand(0.5, 1.2) : rand(0.06, 0.16), c.map((v) => v * rand(0.8, 1.2)));
+    for (let i = 0; i < 4; i++) this.fx.P.add({ p: V(P.x, P.y + 0.4, P.z), v: V(rand(-1, 1), rand(0.2, 1), rand(-1, 1)), life: rand(0.8, 1.8), size: [0.4, rand(1.2, 2)], col: [0.5, 0.45, 0.38], alpha: 0.35, spr: 5 + ((Math.random() * 3) | 0), drag: 2, fadeIn: 0.05, spin: rand(-0.5, 0.5) });
+  }
+
+  // --- kit on the ground ---------------------------------------------------------------------------------------------------
+  /** A medical bag or a box of ammunition for anyone of the same army. */
+  put(kind, p, team) { const o = this.items[kind === 'ammo' ? 'Ammo_Box_Bullets' : 'Medkit'].clone(); o.position.set(p.x, terrain.at(p.x, p.z) + 0.02, p.z); o.rotation.y = rand(6.28); o.scale.setScalar(1.6); this.scene.add(o); this.kit.push({ kind, o, p: o.position, team, t: 28 }); this.audio.play('pickup', { at: o.position }); }
+  /** A signal flare: everything below it is seen while it burns. */
+  flare(p, team) { this.audio.play('rocket_flare', { at: p }); this.flares.push({ p: V(p.x, terrain.at(p.x, p.z) + 2, p.z), team, t: 14, v: 30 }); }
+  lit(s) { return this.flares.some((f) => f.team !== s.team && f.v <= 0 && Math.hypot(f.p.x - s.pos.x, f.p.z - s.pos.z) < 46); }
+
+  update(dt) {
+    const L = this.bullets; let w = 0; for (let i = 0; i < L.length; i++) if (this.fly1(L[i], dt)) L[w++] = L[i]; L.length = w; this.bombs = this.bombs.filter((o) => this.falling(o, dt)); super.update(dt);
+    this.kit = this.kit.filter((k) => { k.t -= dt; if (k.t > 0) { this.hooks.kit?.(k, dt); return true; } this.scene.remove(k.o); return false; }); let lamp = null;
+    this.flares = this.flares.filter((f) => {
+      f.t -= dt; if (f.v > 0) { f.p.y += f.v * dt; f.v -= 22 * dt; } else { f.p.y -= 0.7 * dt; f.p.x += 0.5 * dt; } const col = ARMIES[f.team].tracer, k = clamp01(f.t / 2); lamp = f;
+      this.fx.P.add({ p: f.p.clone(), life: 0.06, size: [1.3 * k, 0.9 * k], col: [7, 3.2, 2.2], spr: 18, add: 1 }); if (Math.random() < dt * 30) this.fx.P.add({ p: f.p.clone(), v: V(rand(-0.3, 0.3), rand(0.2, 0.8), rand(-0.3, 0.3)), life: rand(1.5, 3), size: [0.2, 1.4], col: [0.8, 0.66, 0.6], alpha: 0.22, spr: 6, fadeIn: 0.1 }); if (Math.random() < dt * 24) this.fx.P.add({ p: f.p.clone(), v: V(rand(-1, 1), rand(-2, 0), rand(-1, 1)), life: rand(0.4, 1), size: [0.07, 0.03], col, spr: 18, add: 1, g: 3 }); return f.t > 0;
+    });
+    if (lamp) { this.flareLight.position.copy(lamp.p); this.flareLight.intensity = 260 * clamp01(lamp.t / 2) * rand(0.85, 1.1); } else this.flareLight.intensity = 0;
+  }
+  clear() {
+    for (const g of this.live) this.scene.remove(g.o); for (const k of this.kit) this.scene.remove(k.o); this.live = []; this.kit = []; this.clouds = []; this.fires = []; this.bullets.length = 0; this.bombs.length = 0; this.flares = []; this.solids.smokes.length = 0; this.walls.reset(); this.map.reset(); if (terrain.reset()) this.map.mow(null);
+    for (const c of this.extra) { this.map.field.drop(c); } this.extra = []; this.fx.pits.clear(); this.fx.blood.clear();
+  }
+}
+
+/** The flags: a pole, and cloth that moves in the wind and climbs as an army takes the place. */
+export class Poles {
+  constructor(scene, flags, ground) {
+    this.time = { value: 0 }; const paint = (fn) => { const c = document.createElement('canvas'); c.width = 192; c.height = 120; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }; this.cloth = [0, 1, 2].map((i) => paint((x) => flagOn(x, i, 192, 120)));
+    const pole = new THREE.CylinderGeometry(0.05, 0.09, 9, 8).translate(0, 4.5, 0), foot = new THREE.CylinderGeometry(0.5, 0.7, 0.45, 8).translate(0, 0.2, 0), wood = new THREE.MeshStandardMaterial({ color: '#c9bda4', roughness: 0.7 }), stone = new THREE.MeshStandardMaterial({ color: '#7d756a', roughness: 0.95, flatShading: true }), geo = new THREE.PlaneGeometry(3, 1.85, 18, 8).translate(1.5, 0, 0);
+    this.list = flags.map((f) => {
+      const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ map: this.cloth[2], side: THREE.DoubleSide, roughness: 0.85, envMapIntensity: 0.6 }), seed = rand(9);
+      m.onBeforeCompile = (s) => { s.uniforms.time = this.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time; varying float vFold;').replace('#include <begin_vertex>', `#include <begin_vertex>\n{ float k=position.x/3., w=time*5.+${seed.toFixed(2)}-position.x*2.3+position.y*.5; transformed.z+=sin(w)*.3*k+sin(w*1.7+1.)*.1*k; transformed.y-=k*k*.28; vFold=cos(w)*k; }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFold;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=.82+.3*vFold;'); }; m.customProgramCacheKey = () => `flag${seed.toFixed(2)}`;
+      const a = new THREE.Mesh(pole, wood), b = new THREE.Mesh(foot, stone), c = new THREE.Mesh(geo, m); a.castShadow = b.castShadow = c.castShadow = b.receiveShadow = true; c.frustumCulled = false; c.rotation.y = -0.5; g.add(a, b, c); g.position.set(f.px, ground(f.px, f.pz), f.pz); scene.add(g); return { f, c, m, g, h: 1 };
+    });
+  }
+  update(dt) {
+    this.time.value += dt; for (const q of this.list) { const f = q.f, side = f.hold < -0.02 ? 0 : f.hold > 0.02 ? 1 : 2, want = side === 2 ? 2 : Math.abs(f.hold) * (f.owner === side ? 1 : 0.8) * 5.6 + 2.2; q.h += (want - q.h) * (1 - Math.exp(-3 * dt)); q.c.position.y = q.h; if (q.side !== side) { q.side = side; q.m.map = this.cloth[side]; } }
+  }
+}
+/** Draws a flag: 0 Germany, 1 United States, anything else plain cloth. */
+export function flagOn(x, i, w, h) {
+  if (i === 0) ARMIES[0].flag.forEach((c, k) => { x.fillStyle = c; x.fillRect(0, (h / 3) * k, w, h / 3 + 1); });
+  else if (i === 1) { for (let k = 0; k < 13; k++) { x.fillStyle = k % 2 ? '#e9e3d6' : '#a82430'; x.fillRect(0, (h / 13) * k, w, h / 13 + 1); } x.fillStyle = '#25345f'; x.fillRect(0, 0, w * 0.42, (h / 13) * 7); x.fillStyle = '#efeadd'; for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) x.fillRect(w * (0.035 + c * 0.064), h * (0.05 + r * 0.1), Math.max(1, w * 0.018), Math.max(1, w * 0.018)); }
+  else { x.fillStyle = '#b9b2a2'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(60,54,46,.18)'; for (let k = 0; k < 9; k++) x.fillRect(Math.random() * w, Math.random() * h, w * 0.2, 2); }
+}

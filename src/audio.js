@@ -15,6 +15,7 @@ const FILES = {
 /** Kenney stand-ins: event -> layers of [file set, volume, pitch, delay]. Recorded samples only; nothing is synthesised. */
 const gun = (v, r, body = 0) => [['crack', v, r], ...(body ? [['bang', body, r * 0.8]] : [])];
 const STAND_IN = {
+  thunder: [['low', 0.55, 0.45], ['boom', 0.22, 0.4, 0.15]], distant_boom: [['low', 0.4, 0.55]],
   m4a1_shot: gun(0.34, 2.1), akm_shot: gun(0.38, 1.75, 0.12), mp5_shot: gun(0.26, 2.6), m1911_shot: gun(0.32, 2.2), deagle_shot: gun(0.42, 1.6, 0.2), python_shot: gun(0.4, 1.75, 0.15),
   remington870_shot: gun(0.42, 1.35, 0.35), coach_shot: gun(0.45, 1.2, 0.42), winchester_shot: gun(0.4, 1.65, 0.16), awm_shot: gun(0.5, 1.1, 0.45), m249_shot: gun(0.34, 1.95, 0.08), rpg_launch: [['thrust', 0.5, 1.2], ['bang', 0.35, 0.9]],
   mag_out: [['plate', 0.3, 1.6], ['generic', 0.18, 1.4, 0.03]], mag_in: [['plate', 0.45, 1.15], ['metalL', 0.32, 1.5, 0.045]], bolt_back: [['metalM', 0.24, 1.9], ['plate', 0.24, 1.9, 0.03]], bolt_forward: [['metalM', 0.33, 1.5], ['metalL', 0.32, 1.35, 0.018]],
@@ -22,14 +23,63 @@ const STAND_IN = {
   shell_drop: [['metalL', 0.11, 2.3]], shotgun_shell_drop: [['generic', 0.12, 1.5]], mag_drop: [['plate', 0.3, 0.9]], footstep: [['step', 1, 1]],
   explosion: [['boom', 0.95, 0.85], ['low', 0.6, 0.9]], grenade_pin: [['click', 0.45, 1.5]], throw: [['woosh', 0.3, 1.1]], grenade_bounce: [['metalM', 0.3, 1.3]], smoke_pop: [['thrust', 0.3, 1.7]], stun_bang: [['crack', 0.8, 0.95], ['bell', 0.4, 1.9]],
   molotov_break: [['glass', 0.6, 1], ['thrust', 0.35, 0.8]], impact_concrete: [['generic', 0.3, 0.85]], impact_metal: [['tin', 0.28, 1.2]], impact_wood: [['wood', 0.3, 1.1]], impact_body: [['softM', 0.5, 1.05], ['punch', 0.28, 1]], bullet_whiz: [['woosh', 0.16, 2.2]],
+  plate_in: [['cloth', 0.45, 0.85], ['plate', 0.4, 0.8, 0.12]], plate_break: [['glass', 0.3, 1.5], ['plate', 0.5, 0.7]], impact_armour: [['plate', 0.4, 1.3], ['generic', 0.2, 1.1]],
+  explosion_low: [['low', 0.9, 0.62]], debris: [['generic', 0.3, 0.75], ['generic', 0.22, 1.1, 0.12], ['softH', 0.18, 0.9, 0.22], ['generic', 0.16, 0.9, 0.38]],
+  wall_break: [['boom', 0.4, 0.7], ['generic', 0.5, 0.6, 0.06], ['softH', 0.4, 0.7, 0.16], ['generic', 0.3, 0.8, 0.34]], wall_crack: [['generic', 0.4, 0.7]], charge_place: [['plate', 0.35, 1.1], ['click', 0.4, 1.1, 0.12]], charge_beep: [['tick', 0.3, 1.9]], charge_click: [['click', 0.6, 1.4]],
+  knife_swing: [['woosh', 0.34, 1.6]], knife_hit: [['softM', 0.55, 1.35], ['punch', 0.35, 1.25]],
   hit_marker: [['tick', 0.3, 1.2]], headshot: [['tick', 0.4, 1.7], ['metalL', 0.16, 2]], hurt: [['punch', 0.6, 0.9]], death: [['softH', 0.5, 0.9]], heal: [['cloth', 0.5, 0.9]], pickup: [['click', 0.4, 0.9]], wave_start: [['bell', 0.2, 0.7]], wave_clear: [['bell', 0.25, 1.2]], enemy_alert: [],
 };
-export const SHOT = { rifle_m4a1_sopmod: 'm4a1_shot', rifle_ak47_akm: 'akm_shot', smg_hk_mp5a3: 'mp5_shot', pistol_m1911a1: 'm1911_shot', pistol_desert_eagle_50: 'deagle_shot', rev_colt_python_357: 'python_shot', sg_remington_870_tact: 'remington870_shot', sg_coach_sawed_off: 'coach_shot', west_winchester_1873: 'winchester_shot', sniper_ai_awm: 'awm_shot', lmg_m249_saw: 'm249_shot', lnch_rpg7: 'rpg_launch' };
+export const SHOT = { rifle_m4a1_sopmod: 'm4a1_shot', rifle_ak47_akm: 'akm_shot', smg_hk_mp5a3: 'mp5_shot', pistol_m1911a1: 'm1911_shot', pistol_desert_eagle_50: 'deagle_shot', rev_colt_python_357: 'python_shot', sg_remington_870_tact: 'remington870_shot', sg_coach_sawed_off: 'coach_shot', west_winchester_1873: 'winchester_shot', sniper_ai_awm: 'awm_shot', lmg_m249_saw: 'm249_shot', lnch_rpg7: 'rpg_launch',
+  ww2_thompson_m1928: 'thompson_shot', ww2_mp40: 'mp40_shot', ww2_m1_garand: 'garand_shot', ww2_gewehr_43: 'gewehr43_shot', ww2_browning_bar: 'bar_shot', lmg_mg42: 'mg42_shot', ww2_kar98k: 'kar98k_shot', ww2_lee_enfield_no4: 'enfield_shot', hist_walther_p38: 'p38_shot',
+  kwk36: 'tiger_shot', m3: 'sherman_shot', mg34: 'mg34_shot', browning_30: 'browning30_shot', browning_50: 'browning50_shot', lnch_panzerfaust_60: 'panzerfaust_shot', lnch_bazooka: 'bazooka_shot',
+  mg151: 'fighter_guns', mg17: 'fighter_guns', mg131: 'fighter_guns', m2_six: 'fighter_guns_us', m2_eight: 'fighter_guns_us', m2_nose: 'fighter_guns_us', mg81: 'mg81_shot', flak38: 'flak_shot', twin20: 'flak_shot' };
+/** Until something in the war mode has its own recording, it borrows the closest one, a little higher or lower. */
+const BORROW = { thompson_shot: ['mp5_shot', 0.86], mp40_shot: ['mp5_shot', 0.94], garand_shot: ['winchester_shot', 1.08], gewehr43_shot: ['winchester_shot', 1.14], bar_shot: ['akm_shot', 0.9], mg42_shot: ['m249_shot', 1.1], kar98k_shot: ['awm_shot', 1.12], enfield_shot: ['awm_shot', 1.2], p38_shot: ['m1911_shot', 1.1], whistle: ['wave_start', 1], flag_ours: ['wave_clear', 1], flag_lost: ['wave_start', 0.8],
+  footstep_dirt: ['footstep', 0.88], rocket_flare: ['rpg_launch', 1.35],
+  tiger_shot: ['explosion', 1.35], sherman_shot: ['explosion', 1.6], mg34_shot: ['m249_shot', 1], browning30_shot: ['akm_shot', 0.95], browning50_shot: ['awm_shot', 0.95], panzerfaust_shot: ['rpg_launch', 1.1], bazooka_shot: ['rpg_launch', 1.25], tank_loaded: ['bolt_slap', 0.6], ricochet: ['impact_metal', 0.7], ricochet_small: ['impact_metal', 1.3], armour_hit: ['impact_armour', 0.5], tank_crush: ['debris', 0.9], vehicle_in: ['latch', 0.6], vehicle_out: ['latch', 0.5],
+  fighter_guns: ['m249_shot', 0.8], fighter_guns_us: ['akm_shot', 0.82], mg81_shot: ['m249_shot', 1.15], flak_shot: ['awm_shot', 0.8], flak_burst: ['explosion', 1.9], bk37_shot: ['explosion', 1.8], air_rocket: ['rpg_launch', 1.2], bomb_whistle: ['none', 1], plane_hit: ['impact_armour', 0.6], plane_fall: ['none', 1], plane_roll: ['none', 1] };
+/** Loops that run while something runs. Until there is a recording the engines borrow a burner, slowed down; tracks stay silent. */
+const LOOP = { tank_engine: ['thrust', 0.3, 0.3], jeep_engine: ['thrust', 0.16, 0.62], plane_engine: ['thrust', 0.34, 0.95], bomber_engine: ['thrust', 0.38, 0.7] };
 const MECH = { click: 'latch', magout: 'mag_out', dropmag: 'mag_out', magin: 'mag_in', rackback: 'bolt_back', rackfwd: 'bolt_forward', slap: 'bolt_slap', shellin: 'shell_insert', dry: 'dry_fire' };
 
-// How loud each kind of recording should end up (RMS of its loudest 50 ms), whatever level the file was made at.
-const LEVEL = { akm_shot: 0.3, m4a1_shot: 0.27, mp5_shot: 0.22, m249_shot: 0.26, m1911_shot: 0.26, deagle_shot: 0.33, python_shot: 0.31, remington870_shot: 0.33, coach_shot: 0.35, winchester_shot: 0.3, awm_shot: 0.36, rpg_launch: 0.33, explosion: 0.42, stun_bang: 0.36, molotov_break: 0.22, smoke_pop: 0.16, grenade_pin: 0.07, throw: 0.08, grenade_bounce: 0.1, shell_drop: 0.03, shotgun_shell_drop: 0.03, mag_drop: 0.06, latch: 0.05, dry_fire: 0.07, weapon_swap: 0.06, footstep: 0.2, impact_concrete: 0.08, impact_metal: 0.1, impact_body: 0.12, bullet_whiz: 0.09, hit_marker: 0.06, headshot: 0.1, hurt: 0.14, death: 0.16, enemy_alert: 0.16, heal: 0.1, pickup: 0.1, wave_start: 0.16, wave_clear: 0.15 };
+// How loud each kind of recording should end up (RMS of its loudest 50 ms, or full-clip RMS for loops), whatever level the file was made at.
+const LEVEL = {
+  // Depot & War infantry guns
+  m4a1_shot: 0.27, akm_shot: 0.3, mp5_shot: 0.22, m249_shot: 0.26, m1911_shot: 0.26, deagle_shot: 0.33, python_shot: 0.31,
+  remington870_shot: 0.33, coach_shot: 0.35, winchester_shot: 0.3, awm_shot: 0.36, rpg_launch: 0.33, silenced_shot: 0.11,
+  kar98k_shot: 0.34, enfield_shot: 0.34, garand_shot: 0.31, gewehr43_shot: 0.3, thompson_shot: 0.24, mp40_shot: 0.22,
+  bar_shot: 0.31, mg42_shot: 0.22, p38_shot: 0.25, panzerfaust_shot: 0.33, bazooka_shot: 0.33,
+  // Vehicles & aircraft weapons
+  tiger_shot: 0.48, sherman_shot: 0.45, mg34_shot: 0.24, browning30_shot: 0.26, browning50_shot: 0.32,
+  fighter_guns: 0.22, fighter_guns_us: 0.22, mg81_shot: 0.19, flak_shot: 0.32, flak_burst: 0.28, bk37_shot: 0.38, air_rocket: 0.3, rocket_flare: 0.2,
+  // Explosions, throwables & destruction
+  explosion: 0.58, explosion_low: 0.44, stun_bang: 0.36, ear_ring: 0.12, molotov_break: 0.22, smoke_pop: 0.16,
+  grenade_pin: 0.07, throw: 0.08, grenade_bounce: 0.1, debris: 0.14, wall_break: 0.32, wall_crack: 0.18, tank_crush: 0.24,
+  charge_place: 0.12, charge_beep: 0.08, charge_click: 0.1,
+  // Handling, melee & vehicles
+  mag_out: 0.07, mag_in: 0.08, bolt_back: 0.07, bolt_forward: 0.08, bolt_slap: 0.1, shell_insert: 0.07,
+  shell_drop: 0.03, shotgun_shell_drop: 0.035, mag_drop: 0.06, clip_ping: 0.09, latch: 0.05, dry_fire: 0.07, weapon_swap: 0.06,
+  tank_loaded: 0.14, vehicle_in: 0.11, vehicle_out: 0.11, knife_swing: 0.11, knife_hit: 0.18,
+  // Impacts, people & feedback
+  footstep: 0.18, footstep_dirt: 0.16, impact_concrete: 0.08, impact_metal: 0.1, impact_wood: 0.09, impact_body: 0.12, impact_armour: 0.13,
+  ricochet: 0.2, ricochet_small: 0.12, armour_hit: 0.22, plate_in: 0.11, plate_break: 0.17, bullet_whiz: 0.09,
+  hit_marker: 0.07, headshot: 0.11, hurt: 0.14, death: 0.17, enemy_alert: 0.18, heal: 0.1, pickup: 0.1,
+  wave_start: 0.16, wave_clear: 0.15, whistle: 0.18, flag_ours: 0.17, flag_lost: 0.16,
+  roll: 0.12, slide: 0.13, vault: 0.12, prone_drop: 0.12, prone_crawl: 0.08, revive: 0.12, door_kick: 0.2, door_open: 0.12,
+  // Planes, ambience & loops
+  thunder: 0.34, distant_boom: 0.26, bomb_whistle: 0.18, plane_hit: 0.18, plane_fall: 0.24, plane_roll: 0.14,
+  tank_engine: 0.11, tank_tracks: 0.09, jeep_engine: 0.08, plane_engine: 0.12, bomber_engine: 0.14, stuka_siren: 0.16,
+  amb_dawn: 0.16, amb_dusk: 0.16, amb_night: 0.16, amb_storm: 0.16, amb_field: 0.16,
+};
 const HANDLING = /(mag_(out|in|drop)|bolt_\w+|shell_insert|latch|dry_fire|weapon_swap|grenade_pin|throw)$/;
+const LOOPS = /^(amb|fire_loop|stuka_siren)|_(engine|tracks)$/;
+
+function normLoop(b, ev) {
+  const c = b.getChannelData(0); let sq = 0, pk = 0;
+  for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > pk) pk = a; sq += a * a; }
+  const rms = Math.sqrt(sq / (c.length || 1)); if (!(pk > 0.001)) return null;
+  return { b, gain: Math.min(16, (LEVEL[ev] ?? 0.16) / (rms || 1), 0.9 / pk) };
+}
 
 /** Finds the useful part of a recording: skips the lead-in, isolates one shot when a gun file holds a burst, evens out the level. */
 function trim(b, ev) {
@@ -61,26 +111,61 @@ export class AudioBus {
   async start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' })); this.out = ctx.createGain(); this.out.gain.value = this.volume;
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16; this.out.connect(comp).connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16; this.ear = ctx.createBiquadFilter(); this.ear.type = 'lowpass'; this.ear.frequency.value = 20000; this.out.connect(this.ear).connect(comp).connect(ctx.destination);
     const decode = async (from, to) => { for (const k in from) to[k] = (await Promise.all(from[k].map((b) => ctx.decodeAudioData(b.slice(0)).catch(() => null)))).filter(Boolean); };
-    await decode(this.raw, this.buf); await decode(this.rawMine, this.mine); for (const k in this.mine) this.mine[k] = this.mine[k].map((b) => trim(b, k)).filter(Boolean);
+    await decode(this.raw, this.buf); await decode(this.rawMine, this.mine); for (const k in this.mine) this.mine[k] = this.mine[k].map((b) => (LOOPS.test(k) ? normLoop(b, k) : trim(b, k))).filter(Boolean);
+    this.ambience(this.scene || 'dusk');
   }
 
-  emit(b, { vol = 1, rate = 1, at = null, delay = 0, from = 0, dur = 0 } = {}) {
+  /** An explosion next to you: everything sounds far away, then your hearing comes back. Adds your "ear_ring" recording if there is one. */
+  daze(k) {
+    if (!this.ctx || k < 0.1) return; const f = this.ear.frequency, t = this.ctx.currentTime, hold = 0.15 + 1.6 * k; f.cancelScheduledValues(t); f.setValueAtTime(Math.min(f.value, 20000), t); f.exponentialRampToValueAtTime(20000 * (320 / 20000) ** Math.min(1, k * 1.3), t + 0.12); f.setValueAtTime(20000 * (320 / 20000) ** Math.min(1, k * 1.3), t + hold); f.exponentialRampToValueAtTime(20000, t + hold + 1.2 + 2 * k);
+    if (k > 0.3) this.play('ear_ring', { vol: k });
+  }
+
+  /** Both 0..1; 0.8 is how loud everything was mixed. */
+  level(all, bed) { this.volume = all; this.bedVol = (bed / 0.8) * 0.35; if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(all, t, 0.03); if (this.bed) this.bed.g.gain.setTargetAtTime(this.bedVol * this.bed.gain, t, 0.05); }
+  /** Background loop of a mood ("amb_night"), faded over the last one. Silent until you add the file. */
+  ambience(name) {
+    this.scene = name; if (!this.ctx) return; const c = this.mine[`amb_${name}`]?.[0]; if (this.bed?.name === name) return; const t = this.ctx.currentTime, old = this.bed; this.bed = null;
+    if (old) { old.g.gain.setTargetAtTime(0, t, 1.2); old.s.stop(t + 7); } if (!c) return;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = c.b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime((this.bedVol ?? 0.35) * c.gain, t, 1.6); s.connect(g).connect(this.out); s.start(); this.bed = { name, s, g, gain: c.gain };
+  }
+
+  /** Keeps a loop going for `id` (an engine, say) where it is now. Whatever is not called for any more fades out in sweep(). */
+  loop(id, ev, { at, d, vol = 1, rate = 1 }) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const M = (this.loops ||= new Map()), t = this.ctx.currentTime; let L = M.get(id);
+    if (!L) {
+      const own = this.mine[ev]?.length ? pick(this.mine[ev]) : null, B = LOOP[ev], buf = own ? own.b : B && this.buf[B[0]]?.[0]; if (!buf) return;
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), p = this.ctx.createStereoPanner(); s.buffer = buf; s.loop = true; if (!own) { s.loopStart = buf.duration * 0.25; s.loopEnd = buf.duration * 0.7; } f.type = 'lowpass'; f.frequency.value = own ? 9000 : 420; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(this.out); s.start(0, s.loopStart || 0); M.set(id, (L = { s, g, p, k: own ? own.gain : B[1], rate: own ? 1 : B[2] }));
+    }
+    const R = this.listener.right, P = this.listener.pos; L.seen = this.turn = this.turn || 1; L.g.gain.setTargetAtTime((L.k * vol) / (1 + d * 0.09), t, 0.08); L.s.playbackRate.setTargetAtTime(rate * L.rate, t, 0.1); if (P) L.p.pan.setTargetAtTime(clamp(((at.x - P.x) * R.x + (at.z - P.z) * R.z) / 22, -0.75, 0.75), t, 0.08);
+  }
+  sweep(all = false) { if (!this.loops) return; const t = this.ctx.currentTime; for (const [id, L] of this.loops) if (all || L.seen !== this.turn) { L.g.gain.setTargetAtTime(0, t, 0.12); L.s.stop(t + 0.8); this.loops.delete(id); } this.turn = (this.turn || 1) + 1; }
+
+  emit(b, { vol = 1, rate = 1, at = null, delay = 0, from = 0, dur = 0, muffle = 0, near = 1 } = {}) {
     if (!b || !this.ctx || this.ctx.state !== 'running') return;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = clamp(rate * (0.35 + 0.65 * (this.slow ?? 1)), 0.1, 4); let v = vol, pan = 0;
-    if (at && this.listener.pos) { const dx = at.x - this.listener.pos.x, dz = at.z - this.listener.pos.z, d = Math.hypot(dx, dz); v *= 1 / (1 + d * 0.1); pan = clamp((dx * this.listener.right.x + dz * this.listener.right.z) / 14, -0.75, 0.75); }
-    g.gain.value = v; s.connect(g); if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out);
+    if (at && this.listener.pos) { const dx = at.x - this.listener.pos.x, dz = at.z - this.listener.pos.z, d = Math.hypot(dx, dz); v *= 1 / (1 + d * 0.1 * near); pan = clamp((dx * this.listener.right.x + dz * this.listener.right.z) / 14, -0.75, 0.75); }
+    g.gain.value = v; if (muffle) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = muffle; s.connect(f).connect(g); } else s.connect(g); if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out);
     const t = this.ctx.currentTime + delay; if (dur) { const r = s.playbackRate.value, e = dur / r; g.gain.setValueAtTime(v, t + e * 0.75); g.gain.linearRampToValueAtTime(0, t + e); s.start(t, from, dur); } else s.start(t);
   }
 
   /** Plays one event by name: your file when there is one, otherwise its stand-in. */
-  play(ev, { vol = 1, at = null, rate = 1 } = {}) {
+  play(ev, { vol = 1, at = null, rate = 1, muffle = 0, near = 1 } = {}) {
     const now = performance.now(); if (now - (this.recent[ev] || 0) < 12) return; this.recent[ev] = now;
-    const own = this.mine[ev]; if (own?.length) { const c = pick(own), w = own.length > 2 ? 0.03 : 0.06; this.emit(c.b, { vol: vol * c.gain, at, rate: rate * rand(1 - w, 1 + w), from: c.from, dur: c.dur }); return; }
-    for (const [set, v, r, delay] of STAND_IN[ev] || []) this.emit(this.buf[set] && pick(this.buf[set]), { vol: v * vol, rate: r * rate * rand(0.95, 1.05), at, delay });
+    const B = BORROW[ev]; if (B && !this.mine[ev]?.length) { ev = B[0]; rate *= B[1]; }
+    const own = this.mine[ev]; if (own?.length) {
+      // Never the same recording twice in a row; pitch and loudness wander a little, and what is far away loses its edge.
+      const last = (this.last ||= {}), rest = own.length > 1 ? own.filter((c) => c !== last[ev]) : own, c = (last[ev] = pick(rest)), w = own.length > 2 ? 0.035 : 0.07, P = this.listener.pos, far = at && P ? Math.hypot(at.x - P.x, at.z - P.z) : 0; if (!muffle && far > 24) muffle = 9000 * Math.exp(-(far - 24) / 42) + 700;
+      vol *= rand(0.86, 1.06); this.emit(c.b, { vol: vol * c.gain, at, rate: rate * rand(1 - w, 1 + w), from: c.from, dur: c.dur, muffle, near }); return; }
+    for (const [set, v, r, delay] of STAND_IN[ev] || []) this.emit(this.buf[set] && pick(this.buf[set]), { vol: v * vol, rate: r * rate * rand(0.95, 1.05), at, delay, muffle, near });
   }
-  shot(id, at) { this.play(SHOT[id], { at }); }
+  /** With a suppressor: your "silenced_shot" recording if there is one ("m4a1_silenced_shot" beats it), else the gun's own shot, muffled. */
+  shot(id, at, quiet = false) {
+    if (!quiet) { this.play(SHOT[id], { at }); return; } const own = SHOT[id].replace('_shot', '_silenced_shot'), ev = [own, 'silenced_shot'].find((k) => this.mine[k]?.length);
+    if (ev) this.play(ev, { at }); else this.play(SHOT[id], { at, vol: 0.4, muffle: 750 });
+  }
   /** Reload and action noises; "m4a1_mag_in" beats "mag_in" when you provide it. */
   mech(ev, id, at) { const n = MECH[ev]; if (!n) return; const own = `${(SHOT[id] || '').replace(/_(shot|launch)$/, '')}_${n}`; this.play(this.mine[own]?.length ? own : n, { at, vol: at ? 0.6 : 1 }); }
 }

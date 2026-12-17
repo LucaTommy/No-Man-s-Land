@@ -2,11 +2,13 @@
 //
 // hold.ref      point on the gun that sits at the hold anchor (usually the butt)
 // hold.hip/ads  anchor, as an offset from the right shoulder joint in aim space
+// From attachments: quiet, aimed (spread while aiming), quick / slowAim (how fast the gun comes up), aimHalf, aimReach, lean (view while aiming), bipod, reloadPace.
+// spare         rounds carried besides the magazine; without it the gun never runs out. noise: how far it is heard. move: walking speed
 // lh / rh       hand contacts: F = direction the fingers leave the wrist, P = direction the palm faces
 
 const UNDER = { F: [0.72, 0.18, -0.68], P: [0.12, 1, 0.05], grip: 0.75 };         // cupping a handguard from below
 const SUPPORT = { F: [0.12, -0.28, -0.95], P: [1, 0.1, 0.1], grip: 0.8 };           // wrapped over the firing hand
-const VERTICAL = { F: [0.25, 0.1, -0.95], P: [1, 0, 0.2], grip: 1 };                // closed around a vertical grip
+export const VERTICAL = { F: [0.25, 0.1, -0.95], P: [1, 0, 0.2], grip: 1 };                // closed around a vertical grip
 const FIRE = { F: [0.06, 0.06, -1], P: [-1, 0.02, -0.05], grip: 1 };                // firing hand on a pistol grip
 const WRIST = { F: [-0.05, -0.32, -1], P: [-0.9, -0.35, 0], grip: 0.9 };            // firing hand on a straight stock
 
@@ -15,73 +17,73 @@ const rifle = (ref) => ({ ref, hip: [-0.05, -0.03, -0.1], ads: [-0.065, 0.03, -0
 
 export const WEAPONS = [
   {
-    id: 'rifle_m4a1_sopmod', name: 'M4A1', cls: 'Assault rifle', mode: 'auto', rpm: 780, mag: 30, dmg: 27, spread: 0.35, bloom: 0.16,
+    id: 'rifle_m4a1_sopmod', spare: 120, name: 'Carbine R4', cls: 'Assault rifle', mode: 'auto', rpm: 780, mag: 30, dmg: 27, spread: 0.35, bloom: 0.16,
     hold: rifle([0, 0.02, 0.375]), rhand: { at: [0, -0.045, 0.14], ...FIRE }, lhand: { at: [0, 0.008, -0.15], ...UNDER },
     recoil: { back: 0.022, up: 1.5, side: 0.5, cam: 0.36 }, flash: 0.8, shell: ['brass', 0.9],
     mech: {}, reload: 'ar', magPart: 'Magazine', magOut: [0, -0.15, 0.01], chargePart: 'Charging_Handle', charge: 0.06, chargeHand: { off: [-0.02, 0.01, 0.02], F: [0.5, -0.1, -0.85], P: [0.3, -0.95, 0] },
   },
   {
-    id: 'rifle_ak47_akm', name: 'AKM', cls: 'Assault rifle', mode: 'auto', rpm: 600, mag: 30, dmg: 34, spread: 0.45, bloom: 0.24,
+    id: 'rifle_ak47_akm', spare: 90, name: 'Rifle K47', cls: 'Assault rifle', mode: 'auto', rpm: 600, mag: 30, dmg: 36, spread: 0.5, bloom: 0.24,
     hold: rifle([0, -0.005, 0.425]), rhand: { at: [0, -0.045, 0.158], ...FIRE }, lhand: { at: [0, 0.006, -0.15], ...UNDER },
     recoil: { back: 0.032, up: 2.3, side: 0.8, cam: 0.55 }, flash: 1, shell: ['brass', 0.95],
     mech: { part: 'Bolt', travel: 0.075 }, reload: 'ak', magPart: 'Magazine', magOut: [0, -0.12, -0.09], magOutRot: [-0.75, 0, 0], chargePart: 'Bolt', charge: 0.075, chargeHand: { off: [0.045, -0.005, 0.0], F: [0.75, 0.5, -0.4], P: [-0.3, 0.3, 0.9] },
   },
   {
-    id: 'smg_hk_mp5a3', falloff: 14, name: 'MP5A3', cls: 'Submachine gun', mode: 'auto', rpm: 800, mag: 30, dmg: 19, spread: 0.5, bloom: 0.1,
+    id: 'smg_hk_mp5a3', spare: 150, noise: 20, move: 1.07, falloff: 14, name: 'SMG M5', cls: 'Submachine gun', mode: 'auto', rpm: 800, mag: 30, dmg: 19, spread: 0.5, bloom: 0.1,
     hold: { ...rifle([0.004, 0.03, 0.31]), hip: [-0.05, -0.035, -0.1], ads: [-0.065, 0.03, -0.1] }, rhand: { at: [0.004, -0.02, 0.066], ...FIRE }, lhand: { at: [0.004, 0.022, -0.17], ...UNDER },
     recoil: { back: 0.014, up: 0.9, side: 0.4, cam: 0.22 }, flash: 0.55, shell: ['brass', 0.62],
     mech: {}, reload: 'hk', magPart: 'Magazine', magOut: [0, -0.16, -0.02], chargePart: 'Charging_Handle', charge: 0.085, chargeHand: { off: [-0.02, 0.012, 0], F: [0.35, 0.1, -0.9], P: [0.5, -0.85, 0] },
   },
   {
-    id: 'pistol_m1911a1', falloff: 13, name: 'M1911A1', cls: 'Pistol', mode: 'semi', rpm: 420, mag: 7, dmg: 38, spread: 0.45, bloom: 0.5,
+    id: 'pistol_m1911a1', noise: 30, move: 1.06, falloff: 13, name: 'Pistol M11', cls: 'Pistol', mode: 'semi', rpm: 420, mag: 7, dmg: 38, spread: 0.45, bloom: 0.5,
     hold: { ref: [0, -0.02, 0.058], ...PISTOL_HOLD }, rhand: { at: [0, -0.016, 0.052], ...FIRE }, lhand: { at: [-0.018, -0.034, 0.038], ...SUPPORT },
     recoil: { back: 0.03, up: 6.5, side: 1.6, cam: 0.75 }, flash: 0.6, shell: ['brass', 0.6],
     mech: { part: 'Slide', travel: 0.045, lock: true }, hammer: 0.9, reload: 'pistol', magPart: 'Magazine', magOut: [0, -0.12, 0.03], chargePart: 'Slide', charge: 0.045, chargeHand: { off: [-0.004, 0.02, 0.06], F: [0.85, -0.2, -0.45], P: [0.15, -1, 0] },
   },
   {
-    id: 'pistol_desert_eagle_50', falloff: 15, name: 'Desert Eagle', cls: 'Pistol', mode: 'semi', rpm: 260, mag: 7, dmg: 72, spread: 0.4, bloom: 0.9,
+    id: 'pistol_desert_eagle_50', move: 1.04, falloff: 15, name: 'Hand Cannon', cls: 'Pistol', mode: 'semi', rpm: 260, mag: 7, dmg: 72, spread: 0.4, bloom: 0.9,
     hold: { ref: [0, -0.02, 0.084], ...PISTOL_HOLD }, rhand: { at: [0, -0.014, 0.078], ...FIRE }, lhand: { at: [-0.02, -0.034, 0.062], ...SUPPORT },
     recoil: { back: 0.05, up: 13, side: 2.6, cam: 1.5 }, flash: 1.15, shell: ['brass', 0.85],
     mech: { part: 'Slide', travel: 0.055, lock: true }, hammer: 0.9, reload: 'pistol', magPart: 'Magazine', magOut: [0, -0.13, 0.03], chargePart: 'Slide', charge: 0.055, chargeHand: { off: [-0.004, 0.02, 0.07], F: [0.85, -0.2, -0.45], P: [0.15, -1, 0] },
   },
   {
-    id: 'rev_colt_python_357', falloff: 16, name: 'Colt Python', cls: 'Revolver', mode: 'semi', rpm: 170, mag: 6, dmg: 64, spread: 0.3, bloom: 0.7,
+    id: 'rev_colt_python_357', move: 1.04, falloff: 16, name: 'Magnum Six', cls: 'Revolver', mode: 'semi', rpm: 170, mag: 6, dmg: 64, spread: 0.3, bloom: 0.7,
     hold: { ref: [0, -0.025, 0], ...PISTOL_HOLD }, rhand: { at: [0, -0.018, -0.002], ...FIRE }, lhand: { at: [-0.018, -0.034, -0.022], ...SUPPORT },
     recoil: { back: 0.042, up: 11, side: 2, cam: 1.2 }, flash: 1, shell: null,
     mech: {}, cylinder: 6, hammer: -0.85, reload: 'revolver',
   },
   {
-    id: 'sg_remington_870_tact', falloff: 9, name: 'Remington 870', cls: 'Pump shotgun', mode: 'semi', rpm: 72, mag: 6, dmg: 14, pellets: 9, spread: 2.1, bloom: 0,
+    id: 'sg_remington_870_tact', spare: 24, falloff: 9, name: 'Pump Shotgun', cls: 'Pump shotgun', mode: 'semi', rpm: 72, mag: 6, dmg: 14, pellets: 9, spread: 2.1, bloom: 0,
     hold: rifle([0, -0.02, 0.475]), rhand: { at: [0, -0.005, 0.215], ...WRIST }, lhand: { part: 'Pump', at: [0, -0.03, 0.01], ...UNDER },
     recoil: { back: 0.06, up: 6.5, side: 1.4, cam: 2.1 }, flash: 1.25, shell: ['shotgun', 1],
     mech: {}, cycle: 'pump', cycleSnd: [0.2, 0.42], reload: 'tube', port: [0, 0.02, 0.03], round: 'shotgun',
   },
   {
-    id: 'sg_coach_sawed_off', falloff: 6, name: 'Sawed-off Coach', cls: 'Double barrel', mode: 'semi', rpm: 300, mag: 2, dmg: 13, pellets: 12, spread: 4, bloom: 0,
+    id: 'sg_coach_sawed_off', move: 1.03, falloff: 6, name: 'Sawed-off', cls: 'Double barrel', mode: 'semi', rpm: 300, mag: 2, dmg: 13, pellets: 12, spread: 4, bloom: 0,
     hold: { ref: [0, -0.02, 0.28], hip: [-0.05, -0.15, -0.15], ads: [-0.075, -0.03, -0.17], blade: 0.5 }, rhand: { at: [0, -0.014, 0.182], ...WRIST }, lhand: { part: 'Barrel_Hinge', at: [0, -0.022, -0.095], ...UNDER },
     recoil: { back: 0.075, up: 11, side: 2.4, cam: 2.6 }, flash: 1.5, shell: null,
     mech: {}, reload: 'break', round: 'shotgun',
   },
   {
-    id: 'west_winchester_1873', name: 'Winchester 1873', cls: 'Lever action', mode: 'semi', rpm: 95, mag: 12, dmg: 52, spread: 0.25, bloom: 0.2,
+    id: 'west_winchester_1873', spare: 48, name: 'Lever Rifle', cls: 'Lever action', mode: 'semi', rpm: 95, mag: 12, dmg: 64, spread: 0.12, bloom: 0.2,
     hold: rifle([0, -0.02, 0.478]), rhand: { at: [0, 0.012, 0.19], ...WRIST }, lhand: { at: [0, 0.01, -0.15], ...UNDER },
     recoil: { back: 0.04, up: 4, side: 0.9, cam: 1.2 }, flash: 0.9, shell: ['brass', 0.8], smoke: 2.2,
     mech: {}, cycle: 'lever', cycleSnd: [0.14, 0.34], reload: 'tube', port: [0.024, 0.035, 0.04], round: 'brass',
   },
   {
-    id: 'sniper_ai_awm', name: 'AWM', cls: 'Sniper rifle', mode: 'semi', rpm: 48, mag: 5, dmg: 190, spread: 0.02, hipSpread: 3.2, bloom: 0, scope: true,
+    id: 'sniper_ai_awm', spare: 20, noise: 60, move: 0.94, name: 'Long Rifle AW', cls: 'Sniper rifle', mode: 'semi', rpm: 48, mag: 5, dmg: 190, spread: 0.02, hipSpread: 3.2, bloom: 0, scope: true,
     hold: rifle([0, 0.125, 0.6]), rhand: { at: [0, 0.07, 0.298], ...FIRE }, lhand: { at: [0, 0.1, -0.02], ...UNDER },
     recoil: { back: 0.07, up: 6, side: 1, cam: 3.2 }, flash: 1.5, shell: ['brass', 1.3],
     mech: {}, cycle: 'bolt', cycleSnd: [0.42, 0.72], reload: 'boltmag', magPart: 'Magazine', magOut: [0, -0.13, 0.0],
   },
   {
-    id: 'lmg_m249_saw', heavy: true, name: 'M249 SAW', cls: 'Machine gun', mode: 'auto', rpm: 850, mag: 100, dmg: 25, spread: 0.7, bloom: 0.1,
+    id: 'lmg_m249_saw', heavy: true, spare: 200, noise: 52, move: 0.84, name: 'Squad Gun', cls: 'Machine gun', mode: 'auto', rpm: 850, mag: 100, dmg: 23, spread: 0.7, bloom: 0.1,
     hold: { ...rifle([0, 0.015, 0.5]), hip: [-0.05, -0.05, -0.06] }, rhand: { at: [0, -0.062, 0.187], ...FIRE }, lhand: { at: [0, -0.012, -0.14], ...UNDER },
     recoil: { back: 0.02, up: 1.1, side: 0.9, cam: 0.3 }, flash: 1.05, shell: ['brass', 0.9],
     mech: { part: 'Charging_Handle', travel: 0 }, reload: 'belt', magPart: 'Ammo_Box', magOut: [-0.04, -0.17, 0],
   },
   {
-    id: 'lnch_rpg7', name: 'RPG-7', cls: 'Rocket launcher', mode: 'semi', rpm: 60, mag: 1, dmg: 650, spread: 0.15, bloom: 0, projectile: true,
+    id: 'lnch_rpg7', spare: 2, move: 0.92, name: 'Rocket Tube R7', cls: 'Rocket launcher', mode: 'semi', rpm: 60, mag: 1, dmg: 650, spread: 0.15, bloom: 0, projectile: true,
     hold: { ref: [0, 0.0, 0.25], hip: [-0.02, 0.1, 0.0], ads: [-0.03, 0.12, 0.0], blade: 0.35 }, rhand: { at: [0, -0.072, -0.1], ...FIRE }, lhand: { at: [0, -0.03, -0.3], ...UNDER },
     recoil: { back: 0.05, up: 3, side: 1, cam: 2.4 }, flash: 1.6, shell: null,
     mech: {}, reload: 'rocket', magPart: 'Warhead', magOut: [-0.05, -0.03, -0.3],
@@ -173,6 +175,20 @@ export const RELOADS = {
     },
     { dur: 0.95, chain: 'bolt', chainAt: 0, ev: [[0.4, 'rackback'], [0.68, 'rackfwd']] },
   ],
+  clip: (w, empty) => [{                        // a full clip pushed in from above; the bolt lets go by itself
+    dur: empty ? 2.0 : 2.35, tilt: [[0, Z6], [0.3, [0.02, -0.05, 0.05, 0.12, 0.12, -0.3]], [1.5, [0.02, -0.06, 0.05, 0.08, 0.1, -0.22]], [1.62, [0.02, -0.085, 0.05, 0.02, 0.1, -0.22]], [empty ? 2.0 : 2.35, Z6]],
+    lh: [[0.08, 'hg'], [0.5, 'pouch'], [0.66, 'mag'], [1.6, 'mag'], [1.95, 'hg']], rh: [[0.06, 'grip'], [0.24, 'bolt'], [0.44, 'bolt'], [0.62, 'grip']],
+    mag: [[0.6, 'pouch'], [1.25, 'out'], [1.56, 'seat']], show: [[0.3, 0], [0.6, 1]], ammoShow: [[0.3, 0], [1.5, 1]],
+    parts: { Bolt: [[0.22, Z6], [0.42, empty ? Z6 : [0, 0, w.mech.travel, 0, 0, 0]], [1.66, empty ? Z6 : [0, 0, w.mech.travel, 0, 0, 0]], [1.71, Z6]] },
+    ev: [[0.3, 'popclip'], ...(empty ? [] : [[0.38, 'rackback']]), [1.5, 'magin'], [1.52, 'fill'], [1.66, 'unlock'], [1.69, 'rackfwd']],
+  }],
+  stripper: () => [{                                // bolt up and back, five rounds pressed down off a strip, bolt home
+    dur: 2.75, tilt: [[0, Z6], [0.3, [0.02, -0.05, 0.05, 0.1, 0.14, -0.3]], [1.55, [0.02, -0.06, 0.05, 0.06, 0.12, -0.25]], [1.75, [0.02, -0.085, 0.05, 0, 0.12, -0.22]], [2.75, Z6]],
+    lh: [[0.1, 'hg'], [0.55, 'pouch'], [0.72, 'mag'], [1.8, 'mag'], [2.2, 'hg']], rh: [[0.06, 'grip'], [0.26, 'bolt'], [0.56, 'bolt'], [0.74, 'grip'], [1.9, 'grip'], [2.08, 'bolt'], [2.46, 'bolt'], [2.66, 'grip']],
+    mag: [[0.66, 'pouch'], [1.3, 'out'], [1.55, 'seat']], show: [[0, 0], [0.66, 1], [1.95, 0]],
+    parts: { Bolt: [[0.26, Z6], [0.36, [0, 0, 0, 0, 0, 1.0]], [0.5, [0, 0, 0.09, 0, 0, 1.0]], [2.14, [0, 0, 0.09, 0, 0, 1.0]], [2.3, [0, 0, 0, 0, 0, 1.0]], [2.42, Z6]] },
+    ev: [[0.42, 'rackback'], [1.55, 'click'], [1.78, 'shellin'], [1.82, 'fill'], [2.28, 'rackfwd']],
+  }],
   belt: () => [{
     dur: 4.3, tilt: [[0, Z6], [0.4, [0.02, -0.05, 0.03, 0.16, 0.1, -0.12]], [3.1, [0.02, -0.05, 0.03, 0.12, 0.1, -0.1]], [3.22, [0.02, -0.08, 0.03, 0.06, 0.08, -0.06]], [3.5, [0, -0.03, 0.02, 0.08, 0, -0.2]], [4.3, Z6]],
     lh: [[0.1, 'hg'], [0.4, 'cover'], [0.72, 'cover'], [1.0, 'mag'], [2.2, 'mag'], [2.45, 'feed'], [2.75, 'feed'], [2.95, 'cover'], [3.22, 'cover'], [3.6, 'hg']],

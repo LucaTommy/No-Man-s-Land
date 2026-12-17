@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { V, clamp, clamp01, lerp, damp, rand, pick, wrap, frameQuat } from '../math.js';
+import { terrain } from '../ground.js';
+import { WATER } from './land.js';
+import { post } from './motor.js';
+
+// How tanks and jeeps look: hull, turret and gun, wheels that turn, tracks made of real links, the people on board, dust, exhaust,
+// marks on the ground, smoke when hurt and fire when lost. Everything here follows what motor.js says.
+
+const UP = V(0, 1, 0), X = V(1, 0, 0), a = V(), b = V(), c = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), e1 = new THREE.Euler(0, 0, 0, 'YXZ');
+const SMOKE = () => 5 + ((Math.random() * 3) | 0);
+/** Wheels and tracks, measured from the model: [z, y, r] of what the track runs round, how far apart the links are. */
+const RUN = {
+  tiger: { loop: [[-2.62, 0.76, 0.46], [-1.98, 0.46, 0.43], [1.94, 0.46, 0.43], [2.56, 0.7, 0.35], [0, 0.5, 0.42]], pitch: 0.13, x: 1.42, r: { WS: 0.43, WI: 0.32, W: 0.4 }, pipes: [[-0.45, 1.75, 2.95], [0.45, 1.75, 2.95]] },
+  sherman: { loop: [[-2.3, 0.82, 0.37], [-1.86, 0.32, 0.29], [1.82, 0.32, 0.29], [2.42, 0.64, 0.33], [-1.5, 0.95, 0.17], [-0.02, 0.95, 0.17], [1.46, 0.95, 0.17]], pitch: 0.14, x: 1.13, r: { WS: 0.34, WI: 0.3, WR: 0.14, W: 0.26 }, pipes: [[-0.4, 1.1, 2.85], [0.4, 1.1, 2.85]] },
+  kubel: { r: { W: 0.35 }, pipes: [[0.5, 0.35, 1.8]] }, willys: { r: { W: 0.411 }, pipes: [[0.45, 0.35, 1.7]] },
+};
+
+/** One piece with its colours baked in. */
+function bake(node) {
+  node.updateWorldMatrix(true, true); const inv = node.matrixWorld.clone().invert(), parts = []; node.traverse((o) => {
+    if (!o.isMesh) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); g.morphAttributes = {}; g.applyMatrix4(m1.multiplyMatrices(inv, o.matrixWorld));
+    const k = o.material.color, n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) { C[i * 3] = k.r; C[i * 3 + 1] = k.g; C[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); parts.push(g);
+  }); const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
+}
+/** Paint with mud on the lower half. `burn` 1 is a burnt-out wreck. */
+export function paint(U) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, flatShading: true, envMapIntensity: 0.75, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 mPos; uniform float floorY;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec4 w=vec4(position,1.);
+    #ifdef USE_INSTANCING
+      w=instanceMatrix*w;
+    #endif
+    mPos=vec3(position.xz,(modelMatrix*w).y-floorY); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 mPos; uniform float burn; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+    { float n=n2(mPos.xy*3.1+mPos.z*2.3)*.6+n2(mPos.xy*9.+mPos.z*7.)*.4, mud=smoothstep(1.15,.1,mPos.z+n*.5)*.75+smoothstep(.62,.95,n)*.16; diffuseColor.rgb=mix(diffuseColor.rgb*1.35,vec3(.17,.125,.075),clamp(mud,0.,.82)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.75+.25*n)); }`);
+  }; mat.customProgramCacheKey = () => 'motor'; return mat;
+}
+/** The line the track follows: the tightest band round its wheels, cut into equal steps. */
+function band({ loop, pitch }) {
+  const P = []; for (const [z, y, r] of loop) for (let i = 0; i < 24; i++) P.push([z + Math.cos((i / 24) * 6.2832) * r, y + Math.sin((i / 24) * 6.2832) * r]); P.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]), half = (L) => { const h = []; for (const p of L) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; }, H = [...half(P), ...half([...P].reverse())];
+  const len = H.map((p, i) => Math.hypot(H[(i + 1) % H.length][0] - p[0], H[(i + 1) % H.length][1] - p[1])), all = len.reduce((s, l) => s + l, 0), n = Math.round(all / pitch), at = (s) => { s = ((s % all) + all) % all; let i = 0; while (s > len[i]) s -= len[i++]; const p = H[i], q = H[(i + 1) % H.length], k = s / len[i]; return [lerp(p[0], q[0], k), lerp(p[1], q[1], k)]; };
+  const fine = 8, T = []; for (let i = 0; i < n * fine; i++) { const s = (i / (n * fine)) * all, p = at(s), u = at(s - pitch * 0.45), v = at(s + pitch * 0.45), g = Math.atan2(-(v[1] - u[1]), v[0] - u[0]); T.push([p[0], p[1], Math.cos(g), Math.sin(g)]); } return { n, fine, all, T };
+}
+
+/** Someone sitting or standing on a vehicle. The body is posed directly: no walking, only holding on and aiming. */
+class Rider {
+  constructor(char) { this.char = char; char.root.visible = false; this.s = null; this.look = 0; this.bob = rand(6); }
+  hand(side, p, F, P, pole) { this.char.solveArm(side, c.copy(p).addScaledVector(F, -0.085).addScaledVector(P, -0.036).clone(), frameQuat(F, P), pole); }
+  pose(dt, v, i, s, gun) {
+    const C = this.char, S = v.K.seats[i], w = v.mounts[i], B = C.bones, R = C.rest, M = S.turret ? v.top : v.hull; this.bob += dt; if (C.skin !== s.team) C.setSkin(s.team); C.root.visible = true; for (const n in R) if (B[n] && R[n].lpos) { B[n].position.copy(R[n].lpos); B[n].quaternion.copy(R[n].local); }
+    const Q = q2.setFromRotationMatrix(M).clone(), inv = Q.clone().invert(), drive = S.role === 'drive', D = a.copy(drive ? b.set(-Math.sin(v.yaw - clamp(v.spin, -1, 1) * -0.3), 0, -Math.cos(v.yaw - clamp(v.spin, -1, 1) * -0.3)) : w.d).applyQuaternion(inv), aim = Math.atan2(-D.x, -D.z), pitch = Math.asin(clamp(D.y, -1, 1)), body = S.sit ? clamp(aim, -0.5, 0.5) * 0.4 : aim;
+    C.hips = body + Math.PI; C.root.quaternion.copy(Q).multiply(q1.setFromAxisAngle(UP, body + Math.PI)); C.root.position.copy(S.at); if (!S.sit && S.mount) { const R0 = S.orbit ? 0 : 0.62; C.root.position.x = S.mount.x + Math.sin(aim) * R0; C.root.position.z = S.mount.z + Math.cos(aim) * R0; } C.root.position.applyMatrix4(M); const jolt = clamp(v.rock.v * 0.02, -0.03, 0.03) + Math.sin(this.bob * 11) * 0.004 * Math.min(1, Math.abs(v.v) / 5);
+    const H = B.Hips; if (S.sit) H.position.y = 0.2 + jolt; else H.position.y -= 0.06 - jolt; C.root.updateMatrixWorld(true); const rq = C.root.quaternion;
+    const ends = S.sit ? [[0.12, 0.02, 0.62], [-0.12, 0.02, 0.6]] : v.K.tank ? [[0.09, 0.113, 0.3], [-0.09, 0.113, 0.22]] : [[0.17, 0.113, 0.12], [-0.17, 0.113, -0.14]];
+    [['L', C.legL, 'LeftFoot'], ['R', C.legR, 'RightFoot']].forEach(([k, chain, n], j) => { const t = V(...ends[j]).applyMatrix4(C.root.matrixWorld), pole = V(j ? -0.25 : 0.25, S.sit ? 1 : 0, S.sit ? 0.2 : 1).applyQuaternion(rq), sol = C.limb(chain, t, pole); C.setWorldQuat(chain[0].bone, frameQuat(sol.up, sol.p, q1).multiply(chain[0].k)); C.setWorldQuat(chain[1].bone, frameQuat(sol.lo, sol.p, q1).multiply(chain[1].k)); C.setWorldQuat(B[n], q1.setFromAxisAngle(a.set(1, 0, 0), S.sit ? -0.5 : 0).premultiply(rq).clone().multiply(R[n].quat)); });
+    // Back, neck and head.
+    const twist = wrap(aim - body), lean = S.sit ? (drive ? -0.06 : 0.02) : 0.16; for (const n of ['Spine', 'Spine1', 'Spine2']) { B[n].getWorldQuaternion(q2); const up = a.set(0, 1, 0).applyQuaternion(Q).clone(), right = b.set(-1, 0, 0).applyQuaternion(rq).clone(); q2.premultiply(q1.setFromAxisAngle(up, clamp(twist, -1.5, 1.5) / 3)).premultiply(q1.setFromAxisAngle(right, -lean / 3)); C.setWorldQuat(B[n], q2.clone()); }
+    this.look = damp(this.look, drive ? Math.sin(this.bob * 0.4) * 0.35 + v.spin * 0.5 : 0, 5, dt); const head = Q.clone().multiply(q1.setFromAxisAngle(UP, aim + Math.PI + this.look)).multiply(q2.setFromAxisAngle(X, -pitch * 0.7)); for (const [n, k] of [['Neck', 0.4], ['Head', 1]]) { B[n].getWorldQuaternion(q2); C.setWorldQuat(B[n], q2.clone().slerp(head.clone().multiply(R[n].quat), k)); } C.chestFrame();
+    const down = V(0, -1, 0).applyQuaternion(Q), out = (k) => V(k * 0.8, -0.7, -0.1).applyQuaternion(rq);
+    if (drive) { const W = S.wheel, t = clamp(-v.spin * 0.7, -0.8, 0.8); for (const [k, x] of [['L', -1], ['R', 1]]) { const g = t, p = V(W.x + Math.cos(g) * x * 0.17, W.y + Math.sin(g) * x * 0.14 * -1, W.z - Math.sin(g) * x * 0.06).applyMatrix4(v.hull); this.hand(k, p, V(-x * 0.35, 0.5, -0.8).normalize().applyQuaternion(Q), V(-x * 0.5, -0.6, -0.5).normalize().applyQuaternion(Q), out(x < 0 ? 1 : -1)); } C.setGrip(0.9, 0.9); }
+    else if (S.mount) { const G = v.gunQ; for (const [k, x] of [['L', -1], ['R', 1]]) { const p = V(x * 0.06, 0.0, 0.3).applyQuaternion(G).add(w.p), F = V(0, 0.15, -1).applyQuaternion(G), P = V(-x, 0, 0).applyQuaternion(G); this.hand(k, p, F, P, out(x < 0 ? 1 : -1)); } C.setGrip(0.95, 0.95); }
+    else if (gun) {
+      const D = gun.def, G = gun.group; G.visible = true; const fwd = w.d, qg = frameQuat(b.copy(fwd).negate(), UP).multiply(q1.setFromAxisAngle(UP, -Math.PI / 2)); G.quaternion.copy(qg); G.position.copy(B.Spine2.getWorldPosition(V())).addScaledVector(fwd, 0.32 - (w.kick || 0) * 0.02).add(V(0, 0.1, 0)).add(V(-1, 0, 0).applyQuaternion(rq).multiplyScalar(0.1)); gun.update?.(dt); G.updateMatrixWorld(true);
+      for (const [k, h] of [['R', D.rhand], ['L', D.lhand]]) { const p = V(...h.at).applyQuaternion(G.quaternion).add(G.position), F = V(...h.F).normalize().applyQuaternion(G.quaternion), P = V(...h.P).normalize().applyQuaternion(G.quaternion); this.hand(k, p, F, P, out(k === 'L' ? 1 : -1)); } C.setGrip(0.8, 0.9);
+    }
+    void down;
+  }
+}
+
+/** Two lines of pressed earth behind every vehicle. */
+class Marks {
+  constructor(scene, max = 2400) {
+    const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: {}, vertexShader: 'attribute float dark; varying vec2 q; varying float d; void main(){ q=uv; d=dark; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; varying float d; void main(){ float e=smoothstep(0.,.14,q.x)*smoothstep(1.,.86,q.x), bar=.55+.45*step(.5,fract(q.y*3.)); gl_FragColor=vec4(.055,.042,.03,e*bar*d); }' });
+    this.dark = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); g.setAttribute('dark', this.dark); this.mesh = new THREE.InstancedMesh(g, mat, max); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh); this.i = 0; this.max = max;
+  }
+  add(x, z, fx, fz, wide, long, dark) {
+    const n = terrain.normal(x, z, a), f = b.set(fx, 0, fz); f.addScaledVector(n, -f.dot(n)).normalize(); const r = c.crossVectors(f, n); m1.makeBasis(r.multiplyScalar(wide), n, f.clone().multiplyScalar(-long)); m1.setPosition(x, terrain.at(x, z) + 0.035, z); this.mesh.setMatrixAt(this.i, m1); this.dark.setX(this.i, dark); this.dark.needsUpdate = this.mesh.instanceMatrix.needsUpdate = true; this.i = (this.i + 1) % this.max; this.mesh.count = Math.max(this.mesh.count, this.i);
+  }
+  clear() { this.mesh.count = this.i = 0; }
+}
+
+export class Body {
+  constructor(garage, v, still = false) {
+    Object.assign(this, { garage, v }); const K = v.K, F = garage.parts, name = K.model; this.U = { burn: { value: 0 }, floorY: { value: 0 } }; const mat = (this.mat = paint(this.U)), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
+    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
+    this.riders = K.seats.map(() => null); this.fly = null; if (still) return; this.run = RUN[K.id]; this.wheels = []; const by = new Map(); for (const [n, p] of Object.entries(garage.spots)) { if (!n.startsWith(`${name}_W`)) continue; const kind = n.split('_')[1].replace(/[\d-]+$/, ''), w = { x: p.x, y: p.y, z: p.z, r: this.run.r[kind] ?? this.run.r[kind[0]], front: kind === 'WF', side: Math.sign(p.x) }, g = F[n]; if (!by.has(g)) by.set(g, []); by.get(g).push(w); }
+    for (const [g, list] of by) { const m = new THREE.InstancedMesh(g, mat, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); this.wheels.push({ m, list }); }
+    if (K.tank) { this.band = garage.bands[K.id] ||= band(this.run); const n = this.band.n * 2, m = (this.links = new THREE.InstancedMesh(F[`${name}_Link`], mat, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); }
+    this.way = [0, 0]; this.steer = 0; this.last = [0, 0]; this.puff = this.dust = this.fire = 0;
+  }
+  clean() { this.U.burn.value = 0; this.fly = null; this.last = [0, 0]; }
+  /** The turret goes up with the ammunition. */
+  blow() { this.U.burn.value = 1; if (!this.turret) return; this.fly = { p: V().setFromMatrixPosition(this.v.top), q: new THREE.Quaternion().setFromRotationMatrix(this.v.top), v: V(rand(-2.5, 2.5), rand(7, 10), rand(-2.5, 2.5)), w: V(rand(-1.4, 1.4), rand(-1, 1), rand(-1.6, 1.6)), on: true, g: this.v.barrel.clone() }; this.fly.rel = m1.copy(this.v.top).invert().multiply(this.v.barrel).clone(); }
+  hide() { if (this.root.visible) this.root.visible = false; this.riders.forEach((r, i) => r && this.release(i)); }
+  release(i) { const r = this.riders[i]; if (!r) return; r.char.root.visible = false; if (r.gun) { r.gun.group.visible = false; this.garage.give(r.gun); r.gun = null; } r.s = null; this.garage.riders.push(r); this.riders[i] = null; }
+
+  update(dt) {
+    const v = this.v, K = v.K, live = v.live, G = this.garage, fx = G.fx, set = (m, M) => { m.matrix.copy(M); m.matrixWorldNeedsUpdate = true; }; this.root.visible = true; this.U.floorY.value = v.pos.y; set(this.hull, v.hull); if (this.bogies) set(this.bogies, v.hull);
+    if (K.tank) {
+      const f = this.fly; if (f) { if (f.on) { f.v.y -= 11 * dt; f.p.addScaledVector(f.v, dt); f.q.premultiply(q1.setFromEuler(e1.set(f.w.x * dt, f.w.y * dt, f.w.z * dt))); const y = terrain.at(f.p.x, f.p.z) + 0.25; if (f.p.y < y && f.v.y < 0) { f.p.y = y; f.v.multiplyScalar(0.3); f.v.y = Math.abs(f.v.y); f.w.multiplyScalar(0.3); if (f.v.length() < 1) f.on = false; G.audio.play('impact_metal', { at: f.p, near: 0.5 }); } } m1.compose(f.p, f.q, a.set(1, 1, 1)); set(this.turret, m1); set(this.barrel, m1.multiply(f.rel)); }
+      else { set(this.turret, v.top); m1.makeTranslation(0, 0, v.slide.x); set(this.barrel, m1.premultiply(v.barrel)); }
+    }
+    this.guns.forEach((g, i) => { if (!g) return; const S = K.seats[i], w = v.mounts[i]; g.visible = !this.fly && !(v.state === 'wreck' && K.tank); q1.setFromEuler(e1.set(w.pitch, w.yaw, 0)); m1.compose(post(S, w.yaw, b).addScaledVector(a.set(0, 0, 1).applyQuaternion(q1), (w.kick || 0) * 0.04), q1, c.set(1, 1, 1)); set(g, m1.premultiply(S.turret ? v.top : v.hull)); (v.gunQ ||= new THREE.Quaternion()).setFromRotationMatrix(g.matrix); });
+    // Wheels and tracks, each side at its own speed.
+    const wide = this.run.x || 0.7; for (const s of [0, 1]) this.way[s] += (v.v + v.spin * (s ? 1 : -1) * wide * (K.tank ? 1 : 0)) * dt; this.steer = damp(this.steer, K.tank ? 0 : clamp((v.spin * 2.4) / Math.max(1.5, Math.abs(v.v)) * Math.sign(v.v || 1), -0.55, 0.55), 12, dt);
+    for (const { m, list } of this.wheels) { list.forEach((w, i) => { q1.setFromAxisAngle(X, -this.way[w.side > 0 ? 1 : 0] / w.r); if (w.front) q1.premultiply(q2.setFromAxisAngle(UP, this.steer)); if (w.side < 0) q1.multiply(q2.setFromAxisAngle(UP, Math.PI)); m.setMatrixAt(i, m1.compose(a.set(w.x, w.y, w.z), q1, b.set(1, 1, 1))); }); m.instanceMatrix.needsUpdate = true; set(m, v.hull); }
+    if (this.links) { const { n, fine, all, T } = this.band, M = this.links.instanceMatrix.array, step = all / (n * fine); for (const s of [0, 1]) { const x = s ? this.run.x : -this.run.x, off = Math.round((((this.way[s] % all) + all) % all) / step); for (let i = 0; i < n; i++) { const t = T[(i * fine + off) % T.length], k = (s * n + i) * 16; M[k] = 1; M[k + 1] = M[k + 2] = M[k + 4] = M[k + 8] = M[k + 3] = M[k + 7] = M[k + 11] = 0; M[k + 5] = t[2]; M[k + 6] = t[3]; M[k + 9] = -t[3]; M[k + 10] = t[2]; M[k + 12] = x; M[k + 13] = t[1]; M[k + 14] = t[0]; M[k + 15] = 1; } } this.links.instanceMatrix.needsUpdate = true; set(this.links, v.hull); }
+    this.people(dt);
+    this.air(dt, fx, v, K, live);
+  }
+  /** People you can see. */
+  people(dt) {
+    const v = this.v, K = v.K, live = v.live, G = this.garage;
+    for (let i = 0; i < K.seats.length; i++) { const s = v.crew[i], S = K.seats[i], want = live && s?.alive && !S.shut; let r = this.riders[i]; if (r && (!want || r.s !== s)) { this.release(i); r = null; } if (want && !r && (r = G.riders.pop())) { r.s = s; this.riders[i] = r; if (S.role === 'ride') r.gun = G.take(s.gun.id); } if (r) r.pose(dt, v, i, s, r.gun); }
+  }
+  air(dt, fx, v, K, live) {
+    const P = fx.P, quick = Math.abs(v.v), wet = terrain.at(v.pos.x, v.pos.z) < WATER + 0.05, fxd = -Math.sin(v.yaw), fzd = -Math.cos(v.yaw), T = this.run.pipes, size = K.tank ? 1 : 0.55, at = (p) => V(...p).applyMatrix4(v.hull), on = live && v.driver?.alive;
+    const R = K.tank ? this.run.x : 0.7, L = K.long * 0.8 * (v.v < 0 ? -1 : 1); if (live && quick > 0.6 && !wet) { const way = (this.way[0] + this.way[1]) / 2, gap = K.tank ? 0.42 : 0.6; if (Math.abs(way - this.last[0]) > gap) { this.last[0] = way; const road = this.garage.map.road(v.pos.x, v.pos.z) < 0; for (const s of [-1, 1]) { const p = at([s * R, 0, K.tank ? L * 0.9 : K.long * 0.62]); this.garage.marks.add(p.x, p.z, fxd, fzd, K.tank ? K.track[1] * 0.9 : 0.16, gap * 1.15, (road ? 0.2 : 0.42) * (K.tank ? 1 : 0.8)); } } }
+    this.dust += dt * Math.min(quick, 14) * (K.tank ? 3 : 1.5); while (this.dust > 1) { this.dust--; if (!live || quick < 1) continue; const s = Math.random() < 0.5 ? -1 : 1, p = at([s * R + rand(-0.25, 0.25), 0.15, L + rand(-0.4, 0.4)]); if (wet) { P.add({ p: p.setY(WATER + 0.1), v: V(rand(-1, 1), rand(0.8, 2.6), rand(-1, 1)), life: rand(0.4, 0.8), size: [0.15, rand(0.5, 0.9)], col: [0.62, 0.67, 0.7], alpha: 0.35, spr: SMOKE(), g: 5 }); continue; } P.add({ p, v: V(-fxd * quick * 0.12 + rand(-0.5, 0.5), rand(0.3, 1), -fzd * quick * 0.12 + rand(-0.5, 0.5)), life: rand(1.1, 2.6), size: [0.35 * size, rand(1.5, 2.6) * size], col: [0.47, 0.41, 0.33], alpha: 0.2 * clamp01(quick / 5), spr: SMOKE(), drag: 1.6, spin: rand(-0.6, 0.6), fadeIn: 0.12 }); if (K.tank && Math.random() < 0.35) P.add({ p: p.clone(), v: V(-fxd * rand(1, 3) + rand(-0.7, 0.7), rand(1.5, 3.2), -fzd * rand(1, 3) + rand(-0.7, 0.7)), life: rand(0.4, 0.8), size: [0.07, 0.05], col: [0.13, 0.1, 0.07], spr: 18, hold: 0.8, g: 9, floor: true }); }
+    const work = on ? clamp01(Math.abs(v.spin) * 0.5 + (Math.hypot(v.I.mx, v.I.mz) > 0.1 ? 0.75 : 0.12)) : 0; this.puff += dt * work * (K.tank ? 22 : 7); while (this.puff > 1) { this.puff--; const p = at(pick(T)); P.add({ p, v: V(-fxd * 0.8 + rand(-0.2, 0.2), rand(0.5, 1.4), -fzd * 0.8 + rand(-0.2, 0.2)), life: rand(0.6, 1.5), size: [0.14, rand(0.5, 1.1) * size], col: [0.2, 0.19, 0.18], alpha: 0.26 * work, spr: SMOKE(), drag: 1.2, fadeIn: 0.08, spin: rand(-0.5, 0.5) }); }
+    // Hurt: grey smoke, then black smoke and flames. A wreck burns for a while.
+    const wreck = v.state === 'wreck', bad = wreck ? clamp01((34 - v.t) / 10) : v.health < 0.5 ? (0.5 - v.health) * 1.5 : 0, flames = wreck ? clamp01((26 - v.t) / 8) : v.burning ? 0.5 : 0, deck = () => at([rand(-0.7, 0.7) * K.wide * 0.8, K.tall * (K.tank ? 0.95 : 0.75), K.long * (K.tank ? rand(0.2, 0.75) : rand(-0.6, 0.6))]);
+    this.fire += dt * (bad * 16 + 2 * +wreck); while (this.fire > 1) { this.fire--; if (bad <= 0) continue; const dark = wreck || v.burning ? 0.07 : 0.3; P.add({ p: deck(), v: V(rand(0.1, 0.6), rand(1.2, 2.6), rand(-0.2, 0.3)), life: rand(1.6, wreck ? 5 : 3), size: [0.4, rand(1.6, wreck ? 4 : 2.4)], col: [dark, dark * 0.95, dark * 0.9], alpha: 0.16 + 0.3 * bad, spr: SMOKE(), fadeIn: 0.15, spin: rand(-0.4, 0.4), drag: 0.35 }); }
+    if (flames > 0 && Math.random() < dt * 26 * flames * (K.tank ? 1.5 : 1)) { const p = deck(); P.add({ p, v: V(rand(-0.15, 0.25), rand(1, 2.2), rand(-0.15, 0.15)), life: rand(0.4, 0.85), size: [rand(0.8, 1.4), 0.3], col: pick([[1.5, 0.42, 0.05], [1.9, 0.8, 0.14], [1.15, 0.22, 0.03]]), spr: 8 + (Math.random() < 0.5 ? 1 : 0), add: 0.3, alpha: 0.95, spin: rand(-2, 2), fadeIn: 0.15 }); if (Math.random() < 0.4) P.add({ p: p.clone(), v: V(rand(-0.6, 0.9), rand(2, 4), rand(-0.6, 0.6)), life: rand(0.8, 2), size: [0.03, 0.01], col: [7, 2.6, 0.6], add: 1, spr: 18 }); }
+  }
+}
+
+export class Garage {
+  /** `body()` makes a Character; take / give: guns from the rack. */
+  constructor({ scene, files, fleet, map, fx, audio, body, take, give, make, camera, mine, riders = 12 }) {
+    Object.assign(this, { scene, fleet, map, fx, audio, take, give, camera, mine }); this.ring = new THREE.CircleGeometry(1, 40); this.parts = {}; this.spots = {}; this.bands = {}; const seen = new Map();
+    for (const file of files) file.scene.updateWorldMatrix(true, true); for (const o of files.flatMap((f) => f.scene.children)) { const g = o.geometry || o.children[0]?.geometry; if (!seen.has(g)) seen.set(g, bake(o)); this.parts[o.name] = seen.get(g); this.spots[o.name] = o.position.clone(); }
+    this.marks = new Marks(scene); this.riders = [...Array(riders)].map(() => new Rider(body())); this.list = fleet.list.map((v) => make(this, v));
+  }
+  of(v) { return this.list[this.fleet.list.indexOf(v)]; }
+  update(dt, at, reach) { for (const B of this.list) { const v = B.v; if (v.live && !v.K.air && Math.abs(v.v) > 0.8) this.map.grass.press(v.pos.x, v.pos.z, v.K.tank ? 1.5 : 0.8); if (v.state === 'gone' || Math.hypot(v.pos.x - at.x, v.pos.z - at.z) > reach + (v.K.air ? 45 : 9)) B.hide(); else B.update(dt); } }
+  /** Drawn once behind the loading screen. */
+  warm(p) { for (const B of this.list) { B.root.visible = true; B.root.traverse((o) => { if (o.isMesh && o.matrix) o.matrix.setPosition(p); }); } }
+  clear() { this.marks.clear(); for (const B of this.list) B.clean(); }
+}

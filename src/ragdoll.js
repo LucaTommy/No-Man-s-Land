@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { terrain } from './ground.js';
 import { V, rand, frameQuat } from './math.js';
 
 const JOINTS = { H: 'Hips', N: 'Neck', LS: 'LeftArm', LE: 'LeftForeArm', LW: 'LeftHand', RS: 'RightArm', RE: 'RightForeArm', RW: 'RightHand', LH: 'LeftUpLeg', LK: 'LeftLeg', LF: 'LeftFoot', RH: 'RightUpLeg', RK: 'RightLeg', RF: 'RightFoot' };
@@ -50,11 +51,11 @@ export class Ragdoll {
   }
 
   hit(j) {
-    if (j.x.y < j.r) { j.x.y = j.r; j.o.x += (j.x.x - j.o.x) * 0.12; j.o.z += (j.x.z - j.o.z) * 0.12; }
-    for (const b of this.solids.list) {
-      if (!b.on || j.x.y > b.h + j.r) continue;
+    const gy = terrain.at(j.x.x, j.x.z) + j.r; if (j.x.y < gy) { j.x.y = gy; j.o.x += (j.x.x - j.o.x) * 0.12; j.o.z += (j.x.z - j.o.z) * 0.12; }
+    for (const b of this.solids.near?.(j.x.x, j.x.z, j.r) || this.solids.list) {
+      const top = b.h + (b.y || 0); if (!b.on || j.x.y > top + j.r) continue;
       const rx = j.x.x - b.x, rz = j.x.z - b.z; if (rx * rx + rz * rz > (b.r + j.r) ** 2) continue;
-      const lx = rx * b.c - rz * b.s, lz = rx * b.s + rz * b.c, px = b.hw + j.r - Math.abs(lx), pz = b.hd + j.r - Math.abs(lz), py = b.h + j.r - j.x.y;
+      const lx = rx * b.c - rz * b.s, lz = rx * b.s + rz * b.c, px = b.hw + j.r - Math.abs(lx), pz = b.hd + j.r - Math.abs(lz), py = top + j.r - j.x.y;
       if (px <= 0 || pz <= 0) continue;
       if (py < px && py < pz) { j.x.y += py; continue; }
       const mx = px < pz ? Math.sign(lx || 1) * px : 0, mz = px < pz ? 0 : Math.sign(lz || 1) * pz;

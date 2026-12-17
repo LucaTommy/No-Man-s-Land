@@ -1,0 +1,205 @@
+import { loadMoves } from '../moves.js';
+import '@fontsource/barlow-condensed/300.css';
+import '@fontsource/barlow-condensed/400.css';
+import '@fontsource/barlow-condensed/500.css';
+import '@fontsource/barlow-condensed/600.css';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { terrain } from '../ground.js';
+import { KNIVES } from '../knives.js';
+import { Character } from '../character.js';
+import { Gun } from '../gun.js';
+import { FX } from '../fx.js';
+import { Mood, MOODS, ORDER as SKIES } from '../mood.js';
+import { Air } from '../look.js';
+import { Input, AirPass } from '../input.js';
+import { Fighter } from '../fighter.js';
+import { TO_CAM } from '../player.js';
+import { AudioBus } from '../audio.js';
+import { makeIcons } from '../hud.js';
+import { makeRounds } from '../props.js';
+import { V, rand, damp, clamp, pick } from '../math.js';
+import { GUNS, LAUNCHERS, ALL, CLASSES, ARMIES, gunOfId } from './guns.js';
+import { WarMap, PLACES, BASES } from './map.js';
+import { HX, HZ } from './land.js';
+import { WarWorld, Poles } from './world.js';
+import { Match } from './army.js';
+import { Brain } from './brain.js';
+import { Tactics } from './squad.js';
+import { Fleet, KINDS, armName } from './motor.js';
+import { Garage } from './garage.js';
+import { bodyOf, Sky } from './hangar.js';
+import { sky } from './plane.js';
+import { events, engines } from './ride.js';
+import { WarPlayer } from './player.js';
+import { WarHUD, ORDERS } from './hud.js';
+import { atlas as drawMap } from './atlas.js';
+import { BigMap, marker, follow } from './bigmap.js';
+
+const $ = (s) => document.querySelector(s), status = $('#status'), BODIES = 22, VIEW = 64;
+// A hazy summer afternoon, for the war only. The Depot keeps its own four.
+MOODS.field = { label: 'Afternoon', az: 300, el: 44, sun: ['#ffe2b4', 5.2], sky: ['#9fb6dc', 1.75], ground: '#80704f', env: ['#8aa3c6', '#f5d9a8', 0.75], fog: ['#c9b48f', 0.012, 2.2, 0.8], lamps: 0, wet: 0, rain: 0, dust: 0.5, dustCol: '#ffe0b0', cloud: 0.3, wind: [1.1, 0.4], sat: 1.05, con: 1.05, vig: 0.36, lift: '#dfe6f4', gain: '#fff4e0', smoke: 0.9, rim: 0.4, sky2: ['#5f86bd', '#ffd9a0', 0, 1.1], key: 8 }; SKIES.push('field');
+const ROUNDS = ['field', 'dusk', 'storm', 'dawn'];
+
+async function boot() {
+  const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#2b2622'); const camera = new THREE.PerspectiveCamera(20, 1, 24, 250), loader = new GLTFLoader(), audio = new AudioBus(); await Promise.all([300, 400, 500, 600].map((w) => document.fonts.load(`${w} 40px "Barlow Condensed"`)));
+  let done = 0; const tick = (p) => p.then((r) => { status.textContent = `Loading ${Math.round((++done / (GUNS.length + 10)) * 100)}%`; return r; }), glb = (n) => tick(loader.loadAsync(`models/${n}.glb`));
+  const [men, pieces, shells, itemFile, knifeFile, cars, air, atlas, , ...gunFiles] = await Promise.all([glb('soldiers'), glb('war'), glb('props'), glb('items'), glb('knives'), glb('vehicles'), glb('planes'), tick(new THREE.TextureLoader().loadAsync('fx/atlas.png')), tick(Promise.all([audio.load(), loadMoves()])), ...[...GUNS, LAUNCHERS[0]].map((g) => glb(`guns/${g.id}`))]);
+  status.textContent = 'Building the battlefield'; await new Promise((r) => setTimeout(r, 30));
+
+  // Two uniforms nobody can mix up: field grey and khaki.
+  const CLOTH = { Soldier: { MI_35_GreenMedium: '#66737c', MI_34_GreenDark: '#3c464e', MI_09_BrownDarkest: '#4a5157' }, Infantry: { MI_35_GreenMedium: '#5d4a2c', MI_37_GreenLight: '#97794c', MI_10_BrownDark: '#73603f' } };
+  men.scene.traverse((o) => { if (!o.isMesh) return; const dye = CLOTH[o.name.split('_')[0]] || CLOTH[o.parent.name]; if (!dye) return; const c = dye[o.material.name]; if (c) { o.material = o.material.clone(); o.material.color.set(c); } });
+  const map = new WarMap(scene, pieces, cars); map.src.Brick = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.1)); map.build();
+  const items = {}; itemFile.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; if (o.name.startsWith('P_')) items[o.name.slice(2)] = o; }); for (const k in items) items[k].position.set(0, 0, 0); items.Plate = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 0.025)); items.Charge = items.Grenade_Frag;
+  const aniso = renderer.capabilities.getMaxAnisotropy(), part = (n) => cars.scene.getObjectByName(n).clone(), gunOf = (id) => { const i = ALL.findIndex((g) => g.id === id); return new Gun(ALL[i], gunFiles[i], aniso); };
+  // The bazooka is modelled together with the vehicles: the same parts and sockets as the other guns.
+  { const g = new THREE.Group(), tube = part('Bazooka'), shot = part('Rocket'), tip = new THREE.Object3D(); tube.name = 'gun_lnch_bazooka'; shot.name = 'gun_lnch_bazooka_Warhead'; shot.position.set(0, 0, -0.6); tip.name = 'Socket_Muzzle'; tip.position.z = -0.7; g.add(tube, shot, tip); gunFiles.push({ scene: g }); }
+  const blade = (D) => { const g = new THREE.Group(), o = knifeFile.scene.getObjectByName(D.id.replace('knife_', 'Knife_')).clone(), tip = new THREE.Object3D(); tip.name = 'Socket_Muzzle'; tip.position.z = D.tip * 1.25; o.scale.setScalar(1.25); g.add(o, tip); return new Gun(D, { scene: g }, aniso); };
+  const mine = Object.fromEntries(ALL.map((g) => [g.id, gunOf(g.id)])), knife = blade(KNIVES[0]), armoury = [...Object.values(mine), knife], { items: icons, icon } = makeIcons(renderer, armoury, items), url = { ...icons }; for (const g of armoury) { url[g.def.id] = g.icon.toDataURL(); scene.add(g.group); g.group.visible = false; }
+
+  const fleet0 = Object.values(KINDS).filter((k) => k.air || k.still); for (const [id, ...n] of [['tiger', 'Tiger_Hull', 'Tiger_Turret', 'Tiger_Gun'], ['sherman', 'Sherman_Hull', 'Sherman_Turret', 'Sherman_Gun'], ['kubel', 'Kubel_Hull'], ['willys', 'Willys_Hull'], ['mg34', 'Kubel_Gun'], ['browning_50', 'Willys_Gun']]) {
+    const g = { group: new THREE.Group() }, small = n[0].endsWith('_Gun'); for (const k of small ? n : [...n, ...cars.scene.children.map((o) => o.name).filter((k) => k.startsWith(n[0].replace('Hull', 'W')))]) { const o = part(k); if (small) o.position.set(0, 0, 0); g.group.add(o); } icon(g); url[id] = g.icon.toDataURL();
+  } for (const v of fleet0) { const g = { group: new THREE.Group() }, take1 = (n, p) => { const o = air.scene.getObjectByName(n).clone(); o.position.copy(p); g.group.add(o); }; take1(`${v.model}_Hull`, V()); if (v.still) { take1(`${v.model}_Turret`, v.ring); take1(`${v.model}_Gun`, V(0, 1.3, 0)); } else for (const p of v.engines) take1(`${v.model}_Prop`, p); icon(g); url[v.id] = g.icon.toDataURL(); if (v.guns) url[v.guns] = url[v.id]; else url[v.seats[0].arm] = url[v.id]; }
+  Object.assign(url, { bk37: url.stuka, hvar: url.thunderbolt, mg81: url.heinkel, kwk36: url.tiger, m3: url.sherman, browning_30: url.browning_50 });
+  const { round, makeProps } = makeRounds(shells, items), fx = new FX(scene, atlas, { brass: round('ShellBrass', true), shotgun: round('ShellShotgun', true) }, audio), world = new WarWorld(scene, map, fx, audio, items, makeProps), mood = new Mood(scene, renderer, world.arena, fx, audio);
+  for (const s of mood.spots) s.l.visible = s.l.castShadow = false; mood.flashlight.visible = mood.flashlight.castShadow = false;                     // nobody carries a torch here, and every lamp costs time
+  const A = Air.uniforms; A.land.value.set(HX, HZ); A.eye.value.w = 0; for (const l of A.lit.value) l.w = 0; mood.go('field', 0);
+  const body = (skin) => { const c = new Character(men); c.setSkin(skin); scene.add(c.root); return c; };
+
+  // Bodies are few and the war is big: whoever is close to you gets one. Guns are handed out the same way.
+  const rack = {}, take = (id) => { const g = (rack[id] ||= []).pop(); if (g) return g; const n = gunOf(id); scene.add(n.group); n.group.visible = false; return n; }, spare = take('ww2_mp40'), pool = [...Array(BODIES)].map(() => { const f = new Fighter(world, body(0), [spare]); f.hide(); f.brain = new Brain(null); return f; });
+  const me = new Fighter(world, body(1), [mine.ww2_m1_garand]), player = new WarPlayer(world, me, camera); me.hide(); let corpses = [], garage = null;
+  const match = new Match(map, PLACES, BASES, {
+    clear: (s, e) => map.solids.clear(s.chest, e.chest, true), homeward: (s, p) => war.homeward(s, p), free: (s) => strip(s), body: (s) => lend(s), pass: (s) => buried(s), revive: (s, by) => risen(s, by),
+    spawn: (s) => { if (s.human && s === hud.me) player.enter(s, [mine[CLASSES[s.cls].gun[s.team]], mine[ARMIES[s.team].side], ...(s.cls === 'assault' ? [mine[LAUNCHERS[s.team].id]] : []), knife]); },
+    shot: (s, e, D) => { const from = V().copy(s.chest), to = e.chest.clone(), l = from.distanceTo(to), k = (0.022 + 0.04 * (1 - s.skill)) * l * (e.human ? 1.5 : 1) + 0.1; from.x += (to.x - from.x) / l * 0.6; from.z += (to.z - from.z) / l * 0.6; s.want = to.add(V(rand(-k, k), rand(-k, k) * 0.45, rand(-k, k))); const d = to.clone().sub(from).normalize(); world.fly(s, from, from, d, D); fx.muzzle(from, d, D, s.vel); audio.shot(D.id, from); },
+    kill: (s, by, cause) => { if (s.f && s.f.pos.distanceTo(me.pos) < 30) audio.play('prone_drop', { at: s === hud.me ? null : s.f.pos }); hud.sheet.fight(s); hud.feed(by, s, cause); if (by === hud.me && s !== by) { hud.note(`${s.name} down`, `${{ head: 'Headshot', back: 'Silent kill', blast: 'Explosion' }[cause.zone] || 'Killed'}, ${Math.round(Math.hypot(s.pos.x - by.pos.x, s.pos.z - by.pos.z))} m`); } if (s === hud.me) { war.lastBy = by && by !== s ? by : null; war.lastGun = gunOfId(cause.id)?.name || armName(cause.id) || (cause.zone === 'blast' ? 'grenade' : 'knife'); war.calling = false; } else if (s.squad === hud.me?.squad && s.state === 'down') war.say(s, pick(['I am hit!', 'Medic!', 'Help me, over here!'])); },
+    flag: (f, was, by) => { const T = hud.me?.team; if (T === undefined) return; if (f.owner === T) { hud.banner(`${f.name} is ours`, '', 2.6); audio.play('flag_ours'); if (f.men.includes(hud.me)) hud.note('Flag taken', '+200'); } else if (f.owner === 1 - T) { hud.banner(`We lost ${f.name}`, '', 2.6); audio.play('flag_lost'); } },
+    cornered: (t) => { if (hud.me) hud.banner(t === hud.me.team ? 'We hold nothing' : 'They hold nothing', t === hud.me.team ? 'Take a flag back within 30 seconds' : 'Keep every flag for 30 seconds to win', 4); audio.play('whistle'); },
+    over: (team) => { const T = hud.me?.team; if (T !== undefined) audio.play(team === T ? 'flag_ours' : 'flag_lost'); },
+    start: (n) => { for (const c of corpses) home(c.f); corpses = []; if (hud.me?.f) { me.hide(); world.fighters = world.fighters.filter((f) => f !== me); hud.me.f = null; } world.clear(); garage?.clear(); if (n > 1) { mood.go(ROUNDS[(n - 1) % ROUNDS.length], 2); audio.play('whistle'); } if (mode === 'play') toMap(0); war.wait = 0; war.lastBy = null; },
+  });
+  for (const f of match.flags) { const o = map.field.open(f.x + (f.id === 'C' ? 7 : 0), f.z + (f.id === 'C' ? 6 : 0), 14) || f; f.px = o.x; f.pz = o.z; f.y = terrain.at(o.x, o.z); } const poles = new Poles(scene, match.flags, (x, z) => terrain.at(x, z)); world.soldiers = match.all; match.scout(); const fleet = new Fleet(match, map, {}, sky); fleet.scout(); world.motors = fleet.list; world.planes = fleet.list.filter((v) => v.K.air); world.rider = () => hud.me?.ride?.pos;
+  garage = new Garage({ scene, files: [cars, air], make: bodyOf, camera, mine: () => hud.me?.ride, fleet, map, fx, audio, body: () => body(0), take: (id) => take(id), give: (g) => { g.group.visible = false; (rack[g.def.id] ||= []).push(g); } }); const over = new Sky({ scene, garage, fleet, world, match, map });
+  const picture = drawMap(map, 2), input = new Input(renderer.domElement), hud = new WarHUD(match, { url, items: icons }, input);
+  const FLY = { fighter: 'It flies to your pointer. Left button shoots, right button rolls out of a hail of bullets, Space dives', attack: 'It flies to your pointer. Left button shoots, right button fires the heavy weapon, G drops the bomb on the cross', bomber: 'It flies to your pointer. Hold the right button to drop bombs on the cross. 2 and 3 are the gunners' };
+  const lesson = (v) => { if (v.K.air || v.K.still) { const k = v.K.chute ? 'chute' : v.K.job || 'flak', t = (war.taught ||= {}); hud.banner(v.K.name, t[k] ? '' : v.K.chute ? 'W, A, S and D steer it. You can shoot on the way down' : v.K.still ? 'Point near a plane, the gun aims ahead of it' : FLY[v.K.job], t[k] ? 1.6 : 6); t[k] = true; return; } const k = v.K.tank ? 'tank' : 'jeep', seen = (war.taught ||= {}); hud.banner(v.K.name, seen[k] ? '' : v.K.tank ? 'W drives forward, A and D turn, the mouse moves the turret. Left button fires the cannon, right button the machine gun' : 'W drives forward, A and D steer, S goes back. Press 2 for the machine gun, E to get out', seen[k] ? 1.8 : 6); seen[k] = true; };
+  // In and out of a vehicle: your body is put away while you are on board and comes back with the same ammunition.
+  const mount = (s, v, on) => {
+    if (s !== hud.me) return; if (on) { me.kept = me.guns.map((g) => g.ammo); me.hide(); world.fighters = world.fighters.filter((f) => f !== me); s.f = null; hud.ride(v); player.sit(); if (mode === 'play') lesson(v); return; }
+    hud.ride(null); me.reset(s.pos.x, s.pos.z, s.yaw); me.guns.forEach((g, i) => { g.ammo = me.kept[i]; if (g.def.projectile) g.loaded = g.ammo > 0; }); me.hp = Math.max(1, s.hp); me.relax = 0; me.vel.copy(v.vel).multiplyScalar(0.3); s.f = me; if (!world.fighters.includes(me)) world.fighters.push(me); hud.weapon(me); if (!s.alive) { me.cause = s.cause || {}; me.die(V(0, 0, 1), me.chest, 10, null); }
+  }; fleet.on = events({ match, world, fx, audio, hud, me, garage, mount });
+
+  // --- bodies ------------------------------------------------------------------------------------------------------------
+  const home = (f) => { f.hide(); if (f.gun !== spare) { for (const g of f.guns) { g.group.visible = false; (rack[g.def.id] ||= []).push(g); } f.guns = [spare]; f.idx = 0; f.hands.gun = spare; } f.s = null; world.fighters = world.fighters.filter((o) => o !== f); pool.push(f); };
+  const wear = (f, s) => { f.char.setSkin(s.team); const g = take(CLASSES[s.cls].gun[s.team]); f.guns = s.rockets > 0 ? [g, take(LAUNCHERS[s.team].id)] : [g]; for (const o of f.guns) o.group.visible = false; f.idx = f.prev = 0; f.team = s.team; f.s = s; g.reserve = g.def.spare * 3; f.hands.gun = g; f.reset(s.pos.x, s.pos.z, s.yaw); g.ammo = Math.ceil(g.def.mag * rand(0.4, 1)); if (f.guns[1]) f.guns[1].reserve = s.rockets - 1; f.hp = s.hp; f.relax = 0; f.vel.copy(s.vel); f.spreadMul = 0.8; f.calm = 0; f.hurtMul = 1; };
+  const lend = (s) => { if (war.quiet) return false; if (!pool.length && corpses.length) { corpses.sort((a, b) => a.t - b.t); home(corpses.shift().f); } const f = pool.pop(); if (!f) return false; wear(f, s); s.f = f; world.fighters.push(f); f.brain.war = war; f.brain.start(s, f); brains.push(f.brain); return true; };
+  const strip = (s) => { const f = s.f; if (!f || f === me) return; s.pos.copy(f.pos); s.hp = f.hp; f.brain.stop(); brains.splice(brains.indexOf(f.brain), 1); s.f = null; home(f); };
+  const buried = (s) => { const f = s.f; if (s === hud.me) { war.gone = f ? 1.3 : 2.4; hud.ride(null); return; } if (!f) return; f.brain.stop(); const i = brains.indexOf(f.brain); if (i >= 0) brains.splice(i, 1); s.f = null; f.s = null; corpses.push({ f, t: 14 }); };
+  const risen = (s, by) => {
+    const f = s.f; if (by === hud.me) hud.note(`${s.name} is back on their feet`, '+100'); if (s === hud.me) { hud.note(by ? `${by.name} got you back up` : 'Back on your feet'); audio.play('heal'); } if (!f) return; const p = f.ragdoll ? f.ragdoll.p.H.x : s.pos, keep = f.guns.map((g) => [g.ammo, g.reserve]), yaw = f.yaw, at = map.field.open(p.x, p.z, 4) || p; f.reset(at.x, at.z, yaw); f.guns.forEach((g, i) => { g.ammo = keep[i][0]; g.reserve = keep[i][1]; }); f.hp = s.hp; f.relax = 0; f.char.crouch = 1; f.perform('rise'); audio.play('revive', { at: s === hud.me ? null : f.pos }); s.pos.copy(f.pos); if (f !== me) f.brain.start(s, f); else player.crouch = true;
+  };
+  const brains = [];
+
+  // --- what everybody can ask for ----------------------------------------------------------------------------------------
+  const war = {
+    match, world, map, fleet, player, input, camera, picture, brains, way: null, spotted: new Map(), voices: [], seen: new Set(), budget: 0, mercy: 1.1, wait: 0, calling: false, quiet: true, lastBy: null, lastGun: '', W: 0, H: 0,
+    /** The way to a person: worked out around them, and by way of the nearest flag from further off. */
+    homeward(s, p) { let h = s.home; if (!h || (match.now - h.t > 1.5 && Math.hypot(h.x - s.pos.x, h.z - s.pos.z) > 5)) { const o = map.field.open(s.pos.x, s.pos.z, 6); if (o) h = s.home = { x: o.x, z: o.z, t: match.now, flow: map.field.flow(o.x, o.z, 800) }; } if (!h) return null; if (map.field.far(h.flow, p.x, p.z) < 5000) return h.flow; let b = null, bd = 1e9; for (const f of match.flags) { const d = map.field.far(f.flow, s.pos.x, s.pos.z); if (d < bd) { bd = d; b = f; } } return b.flow; },
+    say(s, words) { if (!hud.me || s.team !== hud.me.team) return; const near = Math.hypot(s.pos.x - me.pos.x, s.pos.z - me.pos.z) < 24; if (s.squad === hud.me.squad) hud.say(s.name, words, s.team); if (near) { const v = this.voices.find((q) => q.s === s); if (v) Object.assign(v, { text: words, t: 2.4 }); else this.voices.push({ s, text: words, t: 2.4 }); } },
+    give(s, kind) { world.put(kind, V(me.pos.x + (s.pos.x - me.pos.x) * 0.5, 0, me.pos.z + (s.pos.z - me.pos.z) * 0.5), s.team); },
+    known(e) { return this.spotted.get(e) > match.now || this.seen.has(e) || world.lit(e) || (match.now - e.fired < 1.4 && Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) < 95); },
+    /** A marker of your own, or none. */
+    mark(p) { const old = this.way; this.way = null; if (p && !(old && Math.hypot(old.x - p.x, old.z - p.z) < 14)) { this.way = marker(this, p); if (this.way) audio.play('latch'); } },
+    /** Points out whoever you aim at, so your whole army knows; on empty ground it sets a marker. */
+    spot() { const e = player.target, v = player.mark, s = hud.me; if (e && e.alive) { this.spotted.set(e, match.now + 9); s.score += 10; hud.note('Enemy pointed out', '+10', 1.4); const m = pick(s.squad.alive.filter((o) => o !== s)); if (m) this.say(m, pick(['I see him!', 'Got him.', 'Where? Yes, I see him!'])); } else if (v?.live) { v.seen[s.team] = match.now + 9; hud.note(`${v.K.name} pointed out`, '+10', 1.4); s.score += 10; } else this.mark(player.ground); },
+    /** Your squad goes to a flag, or to any spot. */
+    send(p, f) {
+      const s = hud.me, q = s.squad, m = pick(q.alive.filter((o) => o !== s)); if (f && f.owner !== s.team) { q.order = { g: f, t: 150 }; q.goal = f; q.via = null; q.style = 'push'; hud.note(`Squad, take ${f.name}`); if (m) this.say(m, pick([`Moving on ${f.name}!`, 'On our way!', 'Let us go!'])); return; }
+      const o = map.field.open(...(f ? [f.x, f.z] : [p.x, p.z]), 12); if (!o) { hud.note('Nobody can get there', '', 1.4); return; } q.order = { g: f || { x: o.x, z: o.z, flow: map.field.flow(o.x, o.z) }, t: 180 }; q.goal = q.order.g; q.via = null; q.style = 'hold'; hud.note(f ? `Squad, hold ${f.name}` : 'Squad, go there'); if (m) this.say(m, pick(['Going there now.', 'On our way!', 'Understood.']));
+    },
+    /** T, then a number. */
+    order(i) {
+      const s = hud.me, q = s.squad, kind = ORDERS[i][1]; this.calling = false; const mate = () => pick(q.alive.filter((m) => m !== s)), G = player.ground;
+      if (kind === 'attack') { const f = match.flags.filter((o) => o.owner !== s.team).sort((a, b) => Math.hypot(a.x - G.x, a.z - G.z) - Math.hypot(b.x - G.x, b.z - G.z))[0]; if (f) this.send(null, f); }
+      else if (kind === 'hold') { const o = map.field.open(me.pos.x, me.pos.z, 6) || me.pos; q.order = { g: { x: o.x, z: o.z, flow: map.field.flow(o.x, o.z) }, t: 180 }; q.goal = q.order.g; q.via = null; q.style = 'hold'; hud.note('Squad, hold here'); const m = mate(); if (m) this.say(m, pick(['Holding here.', 'We will not move.', 'Digging in.'])); }
+      else if (kind === 'follow') { q.order = q.goal = q.via = null; this.tactics?.gather(); hud.note('Squad, on me'); const m = mate(); if (m) this.say(m, pick(['Right behind you.', 'With you!', 'Lead on.'])); }
+      else { const cls = kind === 'medic' ? 'medic' : 'support', near = (m) => Math.hypot(m.pos.x - me.pos.x, m.pos.z - me.pos.z), m = [...q.alive.filter((o) => o.cls === cls), ...match.armies[s.team].filter((o) => o.alive && o.cls === cls && near(o) < 55)].filter((o) => o !== s && o.f).sort((a, b) => near(a) - near(b))[0]; hud.note(kind === 'medic' ? 'You called for a medic' : 'You called for ammunition'); if (!m) { hud.say('Nobody', kind === 'medic' ? 'No medic close by.' : 'No support soldier close by.', s.team); return; } m.errand = { who: s, kind: kind === 'medic' ? 'bandages' : 'ammo', until: match.now + 25 }; this.say(m, pick(['Coming to you!', 'On my way!', 'One moment!'])); }
+    },
+  };
+  world.hooks = {
+    hit: (p, n, zone, dead) => { hud.hit(zone, dead); audio.play(zone === 'head' || zone === 'back' ? 'headshot' : 'hit_marker'); if (world.hitBy !== match.now) world.hitBy = match.now; },
+    death: (f, by) => { if (f.s) match.kill(f.s, by?.s || (by?.match ? by : null), f.cause || {}); },
+    struck: (s, n, by, cause) => match.hurt(s, n, by?.s || (by?.match ? by : null), cause),
+    kit: (k, dt) => { for (const f of world.fighters) { if (f.dead || f.team !== k.team || Math.hypot(f.pos.x - k.p.x, f.pos.z - k.p.z) > 3.4) continue; if (k.kind === 'bandages') { if (f.hp < f.max) { f.hp = Math.min(f.max, f.hp + 24 * dt); if (f === me && Math.random() < dt * 2) audio.play('heal', { vol: 0.6 }); } } else if (f === me) { k.next = (k.next ?? 0.2) - dt; if (k.next < 0 && !player.full) { k.next = 1; player.load(0.2); audio.play('mag_in'); hud.note('Filling up', '', 1); } } else f.gun.reserve = f.def.spare * 3; } },
+  };
+  me.onHurt = (n, dir, by) => { hud.hurt(dir, n); audio.play('hurt'); fx.shake = Math.min(0.9, fx.shake + n / 60); if (hud.me) hud.me.hot = match.now; };
+
+  // --- the picture ---------------------------------------------------------------------------------------------------------
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) })); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new AirPass(camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.45, 0.6, 1.05)); composer.addPass(new OutputPass());
+  let PR = 0, quality = 1, recent = []; const resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 1.75, Math.sqrt(1.9e6 / Math.max(1, w * h))) * quality; if (!w || !h || (w === war.W && h === war.H && pr === PR)) return; war.W = w; war.H = h; PR = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+  audio.listener.right = V(TO_CAM.z, 0, -TO_CAM.x).normalize();
+
+  /** Houses and trees open up in front of whoever is behind them. */
+  const cut = map.foci.value.map(() => ({ f: null, w: 0 })), openUp = (dt) => {
+    const at = player.view || player.focus, want = [...world.fighters, ...(hud.me?.ride ? [me] : [])].filter((f) => !f.dead || f === me).map((f) => [f, f === me ? -99 : Math.hypot(f.pos.x - at.x, f.pos.z - at.z) - (f.s?.squad === hud.me?.squad ? 30 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, cut.length).map((q) => q[0]);
+    for (const c of cut) if (c.f && !want.includes(c.f)) { c.w = damp(c.w, 0, 12, dt); if (c.w < 0.03) c.f = null; } for (const f of want) if (!cut.some((c) => c.f === f)) { const c = cut.find((q) => !q.f); if (c) { c.f = f; c.w = 0; } }
+    cut.forEach((c, i) => { const F = map.foci.value[i]; if (!c.f) { F.w = 0; return; } const p = c.f.chest; if (want.includes(c.f)) { const tree = map.solids.near(p.x + TO_CAM.x * 3, p.z + TO_CAM.z * 3, 2.6).some((b) => b.tag === 'tree' && b.h > 2), on = tree || map.solids.ray(p.x, p.y - 0.6, p.z, TO_CAM.x, TO_CAM.y, TO_CAM.z, 16, 0.3) || map.solids.ray(p.x, p.y, p.z, TO_CAM.x, TO_CAM.y, TO_CAM.z, 16, 0.3) ? 1 : 0; c.w = damp(c.w, on, 9, dt); } F.set(p.x, p.y, p.z, c.w); });
+  };
+
+  // --- the squad in front of the ruins ---------------------------------------------------------------------------------------
+  const STAGE = { x: -25, z: -29, a: 2.62 }, stage = { men: [], k: 0, t: 0 }, show = (cls) => document.body.classList.toggle('playing', cls === 'play');
+  const line = (team, squad) => {
+    stage.side = squad === null ? 0 : -1.4; const gap = squad === null ? 1.15 : 0.92;
+    for (const f of stage.men) home(f); stage.men = []; const men = squad === null ? match.squads[team][0].men : match.squads[team][squad].men, o = STAGE, rx = Math.cos(o.a), rz = -Math.sin(o.a), fx_ = -Math.sin(o.a), fz = -Math.cos(o.a);
+    men.forEach((s, i) => { const f = pool.pop() || null; if (!f) return; const side = (i - (men.length - 1) / 2) * gap, back = Math.abs(side) * 0.28 + (i % 2) * 0.35; wear(f, { ...s, team, cls: s.cls, pos: V(o.x + rx * side - fx_ * back, 0, o.z + rz * side - fz * back), yaw: o.a + rand(-0.35, 0.35), hp: 100, vel: V() }); f.calm = 9; f.relax = 1; f.s = null; f.look = V().copy(f.aimPoint); stage.men.push(f); }); stage.k = 1;
+  };
+  const stageFrame = (dt) => {
+    const o = STAGE, fx_ = -Math.sin(o.a), fz = -Math.cos(o.a), y = terrain.at(o.x, o.z); stage.t += dt; for (const f of stage.men) f.update(dt, { mx: 0, mz: 0, slot: -1, at: f.look }); stage.off = damp(stage.off || 0, stage.side || 0, 5, dt); const ox = -Math.cos(o.a) * stage.off, oz = Math.sin(o.a) * stage.off, a = o.a + Math.sin(stage.t * 0.13) * 0.07 + (input.x / war.W - 0.5) * -0.12; camera.fov = 34; camera.near = 0.5; camera.far = 420;
+    camera.position.set(o.x + ox - Math.sin(a) * 6.6, y + 1.25, o.z + oz - Math.cos(a) * 6.6); camera.lookAt(o.x + ox - fx_, y + 1.5, o.z + oz - fz); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    for (const [u, v, r] of [[-5.5, -6, 1.2], [4.5, -9, 1.5], [8, -5, 0.8]]) { const x = o.x + Math.cos(o.a) * u - fx_ * -v, z = o.z - Math.sin(o.a) * u - fz * -v; for (let i = 0; i < 3; i++) if (Math.random() < dt * 26) fx.flame(x + rand(-r, r), z + rand(-r, r)); if (Math.random() < dt * 5) fx.P.add({ p: V(x, y + 1.5, z), v: V(0.5, rand(1, 1.8), 0.2), life: rand(3, 6), size: [1, rand(4, 6)], col: [0.16, 0.14, 0.13], alpha: 0.4, spr: 5 + ((Math.random() * 3) | 0), fadeIn: 0.2, spin: rand(-0.3, 0.3) }); if (Math.random() < dt * 14) fx.P.add({ p: V(x + rand(-1, 1), y + 1, z + rand(-1, 1)), v: V(rand(0.3, 1.4), rand(1, 3), rand(-0.4, 0.4)), life: rand(1.5, 3.5), size: [0.035, 0.015], col: [7, 2.8, 0.8], spr: 18, add: 1 }); }
+    fx.boomLight.position.set(o.x - fx_ * -5, y + 2, o.z - fz * -5); fx.boomLight.intensity = Math.max(fx.boomLight.intensity, 14 * rand(0.8, 1.1));
+  };
+
+  // --- from one screen to the next ----------------------------------------------------------------------------------------------
+  // pick: country and squad. land: the map you deploy from. play. pause.
+  let mode = 'load', was = 'play', team = 0; const free = () => { input.active = false; input.release(); input.letGo(); show(''); }, grab = () => { audio.start(); input.active = true; input.release(); input.flush(); input.away = false; input.x = war.W / 2; input.y = war.H / 2; input.capture(); };
+  const choose = () => { mode = 'pick'; free(); war.quiet = true; for (const s of match.all) if (s.f) strip(s); mood.sky.visible = true; mood.sky.position.set(STAGE.x, 0, STAGE.z); A.home.value.set(STAGE.x, STAGE.z, 1); line(team, null); hud.table(false); hud.countries({ look: (t) => { if (t !== team || stage.men.length < 5) { team = t; line(t, null); } }, pick: (t) => { team = t; hud.squads(t, { look: (q) => line(t, q), pick: (q) => { leavePick(); if (hud.me) match.leave(hud.me); const s = match.join(t, q); if (!s) { choose(); return; } hud.me = match.me = s; war.tactics = new Tactics(war, s.squad); toMap(0); }, back: choose }); }, back: () => { if (hud.me) { leavePick(); toMap(war.wait); } else location.href = './'; } }); };
+  const leavePick = () => { for (const f of stage.men) home(f); stage.men = []; mood.sky.visible = false; A.home.value.z = 0; war.quiet = false; player.lens(); fx.boomLight.intensity = 0; };
+  const big = new BigMap(war, hud, { mark: (p) => war.mark(p), clear: () => war.mark(null), send: (p, f) => war.send(p, f) }), toMap = (wait) => { mode = 'land'; big.show(false, input); free(); war.wait = wait; war.calling = false; hud.table(false); hud.open({ deploy: drop, change: () => choose(), cls: (c) => { hud.me.cls = c; } }); };
+  const drop = (p) => { const s = hud.me; if (s.f) return; world.fighters = world.fighters.filter((f) => f !== me); me.char.setSkin(s.team); world.fighters.push(me); match.spawn(s, p); hud.weapon(me); if (s.ride) player.arrive(); hud.show(''); mode = 'play'; show('play'); grab(); recent.length = 0; map.land.near(me.pos, 60, true); map.grass.update(me.pos, true); audio.play('pickup'); if (s.ride) lesson(s.ride); else if (!war.told) { war.told = true; hud.banner(p.name, 'The gold pin is you. T talks to your squad, scrolling moves the camera, Esc shows every key', 4.5); } else hud.banner(p.name, '', 1.8); };
+  const pause = () => { if (mode !== 'play') return; was = mode; mode = 'pause'; audio.sweep(true); free(); $('#pause').hidden = false; }, resume = () => { if (mode !== 'pause') return; $('#pause').hidden = true; mode = was; show('play'); const { x, y } = input; grab(); input.x = x; input.y = y; };
+  $('#resume').onclick = resume; $('#leave').onclick = $('#lobby').onclick = () => { location.href = './'; }; $('#redeploy').onclick = () => { $('#pause').hidden = true; mode = 'play'; const s = hud.me; if (s.ride) { s.ride.drop(s); s.state = 'dead'; s.deaths++; hud.ride(null); } else if (s.alive) { s.f.cause = {}; me.die(V(0, 0, 1), me.chest, 10, null); } if (s.state === 'down') match.pass(s); s.f = null; me.hide(); world.fighters = world.fighters.filter((f) => f !== me); war.gone = 0; toMap(5); };
+
+  const update = (raw) => {
+    const dt = raw, s = hud.me; war.budget = 3; world.time += 0;
+    if (mode === 'play') {
+      if (input.hit('KeyT') && !me.dead) war.calling = !war.calling; if (war.calling && input.slot >= 0 && input.slot < ORDERS.length) war.order(input.slot); if (input.hit('KeyM')) big.show(!big.open, input); if (input.hit('KeyN')) hud.zoom = (hud.zoom + 1) % 3; if (input.hit('KeyX') && !big.open && s.alive) war.spot(); hud.sheet.tick(dt); if (war.way && (war.way.t -= dt) < 0) { war.way.t = 0.5; follow(war.way, war, me.pos); if (Math.hypot(war.way.x - me.pos.x, war.way.z - me.pos.z) < 7 && s.alive) { war.way = null; hud.note('You are there', '', 1.2); } }
+      if (s.alive && !s.ride) { const v = map.veil(me.pos.x, me.pos.z), hid = v === 2 || (v && me.crouching); player.low = hid && me.pos && match.now - (s.fired ?? -9) > 2; if (hid && !war.hid && (war.hidN = (war.hidN || 0) + 1) < 4) hud.note('Hard to see in here', 'Until you shoot or they come close', 2); war.hid = hid; }
+      if (big.open) big.update(dt, input); player.update(dt, input, war.W, war.H, war); big.after(input); if (s.state === 'down' && war.ask && input.held('Space') && (war.quit = (war.quit || 0) + dt) > 0.7) match.pass(s); if (!input.held('Space')) war.quit = 0; war.ask = s.state === 'down' && (war.ask || !input.held('Space'));
+    }
+    const at = mode === 'pick' ? V(STAGE.x, terrain.at(STAGE.x, STAGE.z), STAGE.z) : mode === 'play' ? player.view : player.focus;
+    for (const b of [...brains]) if (!b.f.dead) b.update(dt); for (const b of [...brains]) if (b.door) { const v = b.door; b.door = null; if (b.s.alive && b.s.f) v.board(b.s); } for (const f of world.fighters) if (f.dead && f !== me) f.update(dt, null); corpses = corpses.filter((c) => { c.t -= dt; if (c.t > 0) return true; home(c.f); return false; });
+    war.tactics?.update(dt); match.update(dt, at); world.update(dt); poles.update(dt); war.voices = war.voices.filter((v) => (v.t -= dt) > 0); war.wait -= dt; if ((war.look = (war.look || 0) - dt) < 0 && s) { war.look = 0.25; war.seen = new Set(brains.filter((b) => b.sees && b.s.team === s.team).map((b) => b.foe)); }
+    const high = mode === 'play' && player.flying, view = high ? 112 : VIEW; mood.widen(high ? 150 : 74); if (mode === 'pick') stageFrame(dt); audio.listener.pos = mode === 'play' ? me.pos : at; map.update(dt, at, mode === 'pick' ? 190 : view); garage.update(dt, at, view); world.eye.copy(at); over.update(dt, at, view); engines(fleet, audio, at); fx.update(dt, camera, () => null); mood.update(dt, at, null);
+    if (mode === 'play') { openUp(dt); hud.update(raw, war); const O = match.over, tab = input.held('Tab'); if (tab || O) { if ((war.tab = (war.tab || 0) - dt) < 0) { war.tab = 0.4; hud.table(true, O ? (O.team === s.team ? 'Victory' : O.team < 0 ? 'A draw' : 'Defeat') : '', O ? `${O.why === 'flags' ? 'Every flag was taken' : 'Time is up'}. The next round starts in ${Math.ceil(O.t)}` : ''); } } else if (war.tab !== undefined) { war.tab = undefined; hud.table(false); } if (war.gone > 0 && (war.gone -= dt) <= 0 && !O) { me.hide(); world.fighters = world.fighters.filter((f) => f !== me); s.f = null; toMap(5); } }
+    else if (mode === 'land') hud.deployFrame(raw, war);
+  };
+  addEventListener('keydown', (e) => { if (e.code === 'Escape') pause(); if (e.code === 'Enter' && mode === 'land') hud.go(); }); addEventListener('blur', pause); addEventListener('pagehide', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { once: true }); setInterval(() => { if (input.locked && !input.present) pause(); }, 250); document.addEventListener('pointerlockchange', () => { if (!input.locked || !input.present) pause(); });
+
+  // The battle has been going on for a while when you arrive.
+  match.start(); match.update(0.01, V(0, 0, 999)); const early = rand(150, 330); for (let t = 0; t < early; t += 0.1) match.update(0.1, V(0, 0, 9999)); const render = () => composer.render(), advance = (raw) => { if (mode !== 'pause') update(raw); input.flush(); };
+  // Everybody is drawn once behind the loading screen, so nothing has to be sent to the graphics card in the middle of a fight.
+  for (const D of ALL) { const g = take(D.id); g.group.visible = true; g.group.position.set(STAGE.x, terrain.at(STAGE.x, STAGE.z) + 1, STAGE.z); stage.warm = [...(stage.warm || []), g]; } choose(); garage.warm(V(STAGE.x, terrain.at(STAGE.x, STAGE.z), STAGE.z)); map.land.near(V(STAGE.x, 0, STAGE.z), 190, true); map.grass.update(V(STAGE.x, 0, STAGE.z), true); advance(1 / 60); render(); for (const g of stage.warm) { g.group.visible = false; rack[g.def.id].push(g); }
+  let last = performance.now(), manual = false; const times = []; renderer.setAnimationLoop((now) => { resize(); const real = (now - last) / 1000, raw = clamp(real, 0, 0.05); last = now; if (manual) return; times.push(Math.max(0, real)); if (times.length > 120) times.shift(); advance(raw); if (mode === 'play') { recent.push(real); if (recent.length >= 60) { if (recent.sort((a, b) => a - b)[30] > 1 / 52 && quality > 0.6) quality *= 0.9; recent.length = 0; } } if (mode !== 'land') render(); });
+  window.game = { THREE, V, war, big, match, fleet, garage, world, map, mood, player, me, hud, input, fx, audio, scene, camera, renderer, pool, brains, terrain, STAGE, line, choose, toMap, drop, pause, resume, mode: () => mode, corpses: () => corpses, quality: () => quality, fps: () => times.length / times.reduce((a, b) => a + b, 0), render, tick: advance, manual: (v) => (manual = v), join: (t, q = 0) => { if (mode === 'pick') leavePick(); hud.me = match.me = match.join(t, q); war.tactics = new Tactics(war, hud.me.squad); toMap(0); }, step: (t, dt = 1 / 60) => { for (let i = Math.round(t / dt); i > 0; i--) advance(dt); resize(); render(); } };
+  $('#load').hidden = true;
+}
+boot().catch((e) => { console.error(e); status.textContent = `Could not start: ${e.message}`; });
