@@ -78,12 +78,19 @@ export class Crew {
 
   // --- the cannon ------------------------------------------------------------------------------------------------------------
   shoot(d, dt, l) {
-    const m = this.m, I = m.I, M = m.M, foe = this.foe, G = m.cannon; if (!foe || (foe.K ? !foe.live : !foe.alive || foe.hidden)) { this.foe = null; const b = this.hitter, hit = b?.pos && this.now - m.hot < 5, a = hit ? Math.atan2(-(b.pos.x - m.pos.x), -(b.pos.z - m.pos.z)) : m.yaw + Math.sin(this.now * 0.35 + m.i) * 0.9; m.aim.set(m.pos.x - Math.sin(a) * 40, m.pos.y + 1.8, m.pos.z - Math.cos(a) * 40); return; }
-    this.wait -= dt; if (m.far) { this.dice(d, foe, G, l); return; }
+    const m = this.m, I = m.I, M = m.M, foe = this.foe, G = m.cannon; if (m.K.aa && this.sky(d, dt)) return; if (!foe || (foe.K ? !foe.live : !foe.alive || foe.hidden)) { this.foe = null; const b = this.hitter, hit = b?.pos && this.now - m.hot < 5, a = hit ? Math.atan2(-(b.pos.x - m.pos.x), -(b.pos.z - m.pos.z)) : m.yaw + Math.sin(this.now * 0.35 + m.i) * 0.9; m.aim.set(m.pos.x - Math.sin(a) * 40, m.pos.y + 1.8, m.pos.z - Math.cos(a) * 40); return; }
+    this.wait -= dt; if (m.K.aa && this.sky(d, dt)) return; if (m.far) { this.dice(d, foe, G, l); return; }
     const tank = !!foe.K, man = !tank && foe.human, full = G.ready; if ((this.errT -= dt) < 0) { this.errT = rand(0.9, 1.7); const k = l * (0.014 + 0.026 * (1 - d.skill)) * (this.shots ? 1 : 1.7) * (man || (tank && foe.driver?.human) ? 1.35 : 1) + 0.15; this.err.set(rand(-k, k), rand(-k, k) * 0.16, rand(-k, k)); }
     at.copy(foe.pos).setY(foe.pos.y + (tank ? 1.15 : full ? 0.35 : 1.1)).addScaledVector(foe.vel, l / (full ? G.D.speed : 270)).addScaledVector(this.err, full ? 1 : 0.6); m.aim.copy(at);
     if (m.aimed && full && this.wait < 0 && l > 7) { if (M.armies[d.team].some((s) => s.alive && s.ride !== m && flat(s.pos, at) < 6.5)) { this.wait = rand(0.4, 0.9); } else if (this.sees(at.setY(at.y + 0.5), tank ? foe : foe.ride)) { I.fire = true; this.shots++; this.wait = rand(0.2, 0.8); this.errT = 0; } else this.wait = 0.5; }
     if (!tank && !full && Math.abs(m.off) < 0.05 && this.now - this.since > 0.8) { if (this.pull > 0) { this.pull -= dt; I.mg = true; if (this.pull <= 0) this.rest = rand(0.4, 1.1); } else if ((this.rest -= dt) < 0) this.pull = rand(0.4, 1); }
+  }
+  /** An anti-aircraft tank looks up first: the nearest enemy aircraft, aimed ahead of it, fired at in bursts. */
+  sky(d, dt) {
+    const m = this.m, I = m.I, G = m.cannon; if ((this.look_ = (this.look_ || 0) - dt) < 0) { this.look_ = 0.5; this.air = null; let bs = 260; for (const o of m.fleet.list) if (o.K.air && o.shown && o.side === 1 - d.team) { const l = m.pos.distanceTo(o.pos); if (l < bs) { bs = l; this.air = o; } } }
+    const e = this.air; if (!e?.shown) return false; const l = m.pos.distanceTo(e.pos); let t = l / G.D.speed; for (let i = 0; i < 2; i++) { at.copy(e.pos).addScaledVector(e.vel, t); t = m.pos.distanceTo(at) / G.D.speed; }
+    if ((this.errT -= dt) < 0) { this.errT = rand(0.6, 1.2); const k = l * (0.012 + 0.03 * (1 - d.skill)) + 1; this.err.set(rand(-k, k), rand(-k, k) * 0.5, rand(-k, k)); } m.aim.copy(at).add(this.err);
+    if (Math.abs(m.off) < 0.08 && l < 240 && G.ready) { if (this.pull > 0) { this.pull -= dt; I.fire = true; if (this.pull <= 0) this.rest = rand(0.4, 1.2); } else if ((this.rest -= dt) < 0) this.pull = rand(0.8, 1.8); } return true;
   }
   /** Nobody is watching: no shells in the air, only what they would have done. */
   dice(d, foe, G, l) {

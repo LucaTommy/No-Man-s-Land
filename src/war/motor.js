@@ -42,15 +42,20 @@ const KODIAK = {
 };
 const LANCER = {
   model: 'Lancer', name: 'Lancer carrier', tank: true, links: false, hp: 760, wide: 1.45, long: 3.5, tall: 2.2, road: 15, off: 11, back: 6, turn: 1.15, gain: 4.6, weight: 22, face: [0.6, 1, 1.4], back_in: 50,
-  ring: V(0, 2.2, 0.6), trunnion: V(0, 0.35, -1.5), barrel: 3.3, coax: V(0.32, 0.05, -0.4), lay: 1.4, tilt: [-0.15, 0.5], head: [1.05, 1.2, 0.85, 0.15], cannon: 'ac30', coaxial: 'coax762', track: [1.37, 0.56],
-  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 1.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 1.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 2) }],
+  ring: V(0, 2.2, 0.6), trunnion: V(0, 0.35, -1.5), barrel: 2.75, coax: V(0.32, 0.05, -0.4), lay: 1.4, tilt: [-0.15, 0.5], head: [1.05, 1.2, 0.85, 0.15], cannon: 'ac30', coaxial: 'coax762', track: [1.37, 0.56],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(-0.55, -0.55, 0.45), mount: V(-0.55, 0.85, 0.45), orbit: 0.3, arm: 'hmg50', gun: 'Willys_Gun' }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 1.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 2) }],
 };
 const RANGER = {
   model: 'Ranger', name: 'Ranger', tank: false, hp: 420, wide: 1.15, long: 2.45, tall: 2, road: 21, off: 14.5, back: 7, turn: 1.75, gain: 6.8, weight: 3, face: [1, 1, 1], back_in: 32,
   seats: [{ name: 'Driver', role: 'drive', sit: true, wheel: V(-0.45, 1.25, -0.45), at: V(-0.45, 0.55, 0.05) }, { name: 'Roof gun', role: 'gun', at: V(0, 0.55, 1.05), mount: V(0, 1.83, 0.88), arm: 'hmg50', gun: 'Ranger_Top' }, { name: 'Passenger', role: 'ride', sit: true, at: V(0.45, 0.55, 0.05) }],
 };
-for (const [id, K] of [['kodiak', KODIAK], ['lancer', LANCER], ['ranger', RANGER]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
-const FLEET = MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'ranger_0', 'ranger_0'], ['kodiak_1', 'kodiak_1', 'lancer_1', 'ranger_1', 'ranger_1']] : [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']], KEEP = 45;                  // seconds an empty one is left standing
+const BASTION = {
+  model: 'Bastion', name: 'Bastion', about: 'Anti-aircraft tank', tank: true, aa: true, links: false, hp: 820, wide: 2, long: 3.5, tall: 1.8, road: 12, off: 9, back: 5, turn: 1, gain: 4, weight: 40, face: [0.5, 1, 1.5], back_in: 60,
+  ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 1.17, -0.74), barrel: 2.8, coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'coax762', track: [1.6, 0.5],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.8) }, { name: 'Commander', role: 'ride', shut: true, at: V(0.5, 0.7, 0) }],
+};
+for (const [id, K] of [['kodiak', KODIAK], ['lancer', LANCER], ['ranger', RANGER], ['bastion', BASTION]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
+const FLEET = MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'bastion_0', 'ranger_0', 'ranger_0'], ['kodiak_1', 'kodiak_1', 'lancer_1', 'bastion_1', 'ranger_1', 'ranger_1']] : [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']], KEEP = 45;                  // seconds an empty one is left standing
 /** Where a mounted gun sits: on its post, or on the ring of a hatch that turns with the gunner. */
 export const post = (S, yaw, out) => { out.copy(S.mount); if (S.orbit) { out.x -= Math.sin(yaw) * S.orbit; out.z -= Math.cos(yaw) * S.orbit; } return out; };
 const TILT = [-0.42, 0.85], UP = V(0, 1, 0), a = V(), b = V(), c = V(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
@@ -75,7 +80,7 @@ export class Motor {
   }
   get live() { return this.state === 'ready'; }
   /** Smoke launchers: two salvos, a ring of smoke that nobody can see or aim through. */
-  veil() { if (!this.K.tank || !this.live || this.puffs <= 0 || this.M.now < this.puffAt) return false; this.puffs--; this.puffAt = this.M.now + 16; this.fleet.on.veil?.(this); return true; }
+  veil() { if (!this.K.tank || !this.live || this.puffs <= 0 || this.M.now < this.puffAt) return false; this.puffs--; this.puffAt = this.M.now + 16; this.flareT = this.M.now + 4; this.fleet.on.veil?.(this); return true; }
   get driver() { return this.crew[0]; }
   get people() { return this.crew.filter(Boolean); }
   /** The army whose people are in it, or null when it is empty. */
@@ -173,7 +178,7 @@ export class Motor {
   // --- guns --------------------------------------------------------------------------------------------------------------------
   lay(dt) {
     const K = this.K; if (!K.tank) return; const s = this.driver, w = a.copy(this.aim).sub(b.copy(K.ring).add(c.set(0, K.trunnion.y, 0)).applyMatrix4(this.hull)).applyQuaternion(q.copy(this.q).invert()), on = !!s?.alive && w.lengthSq() > 4; this.off = on ? wrap(Math.atan2(-w.x, -w.z) - this.ty) : 9;
-    const want = on ? clamp(this.off * 7, -K.lay, K.lay) : 0; this.whirl = damp(this.whirl || 0, want, 14, dt); this.ty = wrap(this.ty + this.whirl * dt); const up = on ? clamp(Math.atan2(w.y, Math.hypot(w.x, w.z)), K.tilt[0], K.tilt[1]) : 0; this.tp += clamp(up - this.tp, -0.55 * dt, 0.55 * dt); this.aimed = on && Math.abs(this.off) < 0.03 && Math.abs(up - this.tp) < 0.03;
+    const want = on ? clamp(this.off * 7, -K.lay, K.lay) : 0; this.whirl = damp(this.whirl || 0, want, 14, dt); this.ty = wrap(this.ty + this.whirl * dt); const up = on ? clamp(Math.atan2(w.y, Math.hypot(w.x, w.z)), K.tilt[0], K.tilt[1]) : 0; this.tp += clamp(up - this.tp, -(K.elev || 0.55) * dt, (K.elev || 0.55) * dt); this.aimed = on && Math.abs(this.off) < 0.03 && Math.abs(up - this.tp) < 0.03;
   }
   shoot(dt) {
     const K = this.K, I = this.I, s = this.driver, on = this.fleet.on; if (this.cannon) {

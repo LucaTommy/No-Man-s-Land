@@ -66,8 +66,9 @@ export class WarWorld extends World {
   }
   /** A missile turns after the plane it is locked on, as hard as it can. Flares fool it most of the time. */
   home(b, dt) {
-    const T = b.seek, D = b.D; if (!T.shown) { b.seek = null; return; } if (T.flareT > T.M.now && b.seen !== T.flareT) { b.seen = T.flareT; if (Math.random() < 0.8) { b.seek = null; return; } }
-    const sp = b.v.length(); a.copy(T.pos).addScaledVector(T.vel, Math.min(1.5, b.p.distanceTo(T.pos) / sp) * 0.7).sub(b.p); const l = a.length(); if (b.p.distanceTo(T.pos) < 4.5) { b.hit_ = T; return; }
+    const T = b.seek, D = b.D, air = T.K.air; if (air ? !T.shown : !T.live) { b.seek = null; return; } if (T.flareT > T.M.now && b.seen !== T.flareT) { b.seen = T.flareT; if (Math.random() < 0.8) { b.seek = null; return; } }       // flares, or a tank's smoke
+    const sp = b.v.length(), up = air ? 0 : 1.2; if (!air && !b.warned && b.p.distanceTo(T.pos) < 90) { b.warned = true; if (!T.driver?.human && Math.random() < 0.55) T.veil(); }
+    a.copy(T.pos).addScaledVector(T.vel, Math.min(1.5, b.p.distanceTo(T.pos) / sp) * 0.7).sub(b.p); a.y += up; const l = a.length(); if (l < (air ? 4.5 : 3)) { b.hit_ = T; return; }
     a.divideScalar(l); u.copy(b.v).divideScalar(sp); const ang = Math.acos(clamp(u.dot(a), -1, 1)); if (ang > 1e-4) u.lerp(a, Math.min(1, (D.agile * dt) / ang)).normalize(); b.v.copy(u).multiplyScalar(sp);
   }
   /** Whose vehicle: the army sitting in it, or the one it was built for. */

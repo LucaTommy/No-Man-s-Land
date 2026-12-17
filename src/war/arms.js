@@ -31,11 +31,13 @@ export const RACKS = {
 // Today's air war. seek: it steers itself at the plane it was locked on; flares make it lose its way.
 Object.assign(ARMS, {
   gau25: { ...WING, id: 'gau25', name: '25 mm cannon', rpm: 900, mag: 180, load: 3.4, dmg: 40, air: 19, speed: 420 },
-  chin30: { ...WING, id: 'chin30', name: '30 mm chin gun', rpm: 420, mag: 120, load: 4, dmg: 55, air: 22, speed: 330, blast: [1.6, 45], crater: 'rocket', heavy: true, flash: 1.3 },
+  chin30: { ...WING, id: 'chin30', name: '30 mm chin gun', rpm: 300, mag: 90, load: 5, dmg: 30, air: 16, speed: 330, spread: 1.4, blast: [1.2, 22], crater: 'rocket', heavy: true, flash: 1.3 },
+  mini: { ...WING, id: 'mini', name: 'Minigun', rpm: 1500, mag: 300, load: 5, dmg: 13, air: 7, speed: 360, spread: 1.6 },
 });
 Object.assign(RACKS, {
   aam: { id: 'aam', name: 'Missiles', n: 4, gap: 0.8, load: 18, speed: 115, rocket: true, seek: true, agile: 2.4, dmg: 520, air: 520, blast: [5, 220], crater: 'rocket', heavy: true, flash: 1.6 },
-  hydra: { id: 'hydra', name: 'Rockets', n: 14, pair: 2, gap: 0.22, load: 14, speed: 115, rocket: true, dmg: 280, blast: [4.2, 160], crater: 'rocket', heavy: true, flash: 1.2 },
+  hydra: { id: 'hydra', name: 'Rockets', n: 8, pair: 2, gap: 0.3, load: 22, speed: 115, rocket: true, dmg: 220, blast: [3.6, 120], crater: 'rocket', heavy: true, flash: 1.2 },
+  pods: { id: 'pods', name: 'Rockets', n: 6, pair: 2, gap: 0.3, load: 20, speed: 110, rocket: true, dmg: 160, blast: [3, 90], crater: 'rocket', heavy: true, flash: 1 },
   flares: { id: 'flares', name: 'Flares', n: 3, gap: 1.5, load: 16 },
 });
 export const rackName = (id) => Object.values(RACKS).find((r) => r.id === id)?.name.replace(/s$/, '');
@@ -44,6 +46,7 @@ Object.assign(ARMS, {
   kodiak120: { id: 'kodiak120', name: '120 mm cannon', cls: 'Cannon', speed: 300, dmg: 420, blast: [6.8, 270], crater: 'shell', load: 5.5, carry: 32, kick: 1.2, heavy: true, flash: 3.2 },
   ac30: { id: 'ac30', name: '30 mm autocannon', cls: 'Cannon', mode: 'auto', rpm: 220, mag: 20, speed: 320, dmg: 95, blast: [2.6, 80], crater: 'rocket', load: 4.5, carry: 200, kick: 0.22, heavy: true, flash: 1.6 },
   coax762: { ...MG, id: 'coax762', name: 'Coaxial gun', rpm: 750, mag: 100, carry: 800, load: 3.4, dmg: 26, speed: 300, falloff: 60, spread: 0.5 },
+  twin35: { ...MG, id: 'twin35', name: 'Twin 35 mm', mode: 'auto', rpm: 550, mag: 40, carry: 640, load: 4, dmg: 50, air: 30, speed: 400, falloff: 260, spread: 0.4, flash: 1.8, puff: true, light: true, kick: 0.08 },
   hmg50: { ...MG, id: 'hmg50', name: 'Heavy machine gun', rpm: 520, mag: 80, carry: 560, load: 4, dmg: 44, speed: 320, falloff: 75, spread: 0.45 },
 });
 ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };

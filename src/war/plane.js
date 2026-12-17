@@ -37,15 +37,22 @@ Object.assign(KINDS, {
 const CHUTE = { id: 'chute', model: 'Chute', name: 'Parachute', team: -1, air: true, chute: true, hp: 1e9, wide: 0.3, long: 0.3, tall: 1.2, face: [1, 1, 1], seats: [{ name: 'Parachute', role: 'ride', sit: true, at: V(0, 0, 0), tilt: [-0.95, 0.6] }] };
 // Today's: a jet and an attack helicopter for each army (the helicopter in Iron Pact paint for them). flares: G throws them.
 const JET = { air: true, jet: true, job: 'fighter', about: 'Jet fighter', cruise: 52, fast: 72, slow: 34, turn: 1.6, agile: 5.5, bank: 1.2, high: 32, low: 15, climb: 18, dive: 30, back_in: 50, guns: 'gau25', load: RACKS.aam, flares: true };
-const HELI = { model: 'Hornet', name: 'Hornet', air: true, heli: true, job: 'attack', about: 'Attack helicopter', hp: 640, wide: 1.1, long: 6.9, span: 3, fast: 24, cruise: 24, slow: 10, turn: 1.5, agile: 3.5, bank: 0.5, high: 17, low: 8, climb: 7, dive: 9, back_in: 55,
+const HELI = { model: 'Hornet', name: 'Hornet', air: true, heli: true, job: 'attack', about: 'Attack helicopter', hp: 480, wide: 1.1, long: 6.9, span: 3, fast: 24, cruise: 24, slow: 10, turn: 1.5, agile: 3.5, bank: 0.5, high: 17, low: 8, climb: 7, dive: 9, back_in: 55,
   guns: 'chin30', swing: 1.1, muzzles: [V(0, -1.25, -5)], load: RACKS.hydra, racks: [V(-2.3, -0.6, -1.6), V(2.3, -0.6, -1.6)], engines: [V(-0.7, 0.9, 0.4), V(0.7, 0.9, 0.4)], rotor: V(0, 1.67, -1.99), blade: 6.87, flares: true,
   seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, -2.6) }, { name: 'Gunner', role: 'ride', shut: true, at: V(0, 0.2, -3.8) }] };
 Object.assign(KINDS, {
   krait: { ...JET, id: 'krait', model: 'Krait', name: 'Krait', team: 0, hp: 420, wide: 1, long: 6, span: 4.15, muzzles: [V(0.6, 0.2, -3.6)], racks: [V(-2.6, -0.4, 0.4), V(2.6, -0.4, 0.4)], engines: [V(-0.6, 0, 6)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.4, -2.5) }] },
   viper: { ...JET, id: 'viper', model: 'Viper', name: 'Viper', team: 1, hp: 450, wide: 1.1, long: 7.5, span: 5.25, muzzles: [V(-0.6, 0.3, -4)], racks: [V(-3, -0.6, 0), V(3, -0.6, 0)], engines: [V(0, 0, 7.2)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.5, -3.2) }] },
   hornet_0: { ...HELI, id: 'hornet_0', team: 0, dye: [0.1, 0.1, 0.095] }, hornet_1: { ...HELI, id: 'hornet_1', team: 1 },
+  wraith: { ...JET, id: 'wraith', model: 'Wraith', name: 'Wraith', about: 'Stealth attack jet', job: 'attack', team: 0, hp: 470, wide: 1.6, long: 6.3, span: 6.5, cruise: 48, fast: 66, turn: 1.4, agile: 4.6, muzzles: [V(0, -0.3, -4)], racks: [V(-1.5, -0.6, 0), V(1.5, -0.6, 0)], engines: [V(0, 0.2, 5.8)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.5, -2.5) }] },
+  falcon: { ...JET, id: 'falcon', model: 'Falcon', name: 'Falcon', about: 'Strike jet', job: 'attack', team: 1, hp: 460, wide: 1.1, long: 8, span: 6.3, cruise: 48, fast: 68, turn: 1.45, agile: 4.8, muzzles: [V(-0.8, 0.5, -5)], racks: [V(-4, -0.6, 0.5), V(4, -0.6, 0.5)], engines: [V(0, 0, 7.8)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.6, -3.5) }] },
+  wasp_0: { ...HELI, id: 'wasp_0', model: 'Wasp', name: 'Wasp', about: 'Scout helicopter, room for two', team: 0, hp: 300, long: 5.5, span: 2, fast: 31, cruise: 31, turn: 1.9, agile: 4.5, high: 15, guns: 'mini', swing: 0.9, muzzles: [V(-1.1, -0.6, -0.5), V(1.1, -0.6, -0.5)], load: RACKS.pods, racks: [V(-1.1, -0.6, -0.3), V(1.1, -0.6, -0.3)], engines: [V(0, 0.9, 1.5)], rotor: V(0.17, 1.7, 1.97), blade: 3.59,
+    seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, -1.2) }, { name: 'Passenger', role: 'ride', shut: true, at: V(-0.4, 0.2, 0) }, { name: 'Passenger', role: 'ride', shut: true, at: V(0.4, 0.2, 0) }] },
 });
-const SQUADRON = MODERN ? [['krait', 'krait', 'hornet_0', 'hornet_0'], ['viper', 'viper', 'hornet_1', 'hornet_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']];
+Object.assign(KINDS, { wasp_1: { ...KINDS.wasp_0, id: 'wasp_1', team: 1 } });
+Object.assign(KINDS, {
+});
+const SQUADRON = MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 'falcon', 'hornet_1', 'wasp_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']];
 const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
 
 /** Bombs, rockets, heavy shells: so many on board, and some time after the last one the racks are full again. */
@@ -129,7 +136,10 @@ export class Plane extends Motor {
     const on = this.fleet.on; R.shot(); s.fired = this.fired = this.M.now; this.lock = D.seek ? this.find() : null; if (D.bomb) { on.bomb?.(this, s, b.set(D.n > 1 ? rand(-0.7, 0.7) : 0, -1.1, 0).applyMatrix4(this.hull).clone(), D); return; } const pair = D.pair || 1; for (let i = 0; i < pair; i++) { const f = b.copy(this.K.racks[this.k++ % this.K.racks.length]).applyMatrix4(this.hull), d = c.copy(this.nose).sub(f).normalize(); on.heavy?.(this, s, f.clone(), d.clone(), D, this.nose); } this.dip = 0.4; if (D.kick) this.v -= D.kick;
   }
   /** What a missile would go for: the enemy aircraft closest to straight ahead. */
-  find() { const T = this.driver?.team ?? this.home; let best = null, bs = 0.6; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o === this || o.side !== 1 - T) continue; a.copy(o.pos).sub(this.pos); const l = a.length(); if (l > 330 || l < 12) continue; const k = Math.acos(clamp(a.dot(this.front) / l, -1, 1)); if (k < bs) { bs = k; best = o; } } return best; }
+  find() {
+    const T = this.driver?.team ?? this.home; let best = null, bs = 0.6; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o === this || o.side !== 1 - T) continue; a.copy(o.pos).sub(this.pos); const l = a.length(); if (l > 330 || l < 12) continue; const k = Math.acos(clamp(a.dot(this.front) / l, -1, 1)); if (k < bs) { bs = k; best = o; } } if (best) return best;
+    bs = 26; for (const o of this.fleet.list) { if (o.K.air || !o.live || o.side !== 1 - T) continue; const d = Math.hypot(o.pos.x - this.aim.x, o.pos.z - this.aim.z); if (d < bs) { bs = d; best = o; } } return best;      // else the enemy vehicle nearest the cross
+  }
   stock() { this.flare?.fill(); this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); }
 
   // --- damage ----------------------------------------------------------------------------------------------------------------------

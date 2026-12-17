@@ -48,7 +48,7 @@ export class Pilot extends Crew {
     const on = Math.abs(wrap(I.way - m.yaw)) < 0.15; this.dry = on && l < 120 ? 0 : this.dry + dt; if (m.rack.D.seek && on && l > 40 && l < 240 && m.rack.ready && Math.random() < dt * (0.2 + 0.35 * d.skill)) I.mg = true; if (this.dry > 8) { this.dry = 0; this.away(rand(1.6, 2.8)); return; } if (on && l < 115 && this.calm < 0) { if (this.burst(dt)) this.fire(d, e, dt); }
   }
   burst(dt) { if ((this.pull = (this.pull || 0) - dt) > 0) return true; if (this.pull < -rand(0.25, 0.8)) this.pull = rand(0.5, 1.3); return false; }
-  fire(d, e, dt) { const m = this.m; m.I.fire = true; if (!m.far || (this.dice_ = (this.dice_ || 0) - dt) > 0) return; this.dice_ = 0.35; if (Math.random() > 0.2 + 0.35 * d.skill) return; if (e.K) e.K.tank ? 0 : e.hurt(e.K.air ? rand(16, 40) : rand(15, 35), d, { id: m.K.guns }); else m.M.hurt(e, rand(30, 80), d, { id: m.K.guns, zone: 'body' }); }
+  fire(d, e, dt) { const m = this.m; m.I.fire = true; if (!m.far || (this.dice_ = (this.dice_ || 0) - dt) > 0) return; this.dice_ = m.K.heli ? 0.8 : 0.35; if (Math.random() > 0.2 + 0.35 * d.skill) return; if (e.K) e.K.tank ? 0 : e.hurt(e.K.air ? rand(16, 40) : rand(15, 35), d, { id: m.K.guns }); else m.M.hurt(e, rand(30, 80), d, { id: m.K.guns, zone: 'body' }); }
 
   strafe(d, dt) {
     const m = this.m, I = m.I, e = this.spot, K = m.K, R = m.rack; if (this.dodge > this.now) return this.evade(d); if (!e) return this.patrol(d); const l = flat(e.pos, m.pos); this.head(e.pos); const off = Math.abs(wrap(I.way - m.yaw)); I.low = this.low && l < 190 && l > 40;
@@ -79,8 +79,8 @@ export class Rotor extends Pilot {
     const m = this.m, I = m.I, e = this.spot; if (!e || (e.K ? !e.live : !e.alive)) { this.spot = null; return this.patrol(d); } const l = flat(e.pos, m.pos), want = e.K?.tank ? 100 : 75, dx = e.pos.x - m.pos.x, dz = e.pos.z - m.pos.z;
     this.head(e.pos); const k = l > want + 15 ? 1 : l < want - 25 ? -0.7 : 0; I.mx = (dx / l) * k - (dz / l) * this.orbit * 0.5; I.mz = (dz / l) * k + (dx / l) * this.orbit * 0.5; I.low = !e.K && l < 140;
     if ((this.flip_ = (this.flip_ ?? rand(3, 7)) - dt) < 0) { this.flip_ = rand(3, 7); this.orbit = -this.orbit; }
-    m.aim.copy(e.pos).addScaledVector(e.vel || u.set(0, 0, 0), l / 330).add(this.error(d, l, e)); m.aim.y = e.pos.y + 0.8; const off = Math.abs(wrap(I.way - m.yaw));
-    if (off < 0.6 && l < 170 && this.calm < 0 && this.burst(dt) && !e.K?.tank) this.fire(d, e, dt);
+    m.aim.copy(e.pos).addScaledVector(e.vel || u.set(0, 0, 0), l / 330).addScaledVector(this.error(d, l, e), 1.8); m.aim.y = e.pos.y + 0.8; const off = Math.abs(wrap(I.way - m.yaw));
+    if (off < 0.45 && l < 150 && this.calm < 0 && this.burst(dt) && !e.K?.tank) this.fire(d, e, dt);
     if (e.K && off < 0.1 && l < 170 && l > 30 && m.rack.ready && (this.beat -= dt) < 0) { this.beat = rand(0.2, 0.9); I.mg = true; if (m.far && Math.random() < 0.3 + 0.3 * d.skill) e.struck(u.copy(e.pos).sub(m.pos).normalize(), m.K.load, d); }
   }
 }

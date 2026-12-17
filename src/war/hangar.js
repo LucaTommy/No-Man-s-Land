@@ -18,13 +18,15 @@ function skin(U) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 hPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nhPos=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 hPos; uniform float burn,veil; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
+    varying vec3 hPos; uniform float burn,veil,grime; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
     { if(veil>.01 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<veil) discard;
       vec3 base=diffuseColor.rgb; float n=n2(hPos.xz*2.7+hPos.y*3.)*.6+n2(hPos.xz*9.)*.4, p=n2(hPos.xz*.42+7.3)*.7+n2(hPos.xz*.95)*.3, cut=smoothstep(.49,.53,p);
       float lw=1.-smoothstep(.0,.02,distance(base,vec3(.1,.128,.108))), od=1.-smoothstep(.0,.02,distance(base,vec3(.118,.112,.048)));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.048,.062,.05),cut*lw); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.075,.032),cut*od);
-      diffuseColor.rgb*=1.28+.3*(n-.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.72+.28*n)); }`);
+      diffuseColor.rgb*=mix(1.28,.9,grime)+.3*(n-.5);
+      if(grime>0.){ float sp=n2(hPos.xz*19.+hPos.y*13.)*.55+n2(hPos.xz*47.+hPos.y*31.)*.45, streak=n2(vec2(hPos.x*9.,hPos.z*.9+hPos.y*3.)), soot=smoothstep(.2,.9,hPos.z/9.)*smoothstep(.4,.8,n2(hPos.xz*1.3+4.)), chip=smoothstep(.84,.9,n2(hPos.xz*40.+hPos.y*29.+3.));
+        diffuseColor.rgb*=1.-(smoothstep(.4,.95,sp)*.28+streak*.2+soot*.45); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.14,.11),smoothstep(.55,.85,n2(hPos.xz*2.2+9.))*.3); diffuseColor.rgb+=chip*.04; } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.72+.28*n)); }`);
   }; mat.customProgramCacheKey = () => 'hangar'; return mat;
 }
 /** A propeller at full speed is a shimmer. */
@@ -32,7 +34,7 @@ const disc = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fal
 
 export class Flyer {
   constructor(garage, v) {
-    Object.assign(this, { garage, v }); const K = v.K, F = K.dye ? dyed(garage, K.dye) : garage.parts; this.U = { burn: { value: 0 }, veil: { value: 0 } }; const mat = skin(this.U), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
+    Object.assign(this, { garage, v }); const K = v.K, F = K.dye ? dyed(garage, K.dye) : garage.parts; this.U = { burn: { value: 0 }, veil: { value: 0 }, grime: { value: K.jet || K.heli ? 1 : 0 } }; const mat = skin(this.U); if (K.jet || K.heli) { mat.roughness = 0.82; mat.metalness = 0.08; } const mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
     this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${K.model}_Hull`]); this.blur = disc(); const g = F[`${K.model}_Prop`], spinner = () => { const d = new THREE.Mesh(garage.ring, this.blur); d.matrixAutoUpdate = false; d.frustumCulled = false; d.renderOrder = 4; this.root.add(d); return d; }; if (g) g.computeBoundingBox(); this.props = g ? K.engines.map((p) => ({ p, m: mesh(g), d: spinner(), r: g.boundingBox.max.y })) : [];
     if (F[`${K.model}_Rotor`]) { this.rotor = mesh(F[`${K.model}_Rotor`]); this.disc = spinner(); }
     this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null)); this.domes = K.seats.map((s, i) => (s.gun && !/Belly|Tail|Rear/.test(s.name) ? mesh(F.Dome) : null)); this.bombs = K.bomb ? mesh(F[K.team ? 'Bomb_Us' : 'Bomb_Ge']) : null; this.spin = 0; this.fume = this.fire = 0; this.riders = [];
@@ -53,7 +55,7 @@ export class Flyer {
     const at = (z = 0) => { const E = pick(K.engines); return V(E.x + rand(-0.3, 0.3), E.y + rand(0, 0.5), E.z + 1.4 + z).applyMatrix4(H); }, hurt = v.health, smoke = down ? clamp01((30 - v.t) / 10) * 0.8 : fall ? 1 : hurt < 0.55 ? (0.6 - hurt) * 1.5 : 0, fire = fall ? 1 : down ? clamp01((24 - v.t) / 8) : v.burning ? 0.6 : 0;
     this.fume += dt * smoke * (down ? 14 : 46); while (this.fume > 1) { this.fume--; const k = v.burning || fall || down ? 0.06 : 0.34, p = at(down ? rand(-1, 2) : 0); P.add({ p, v: down ? V(rand(0.1, 0.6), rand(1.2, 2.6), rand(-0.2, 0.3)) : a.copy(v.vel).multiplyScalar(0.12).add(b.set(rand(-0.7, 0.7), rand(-0.4, 0.9), rand(-0.7, 0.7))).clone(), life: down ? rand(1.8, 4.5) : rand(1.3, 3.2), size: [0.45, rand(1.4, down ? 4 : 3)], col: [k, k * 0.95, k * 0.9], alpha: 0.2 + 0.24 * Math.min(1, smoke), spr: SMOKE(), drag: 0.8, spin: rand(-0.6, 0.6), fadeIn: 0.05 }); }
     if (fire && Math.random() < dt * 60 * fire) { const p = at(down ? rand(-1, 2) : rand(0, 1.5)); P.add({ p, v: down ? V(rand(-0.2, 0.3), rand(1, 2.2), rand(-0.2, 0.2)) : v.vel.clone().multiplyScalar(0.55), life: rand(0.25, 0.6), size: [rand(0.9, 1.6), 0.3], col: pick([[2.2, 0.7, 0.08], [2.8, 1.2, 0.2], [1.3, 0.25, 0.03]]), spr: 8 + (Math.random() < 0.5 ? 1 : 0), add: 0.35, alpha: 0.95, spin: rand(-3, 3) }); }
-    if (K.jet && v.live && !fall) for (const E of K.engines) P.add({ p: a.set(E.x, E.y, E.z + 0.3).applyMatrix4(H).clone(), v: v.vel.clone().multiplyScalar(0.85), life: 0.06, size: [v.I.gas > 0 ? 0.9 : 0.5, 0.3], col: v.I.gas > 0 ? [5, 2.4, 0.9] : [2.2, 1.3, 0.8], alpha: 0.9, add: 1, spr: 18 });
+    if (K.jet && v.live && !fall && v.I.gas > 0) for (const E of K.engines) P.add({ p: a.set(E.x, E.y, E.z + 0.3).applyMatrix4(H).clone(), v: v.vel.clone().multiplyScalar(0.85), life: 0.05, size: [0.6, 0.25], col: [2.4, 1.3, 0.55], alpha: 0.6, add: 1, spr: 18 });
     if (v.live && v.I.gas > 0 && Math.random() < dt * 9) P.add({ p: at(), v: v.vel.clone().multiplyScalar(0.3), life: 0.5, size: [0.15, 0.5], col: [0.3, 0.3, 0.3], alpha: 0.13, spr: SMOKE() });
   }
 }
