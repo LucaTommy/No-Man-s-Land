@@ -79,7 +79,7 @@ export class WarWorld extends World {
     this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id }); this.direct = null; if (p.y < -0.4) for (let i = 0; i < 6; i++) this.splash(p); return false;
   }
   /** A bullet against steel or sheet metal. */
-  clang(b, d, hit, drop) { const m = hit.motor; this.fx.hitWall(hit.point, hit.normal, d, 0.7, true); this.audio.play(m.K.tank ? 'ricochet_small' : 'impact_metal', { at: hit.point, vol: 0.7 }); if (!this.foe(m, b.by)) return; const n = m.struck(d, { ...b.D, dmg: b.D.dmg * drop }, this.who(b.by)); if (b.by.isPlayer && n) this.hooks.hit?.(hit.point, n, 'motor', !m.live); }
+  clang(b, d, hit, drop) { const m = hit.motor; this.fx.hitWall(hit.point, hit.normal, d, 0.7, true); this.audio.play(m.K.tank ? 'ricochet_small' : 'impact_metal', { at: hit.point, vol: 0.7 }); if (!this.foe(m, b.by)) return; const n = m.struck(d, { ...b.D, dmg: b.D.dmg * drop }, this.who(b.by)); if (b.by.person && n) this.told(b.by, hit.point, n, 'motor', !m.live); }
   /** Shells of an anti-aircraft gun burst when they come close enough: a black cloud that hangs in the sky. */
   fuse(b, head, d, go, hit) {
     let near = hit.motor?.K.air ? hit.motor : null, k = near ? go : 0; if (!near) for (const m of this.planes || []) { if (!m.shown || m.side === b.by.team || m.rolling) continue; a.copy(m.pos).sub(b.p); const s = clamp(a.dot(d), 0, go), q = a.addScaledVector(d, -s).length(); if (q < 4.2 && s < go) { near = m; k = s; break; } } const old = b.t > 0.62 && hit.kind === 'none' && b.p.y > terrain.base(clamp(b.p.x, 2 - HX, HX - 2), clamp(b.p.z, 2 - HZ, HZ - 2)) + 12; if (!near && !old) return false;

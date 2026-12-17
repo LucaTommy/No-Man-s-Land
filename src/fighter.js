@@ -167,14 +167,18 @@ export class Fighter {
     }
     if (scored) this.stats.hits++;
 
-    const c = D.recoil, soft = lerp(1, 0.75, this.ads) * (this.prone ? 0.55 : this.crouching ? 0.8 : 1) * (this.braced ? 0.35 : 1);
+    this.kick();
+  }
+  /** What a shot does to the body and the gun. */
+  kick() {
+    const D = this.def, g = this.gun, fx = this.fx, c = D.recoil, soft = lerp(1, 0.75, this.ads) * (this.prone ? 0.55 : this.crouching ? 0.8 : 1) * (this.braced ? 0.35 : 1);
     this.back.v += c.back * 34 * soft; this.up.v += c.up * RAD * 30 * soft; this.body.v += Math.min(0.12, c.back * 1.5) * 18;
     this.side.v += rand(-1, 1) * c.side * RAD * 30; this.rollS.v += rand(-1, 1) * c.side * RAD * 34;
     this.bloom = Math.min(2.4, this.bloom + D.bloom * 1.3);
     if (this.isPlayer) fx.shake = Math.min(0.8, fx.shake + c.cam * 0.07);
     if (D.cycle) { if (g.ammo > 0) this.cycle = { c: CYCLES[D.cycle], t: 0, ej: false, snd: 0 }; else g.needCycle = true; }
     else if (D.shell) this.eject();
-    if (D.projectile) { g.loaded = false; g.part('Warhead').node.visible = false; fx.backblast(V(0, 0.035, 0.7).applyMatrix4(g.group.matrixWorld), fwd.negate()); }
+    if (D.projectile) { g.loaded = false; g.part('Warhead').node.visible = false; fx.backblast(V(0, 0.035, 0.7).applyMatrix4(g.group.matrixWorld), V(0, 0, 1).applyQuaternion(g.group.quaternion)); }
   }
 
   eject() {
@@ -203,7 +207,7 @@ export class Fighter {
 
   // --- damage ---------------------------------------------------------------------------------------
   hurt(n, dir, at, by, blast = null) {
-    if (this.dead) return;
+    if (this.dead || this.world.ghost) return;                  // ghost: the war is worked out on another computer, this one only shows it
     n *= this.hurtMul; this.soaked = 0;
     if (this.armour > 0 && !['head', 'fire', 'back'].includes(this.cause?.zone)) {                       // plates take most of a bullet but only a third of a blast, one after the other; heads and fire go past them
       const a = Math.min(this.armour, n * (this.cause?.zone === 'blast' ? 0.35 : 0.75)), was = Math.ceil(this.armour / PLATE); this.armour -= a; n -= a; this.soaked = a; if (this.armour < 0.5) this.armour = 0; if (Math.ceil(this.armour / PLATE) < was) { this.broke = this.world.time; this.audio.play('plate_break', { at: this.ear }); }
@@ -219,6 +223,7 @@ export class Fighter {
     if (k > 0.18) { this.stun = Math.max(this.stun, this.person ? 0.2 + 0.8 * k : 0.7 + 1.9 * k); this.action = this.cycle = null; if (!this.person) this.onStun?.(); }
   }
   die(dir, at, n, by, blast) {
+    this.blow = { dir: dir.clone(), n, blast };
     if (this.stunt?.tend) this.gun.group.visible = true; this.stunt = null; this.easing = 0;
     this.hp = 0; this.dead = true; this.action = this.cycle = this.swap = null;
     for (const k in this.props) this.props[k].visible = false; this.char.setGrip(0.35, 0.35);

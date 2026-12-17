@@ -18,7 +18,7 @@ One player's browser runs the war, as it does today. Friends open a link and tak
 - Matchmaking needs a list of open matches, which GitHub Pages cannot keep. It comes after the room code (step 3), together with a small service for that list.
 
 ## What it needs (estimates from the current code)
-- A guest receives about 25 KB a second: 64 soldiers and 26 vehicles, 15 times a second. With 7 guests the host uploads about 1.5 Mbit a second.
+- A guest receives about 35 KB a second (measured): 64 soldiers and 26 vehicles, 20 times a second. With 7 guests the host uploads about 2 Mbit a second.
 - The game logic takes 1 to 2 ms a frame, so there is room. More real soldiers have to exist at once, because each player needs the bodies around them: today 22, around one player.
 - Every map is built from fixed random numbers, so all players already get the same one. Only changes (craters, broken walls) have to be sent.
 
@@ -31,9 +31,12 @@ One player's browser runs the war, as it does today. Friends open a link and tak
 1. **Several humans in one war. BUILT, 17 December.** No network yet: a second, scripted human fights far away from you. Nothing may look different for you.
    How it works: `src/war/hands.js` is what a person does (walk, shoot, throw, help, drive), without camera or screen. `player.js` adds your camera and mouse. `people.js` has `Guest`: the same hands, with keys from somewhere else and a list of messages for their screen. In `main.js`, `invite(name, army, squad)`, `land(guest, place)` and `dismiss(guest)`. The match knows all places people look at (`eyes`), and 12 more bodies are allowed for every guest.
    Measured with 7 scripted guests all over the map: 3 ms a tick on average, 18.5 ms at worst (alone: 1.1 and 15.6).
-2. **Two windows on one laptop.** The second window joins the first: walking, shooting, dying, reviving.
+2. **Two windows on one laptop. BUILT, 17 December, waiting for the test.** Open `war.html`, choose a country and deploy, then open `war.html?join` in a second window of the same browser and keep both visible. The second window lands in your squad.
+   How it works: `src/net/rtc.js` is the connection (no outside service yet), `host.js` runs in the first window and sends what happens, `guest.js` runs in the second one: it sends keys and shows the war a tenth of a second late, only its own soldier moves at once. `wire.js` packs the messages. The host decides hits, damage and everything else.
+   Already in, ahead of step 4: vehicles, planes, grenades, craters, flags, squad orders, changing sides, new rounds.
+   Measured: about 35 KB a second to each guest, 2 to 4 ms a tick for the host. Also tried with 40 ms delay and 5 % of the quick messages lost.
 3. **A link for a friend.** "Play with friends", a room code, names, choosing a squad; a bot steps aside, and takes over again when someone leaves.
-4. **The whole war for guests.** Tanks, planes, grenades, craters, flags, squad orders, the big map.
+4. **The whole war for guests** (mostly built with step 2, to be checked by playing). Tanks, planes, grenades, craters, flags, squad orders, the big map.
 5. **Feel.** Your own steps and shots react at once, others move smoothly, tested with a slow and lossy connection.
 6. **Later: a server that is always on,** for strangers and for matches that go on when the host leaves. The game already runs without a screen in our tests, so the same code can be used.
 

@@ -49,7 +49,7 @@ class Props {
       m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 2; m.matrixAutoUpdate = false; const a = list[0], cx = Math.floor(a.x / 64), cz = Math.floor(a.z / 64), k = `${cx},${cz}`; let C = this.cells.get(k); if (!C) { C = { x: cx * 64 + 32, z: cz * 64 + 32, on: false, g: new THREE.Group() }; C.g.matrixAutoUpdate = false; this.cells.set(k, C); } C.g.add(m);
     }
     this.scene = scene;
-    this.still = this.all.length; this.falling = [];
+    this.still = this.all.length; this.falling = []; this.fell = [];              // fell: everything that came down this round, for whoever joins later
   }
   /** Only the squares around the camera are part of the scene; with thousands of pieces, even skipping the rest takes time. */
   around(p, reach) { const r = reach + 24; for (const C of this.cells.values()) { const on = Math.hypot(Math.max(0, Math.abs(p.x - C.x) - 32), Math.max(0, Math.abs(p.z - C.z) - 32)) < r; if (on !== C.on) { C.on = on; if (on) this.scene.add(C.g); else this.scene.remove(C.g); } } }
@@ -62,13 +62,13 @@ class Props {
   blast(x, z, r, power, shatter) {
     this.near(x, z, r + 2.5, (P) => {
       const K = this.kinds[P.name], d = Math.max(0, Math.hypot(P.x - x, P.z - z) - (P.tree ? 0.3 : Math.max(K.w, K.d) * P.sx * 0.4)); if (P.down || d > r || P.hp > power * (1 - (d / r) * 0.6)) return;
-      if (P.b) { P.b.on = false; this.field.stamp(P.b); P.b.on = false; } if (P.tree) { P.down = true; this.falling.push({ P, t: 0, dir: Math.atan2(P.x - x, P.z - z) }); } else { P.gone = true; this.set(P); shatter?.(P, K); }
+      if (P.b) { P.b.on = false; this.field.stamp(P.b); P.b.on = false; } this.fell.push(this.all.indexOf(P)); if (P.tree) { P.down = true; this.falling.push({ P, t: 0, dir: Math.atan2(P.x - x, P.z - z) }); } else { P.gone = true; this.set(P); shatter?.(P, K); }
     });
   }
   /** Run over: a tree falls the way the vehicle goes, the rest is crushed. */
-  flatten(P, fx, fz) { if (P.gone || P.down) return null; if (P.b) { P.b.on = false; this.field.stamp(P.b); } if (P.tree) { P.down = true; this.falling.push({ P, t: 0.5, dir: Math.atan2(fx, fz) }); } else { P.gone = true; this.set(P); } return this.kinds[P.name]; }
+  flatten(P, fx, fz) { if (P.gone || P.down) return null; this.fell.push(this.all.indexOf(P)); if (P.b) { P.b.on = false; this.field.stamp(P.b); } if (P.tree) { P.down = true; this.falling.push({ P, t: 0.5, dir: Math.atan2(fx, fz) }); } else { P.gone = true; this.set(P); } return this.kinds[P.name]; }
   update(dt) { this.falling = this.falling.filter((f) => { f.t += dt; const u = Math.min(1, f.t / 1.5), lean = (Math.PI / 2 - 0.06) * u * u * u + (u >= 1 ? 0 : 0.06 * Math.sin(f.t * 9) * (1 - u)); this.set(f.P, lean, f.dir); return u < 1; }); }
-  reset() { for (const P of this.all) if (P.gone || P.down) { P.gone = P.down = false; if (P.b) { P.b.on = true; this.field.stamp(P.b); } this.set(P); } this.falling.length = 0; }
+  reset() { this.fell = []; for (const P of this.all) if (P.gone || P.down) { P.gone = P.down = false; if (P.b) { P.b.on = true; this.field.stamp(P.b); } this.set(P); } this.falling.length = 0; }
 }
 Props.q = new THREE.Quaternion(); Props.q2 = new THREE.Quaternion(); Props.up = V(0, 1, 0); Props.ax = V(); Props.o = new THREE.Matrix4(); Props.p = V(); Props.s = V();
 

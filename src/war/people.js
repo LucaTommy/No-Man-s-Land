@@ -21,7 +21,7 @@ const post = (mail, kind) => new Proxy({}, { get: (_, name) => (...a) => { mail.
 export class Guest {
   constructor(world, name, fighter) {
     this.name = name; this.s = null; this.f = fighter; this.hands = new Hands(world, fighter); this.input = new Keys(); this.mail = []; this.hud = post(this.mail, 'hud'); this.audio = post(this.mail, 'audio');
-    this.tally = {}; this.dead = this.gone = this.wait = 0; this.death = this.lastBy = null; this.lastGun = ''; this.calling = false; this.view = V(); this.off = 60; this.aspect = 16 / 9;
+    this.tally = {}; this.dead = this.gone = this.wait = 0; this.death = this.lastBy = null; this.lastGun = ''; this.calling = false; this.view = V(); this.feed = this.settle = null; this.off = 60; this.aspect = 16 / 9;
     fighter.onHurt = (n, dir) => { this.hud.hurt(dir, n); this.audio.play('hurt'); if (this.s) this.s.hot = this.s.match.now; };
   }
   /** On their screen, or right next to them. */
@@ -31,5 +31,5 @@ export class Guest {
   }
   /** Where they point: at somebody, or at a place. */
   point(at, target = null, mark = null) { const h = this.hands; h.cursor.copy(at); h.ground.copy(at); h.sky.copy(at); h.target = target; h.mark = mark; }
-  update(dt, war) { const h = this.hands, v = this.s.ride; h.shoot = this.input.fire; h.act(dt, this.input, war); this.off = v?.K.air && !v.K.chute ? 112 : 60; this.view.copy(this.s.ride ? this.s.pos : this.f.pos); }
+  update(dt, war) { const h = this.hands, v = this.s.ride; h.shoot = this.input.fire; this.feed?.(dt); h.act(dt, this.input, war); this.off = v?.K.air && !v.K.chute ? 112 : 60; this.view.copy(this.s.ride ? this.s.pos : this.f.pos); this.settle?.(dt); }
 }
