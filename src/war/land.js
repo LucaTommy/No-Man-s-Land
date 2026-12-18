@@ -21,10 +21,10 @@ export function noise(x, z, seed = 0) { const i = Math.floor(x), j = Math.floor(
 /** Where people can stand above the water: a ship's deck (heights every half metre) or a plank walk (a box, sloping from one end to the
  *  other). Gathered once; `x0..z1` holds them all, so the ground away from them costs one comparison. */
 export function floors(list) { const F = { list, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (const f of list) { const r = f.grid ? Math.hypot(f.nx, f.nz) * f.step * 0.5 + 1 : Math.hypot(f.hw, f.hd); F.x0 = Math.min(F.x0, f.x - r); F.x1 = Math.max(F.x1, f.x + r); F.z0 = Math.min(F.z0, f.z - r); F.z1 = Math.max(F.z1, f.z + r); } return F; }
-function floorAt(F, x, z) {
+function floorAt(F, x, z, top = Infinity) {
   let best = -99; for (const f of F.list) { const dx = x - f.x, dz = z - f.z, u = dx * f.c - dz * f.s, v = dx * f.s + dz * f.c;
-    if (f.grid) { const i = Math.round((u * f.flip + f.nx * f.step * 0.5) / f.step), j = Math.round((v * f.flip + f.nz * f.step * 0.5) / f.step); if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) continue; const t = f.grid[j * f.nx + i]; if (t > best) best = t + f.y; }
-    else if (Math.abs(u) <= f.hw && Math.abs(v) <= f.hd) best = Math.max(best, f.y0 + (f.y1 - f.y0) * (u / f.hw + 1) * 0.5); }
+    if (f.grid) { const i = Math.round((u * f.flip + f.nx * f.step * 0.5) / f.step), j = Math.round((v * f.flip + f.nz * f.step * 0.5) / f.step); if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) continue; const t = f.grid[j * f.nx + i]; if (t > best && t + f.y <= top) best = t + f.y; }
+    else if (Math.abs(u) <= f.hw && Math.abs(v) <= f.hd) { const y = f.y0 + (f.y1 - f.y0) * (u / f.hw + 1) * 0.5; if (y <= top) best = Math.max(best, y); } }
   return best;
 }
 
@@ -45,6 +45,8 @@ export class Land {
   at(x, z) { const h = this.grid(this.h, x, z), F = this.floors; if (!F || x < F.x0 || x > F.x1 || z < F.z0 || z > F.z1) return h; const f = floorAt(F, x, z); return f > h ? f : h; }
   /** The ground itself, under any deck or pier. */
   ground(x, z) { return this.grid(this.h, x, z); }
+  /** What a keel meets: the ground, piers and decks low on the water, but not a bridge high enough to sail under. */
+  keel(x, z) { const h = this.grid(this.h, x, z), F = this.floors; if (!F || x < F.x0 || x > F.x1 || z < F.z0 || z > F.z1) return h; const f = floorAt(F, x, z, WATER + 3); return f > h ? f : h; }
   base(x, z) { return this.grid(this.h0 || this.h, x, z); }
   normal(x, z, out = V()) { const e = 0.3; return out.set(this.at(x - e, z) - this.at(x + e, z), 2 * e, this.at(x, z - e) - this.at(x, z + e)).normalize(); }
   /** Distance along a ray (unit length) to the ground, or -1. Takes long steps high up and short ones close to it. */

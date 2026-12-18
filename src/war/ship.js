@@ -58,7 +58,8 @@ export function piers(scene) {
   for (const P of MAP.piers || []) {
     const yaw = P.yaw || 0, y0 = P.y0 ?? 0.45, y1 = P.y1 ?? y0, n = Math.ceil(P.len / 0.6), slope = Math.atan2(y1 - y0, P.len);
     for (let i = 0; i < n; i++) { const u = -P.len / 2 + (i + 0.5) * (P.len / n), y = y0 + (y1 - y0) * (u / P.len + 0.5); m1.compose(a.set(u, y - 0.08, 0), q1.setFromEuler(e1.set(0, 0, slope)), b.set(P.len / n - 0.06, 0.12, P.w * (0.96 + 0.08 * Math.sin(i * 7.1)))); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
-    for (let u = -P.len / 2 + 0.3; u <= P.len / 2; u += 3.2) for (const s of [-1, 1]) { const y = y0 + (y1 - y0) * (u / P.len + 0.5); m1.compose(a.set(u, (y - 4.4) / 2, s * (P.w / 2 - 0.15)), q1.identity(), b.set(0.28, y + 4.4, 0.28)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
+    if (P.span) for (const s of [-1, 1]) { const y = (y0 + y1) / 2; m1.compose(a.set(0, y - 0.75, s * (P.w / 2 - 0.25)), q1.identity(), b.set(P.len, 1.3, 0.35)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
+    if (!P.span) for (let u = -P.len / 2 + 0.3; u <= P.len / 2; u += 3.2) for (const s of [-1, 1]) { const y = y0 + (y1 - y0) * (u / P.len + 0.5); m1.compose(a.set(u, (y - 4.4) / 2, s * (P.w / 2 - 0.15)), q1.identity(), b.set(0.28, y + 4.4, 0.28)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
     if (P.rail) for (const s of [-1, 1]) { const y = (y0 + y1) / 2; m1.compose(a.set(0, y + 0.9, s * (P.w / 2 - 0.05)), q1.setFromEuler(e1.set(0, 0, slope)), b.set(P.len, 0.07, 0.07)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
   }
   if (!parts.length) return null; const mat = new THREE.MeshStandardMaterial({ color: '#5b4a39', roughness: 0.9 }), M = new THREE.InstancedMesh(plank, mat, parts.length); parts.forEach((m, i) => M.setMatrixAt(i, m)); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; scene.add(M); return M;

@@ -17,7 +17,7 @@ const gunner = (name, at, mount, arm, gun) => ({ name, role: 'gun', shut: true, 
 // cruise, fast, slow: metres a second. turn: the tightest, radians a second. agile: how quickly it gets into a turn. high, low: above the land. span: half the wings.
 Object.assign(KINDS, {
   bf109: { id: 'bf109', model: 'Bf109', name: 'Bf 109', team: 0, air: true, job: 'fighter', about: 'Fighter', hp: 330, wide: 0.9, long: 4.3, span: 5, cruise: 40, fast: 53, slow: 27, turn: 1.5, agile: 5.5, bank: 1.15, high: 27, low: 12, climb: 15, dive: 24, back_in: 45,
-    guns: 'mg151', muzzles: [V(-2, -0.2, -1.6), V(2, -0.2, -1.6), V(-0.14, 0.46, -3.1), V(0.14, 0.46, -3.1)], load: RACKS.roll, engines: [V(0, 0.02, -3.28)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, 0.2) }] },
+    guns: 'mg151', muzzles: [V(-2, -0.2, -1.6), V(2, -0.2, -1.6), V(-0.14, 0.46, -3.1), V(0.14, 0.46, -3.1)], load: RACKS.roll, bomb: { ...RACKS.bomb, r: 7.5, power: 240, load: 26 }, engines: [V(0, 0.02, -3.28)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, 0.2) }] },
   stuka: { id: 'stuka', model: 'Stuka', name: 'Stuka', team: 0, air: true, job: 'attack', about: 'Tank hunter', hp: 520, wide: 1, long: 4.9, span: 6.7, cruise: 34, fast: 44, slow: 22, turn: 1.15, agile: 4, bank: 0.95, high: 27, low: 12, climb: 12, dive: 27, back_in: 60, siren: true,
     guns: 'mg17', muzzles: [V(-1.9, -0.8, -1.4), V(1.9, -0.8, -1.4)], load: RACKS.bk37, racks: [V(-2.75, -1.02, -2.9), V(2.75, -1.02, -2.9)], bomb: RACKS.bomb, engines: [V(0, 0, -3.95)],
     seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, -0.3) }, gunner('Rear gun', V(0, 0.4, 1.3), V(0, 1.05, 1.75), 'mg81', 'Twin_Gun')] },
@@ -25,7 +25,7 @@ Object.assign(KINDS, {
     guns: 'mg131', muzzles: [V(0, -0.1, -5.3)], load: RACKS.stick, engines: [V(-2.2, -0.14, -3.5), V(2.2, -0.14, -3.5)],
     seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.4, -3.4) }, gunner('Top gun', V(0, 0.4, 0.5), V(0, 1.12, 0.75), 'mg81', 'Twin_Gun'), gunner('Belly gun', V(0, -0.2, 1.6), V(0, -0.7, 2.2), 'mg81', 'Single_Gun')] },
   mustang: { id: 'mustang', model: 'Mustang', name: 'P-51 Mustang', team: 1, air: true, job: 'fighter', about: 'Fighter', hp: 330, wide: 0.9, long: 4.4, span: 5.6, cruise: 41, fast: 55, slow: 27, turn: 1.42, agile: 5.5, bank: 1.15, high: 27, low: 12, climb: 15, dive: 24, back_in: 45,
-    guns: 'm2_six', muzzles: [V(-2.2, -0.3, -1.4), V(2.2, -0.3, -1.4), V(-2.6, -0.3, -1.3), V(2.6, -0.3, -1.3)], load: RACKS.roll, engines: [V(0, 0.04, -3.45)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, 0.2) }] },
+    guns: 'm2_six', muzzles: [V(-2.2, -0.3, -1.4), V(2.2, -0.3, -1.4), V(-2.6, -0.3, -1.3), V(2.6, -0.3, -1.3)], load: RACKS.roll, bomb: { ...RACKS.bomb_us, r: 7.5, power: 240, load: 26 }, engines: [V(0, 0.04, -3.45)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, 0.2) }] },
   thunderbolt: { id: 'thunderbolt', model: 'Thunderbolt', name: 'P-47 Thunderbolt', team: 1, air: true, job: 'attack', about: 'Ground attack', hp: 560, wide: 1.1, long: 4.5, span: 6.1, cruise: 36, fast: 48, slow: 23, turn: 1.15, agile: 4, bank: 0.95, high: 27, low: 12, climb: 12, dive: 26, back_in: 60,
     guns: 'm2_eight', muzzles: [V(-2.1, -0.3, -1.6), V(2.1, -0.3, -1.6), V(-2.6, -0.3, -1.4), V(2.6, -0.3, -1.4)], load: RACKS.rockets, racks: [V(-3.4, -0.7, -0.6), V(3.4, -0.7, -0.6), V(-4.2, -0.6, -0.4), V(4.2, -0.6, -0.4)], bomb: RACKS.bomb_us, engines: [V(0, 0, -3.38)],
     seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, 0.3) }] },

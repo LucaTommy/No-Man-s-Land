@@ -1,3 +1,4 @@
+import math
 """Cape Anvil: the 1944 naval map, an archipelago. Writes src/war/maps/cape-anvil.json.
 
 Mostly sea. A central island with a fort on its hill, a village and a creek, and the battleship moored at its quay; a north island with
@@ -38,12 +39,19 @@ def pier_x(x0, x1, z, y=0.5, w=3.2):
     """A pier east-west from x0 (land) to x1."""
     return {'x': (x0 + x1) / 2, 'z': z, 'len': abs(x1 - x0), 'w': w, 'yaw': 0, 'y0': y, 'y1': y}
 
+def bridge(a, b, h=7.5, ramp=42, w=6):
+    """A road bridge from a to b: a ramp up off each island and a high span between them, high enough for a ship to pass under."""
+    dx, dz = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dz); ux, uz = dx / L, dz / L; yaw = math.atan2(-uz, ux)
+    part = lambda t0, t1, y0, y1, **k: {'x': a[0] + ux * (t0 + t1) / 2, 'z': a[1] + uz * (t0 + t1) / 2, 'len': t1 - t0, 'w': w, 'yaw': yaw, 'y0': y0, 'y1': y1, 'rail': True, **k}
+    return [part(0, ramp, 0.8, h), part(ramp, L - ramp, h, h, span=True), part(L - ramp, L, h, 0.8)]
+
 def pier_z(x, z0, z1, y0=0.5, y1=None, w=3.2, rail=False):
     """A pier north-south from z0 (land) to z1; y0 at the land end. With yaw pi/2 the box's first end lies south."""
     y1 = y0 if y1 is None else y1
     lo, hi = (y0, y1) if z0 > z1 else (y1, y0)
     return {'x': x, 'z': (z0 + z1) / 2, 'len': abs(z1 - z0), 'w': w, 'yaw': PI / 2, 'y0': lo, 'y1': hi, **({'rail': True} if rail else {})}
 
+BRIDGES = [((-445, 62), (-150, 48)), ((445, 62), (150, 48)), ((0, -140), (0, -296)), ((-120, 70), (-240, 180)), ((120, 70), (240, 180))]      # island to island, high enough for the fleet
 PIERS = [-90, -20, 25]            # three harbour piers on each headquarters island, running out to sea
 
 def harbour(e):
@@ -60,7 +68,7 @@ M = {
     'seeds': {'craters': 17, 'fields': 23, 'places': 41, 'country': 1943},
     'hills': {'base': 2.4, 'waves': [[150, 3.2, 3, 7, 4], [64, 1.8, 0, 0, 5], [28, 0.7, 0, 0, 6]]},
     'coast': CENTRAL, 'islands': ISLANDS, 'ship': SHIP,
-    'shoals': [[-445, 62, -150, 48, 14], [445, 62, 150, 48, 14], [0, -140, 0, -296, 13], [-120, 70, -240, 180, 13], [120, 70, 240, 180, 13]],
+    'shoals': [],
     'rise': [[-55, -75, 70, 55, 9], [285, 215, 60, 40, 9], [0, -350, 50, 30, 5], [-505, -40, 36, 60, 6], [505, -40, 36, 60, 6]],
     'stage': {'x': 0, 'z': 124, 'a': 0},
     'places': [
@@ -75,10 +83,9 @@ M = {
     'fleet': [['tiger'] + [k + '_0' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')], ['sherman'] + [k + '_1' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')]],
     'squadron': [['bf109', 'stuka'], ['mustang', 'thunderbolt']],
     'harbours': [harbour(-1), harbour(1)],
-    'piers': [pier_x(e * 442, e * 330, z) for e in (-1, 1) for z in PIERS] + [ pier_z(0, 104, 138), pier_z(0, 138, 146, 0.5, 2.45, 2.6, True)],
+    'piers': [pier_x(e * 442, e * 330, z) for e in (-1, 1) for z in PIERS] + [ pier_z(0, 104, 138), pier_z(0, 138, 146, 0.5, 2.45, 2.6, True)] + [p for a, b in BRIDGES for p in bridge(a, b)],
     'roads': [
-        {'w': 3, 'p': [[-520, -100], [-510, -60], [-505, -14], [-500, 40], [-490, 62], [-445, 62], [-150, 48]]}, {'w': 3, 'p': [[520, -100], [510, -60], [505, -14], [500, 40], [490, 62], [445, 62], [150, 48]]},
-        {'w': 2.8, 'p': [[0, -140], [0, -296]]}, {'w': 2.8, 'p': [[-120, 70], [-240, 180]]}, {'w': 2.8, 'p': [[120, 70], [240, 180]]},
+        {'w': 3, 'p': [[-520, -100], [-510, -60], [-505, -14], [-500, 40], [-490, 62], [-445, 62]]}, {'w': 3, 'p': [[520, -100], [510, -60], [505, -14], [500, 40], [490, 62], [445, 62]]},
         *[{'w': 3, 'p': [[e * 505, -14], [e * 442, z]]} for e in (-1, 1) for z in PIERS],
         {'w': 3, 'p': [[-180, -30], [-110, -10], [-20, 20], [70, 10], [150, 0], [180, -20]]},
         {'w': 2.6, 'p': [[70, 10], [30, 60], [0, 104]], 'paved': True},
