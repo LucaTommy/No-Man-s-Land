@@ -6,6 +6,7 @@ import { BASES } from './map.js';
 import { Crew } from './crew.js';
 import { ARMS, ROCKET, rackName } from './arms.js';
 import { MODERN } from './era.js';
+import { MAP } from './maps/index.js';
 export { ARMS, ROCKET };
 
 // Tanks and jeeps: how they drive, aim, shoot, break and come back. Nothing in this file draws anything (see garage.js), so it runs
@@ -55,7 +56,9 @@ const BASTION = {
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.8) }, { name: 'Commander', role: 'ride', shut: true, at: V(0.5, 0.7, 0) }],
 };
 for (const [id, K] of [['kodiak', KODIAK], ['lancer', LANCER], ['ranger', RANGER], ['bastion', BASTION]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
-const FLEET = MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'bastion_0', 'ranger_0', 'ranger_0'], ['kodiak_1', 'kodiak_1', 'lancer_1', 'bastion_1', 'ranger_1', 'ranger_1']] : [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']], KEEP = 45;                  // seconds an empty one is left standing
+const FLEET = MAP.fleet || (MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'bastion_0', 'ranger_0', 'ranger_0'], ['kodiak_1', 'kodiak_1', 'lancer_1', 'bastion_1', 'ranger_1', 'ranger_1']] : [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']]), KEEP = 45;          // KEEP: seconds an empty one is left standing
+/** Vehicles that are not cars: boats register here (boat.js), so the fleet can build them without this file knowing them. */
+export const MAKERS = {};
 /** Where a mounted gun sits: on its post, or on the ring of a hatch that turns with the gunner. */
 export const post = (S, yaw, out) => { out.copy(S.mount); if (S.orbit) { out.x -= Math.sin(yaw) * S.orbit; out.z -= Math.cos(yaw) * S.orbit; } return out; };
 const TILT = [-0.42, 0.85], UP = V(0, 1, 0), a = V(), b = V(), c = V(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
@@ -240,12 +243,12 @@ Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V(
 
 /** All the vehicles of both armies: where they stand, who gets in, and when the next one comes. */
 export class Fleet {
-  constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.list = FLEET.flatMap((row) => row.map((k, i) => new Motor(this, KINDS[k], i))); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
+  constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.list = FLEET.flatMap((row) => row.map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, KINDS[k], i))); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
   /** Parking places: flat and free, close to headquarters and to a road. */
   pads() {
     const F = this.map.field; F.broad(this.map); for (const t of [0, 1]) {
       const B = BASES[t], used = [], spots = []; for (let d = 9; d < 58; d += 2) for (let a = 0; a < 6.28; a += 2.4 / d) { const x = B.x + Math.cos(a) * d, z = B.z + Math.sin(a) * d; if (Math.abs(x) > HX - 14) continue; const r = this.map.road(x, z); if (r < 3.4 || r > 22) continue; spots.push({ x, z, s: Math.abs(d - 24) * 0.3 + Math.abs(r - 5) * 0.8 + (x * (t ? 1 : -1) < B.x * (t ? 1 : -1) ? 0 : 6) }); }
-      spots.sort((a, b) => a.s - b.s); for (const v of this.list.filter((o) => o.home === t)) { const gap = v.K.long + 1.6, p = spots.find((o) => !used.some((u) => Math.hypot(u.x - o.x, u.z - o.z) < gap + u.gap) && this.clearing(o.x, o.z, v.K.long + 0.7)) || { x: B.x + used.length * 8, z: B.z + 12 }; p.gap = gap; used.push(p); const to = this.match.flags[2]; v.pad = { x: p.x, z: p.z, yaw: Math.atan2(-(to.x - p.x), -(to.z - p.z)) }; }
+      spots.sort((a, b) => a.s - b.s); const harbour = MAP.harbours?.[t] || []; let n = 0; for (const v of this.list.filter((o) => o.home === t)) { if (v.K.boat) { const h = harbour[n++ % Math.max(1, harbour.length)] || [B.x, B.z + 80, 0]; v.pad = { x: h[0], z: h[1], yaw: h[2] }; continue; } const gap = v.K.long + 1.6, p = spots.find((o) => !used.some((u) => Math.hypot(u.x - o.x, u.z - o.z) < gap + u.gap) && this.clearing(o.x, o.z, v.K.long + 0.7)) || { x: B.x + used.length * 8, z: B.z + 12 }; p.gap = gap; used.push(p); const to = this.match.flags[2]; v.pad = { x: p.x, z: p.z, yaw: Math.atan2(-(to.x - p.x), -(to.z - p.z)) }; }
     }
   }
   clearing(x, z, r) { return !this.map.solids.near(x, z, r).some((b) => !b.vehicle && Math.hypot(Math.max(0, Math.abs((x - b.x) * b.c - (z - b.z) * b.s) - b.hw), Math.max(0, Math.abs((x - b.x) * b.s + (z - b.z) * b.c) - b.hd)) < r) && Math.abs(this.map.land.at(x + 2, z) - this.map.land.at(x - 2, z)) + Math.abs(this.map.land.at(x, z + 2) - this.map.land.at(x, z - 2)) < 1; }
@@ -256,7 +259,7 @@ export class Fleet {
   near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if (v.K.air || !v.room(s)) continue; const d = v.reach(p); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
 
   update(dt) {
-    for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt; if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
+    this.torps?.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt; if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
     if ((this.beat -= dt) < 0) { this.beat = 0.5; this.watch(); }
   }
   /** Twice a second: who sees whom, which vehicles need people, which were left behind. */
@@ -265,6 +268,7 @@ export class Fleet {
       if (!v.live) continue; const T = v.side; if (v.K.air) { this.squadron(v, T); continue; } if (v.K.still && this.man(v, T)) continue; if (T !== null) { v.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive) continue; const d = Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z); if (d > 70) continue; S.skip = v; S.skip2 = s.ride; const ok = d < 12 || S.clear(s.chest, v.chest, true); S.skip = S.skip2 = null; if (!ok) continue; v.seen[1 - T] = M.now;
         if (s.rockets > 0 && !v.K.still && !s.f && !s.ride && !s.human && d < 44 && d > 6 && Math.random() < 0.09) { s.rockets--; s.fired = M.now; if (v.far) { if (Math.random() < 0.34 + s.skill * 0.3) v.struck(a.copy(v.pos).sub(s.pos), ROCKET[s.team], s); } else this.on.rocket?.(s, v); } } continue; }
       v.idle += 0.5; if (M.over) continue; const person = M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 45), mine = M.all.some((s) => s.human && s.team === v.home && !s.ride);
+      if (v.parked && v.K.boat && v.idle > 10 + v.i * 4 && v.muster()) continue;
       if (v.parked) { if (v.idle > (v.K.tank ? (v.i === 0 ? 5 : mine ? 70 : 18) : v.i === 2 ? 8 : mine ? 60 : 26)) this.enlist(v); } else if (v.idle > KEEP && !person) { v.go(); v.t = 2; } else if (!person && v.idle > 6 && v.health > 0.5) { const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.f && !o.squad.leader && M.now - (o.got ?? -99) > 20 && v.reach(o.pos) < 7); if (s) v.board(s); }
     }
   }

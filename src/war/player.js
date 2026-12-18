@@ -12,7 +12,7 @@ import { Guide, GRIP, gripOf } from '../pad.js';
 
 /** How close and how far the camera can be: it depends on what you hold or drive. A scope sees furthest. */
 const lensOf = (d, v) => (MAP.city ? lens(d, v).map((x) => x * 1.2) : lens(d, v));          // in a city the camera stands back further: the streets are deep and the houses tall
-const lens = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.heli ? [72, 172] : v.K.air ? (v.K.job === 'bomber' ? [120, 262] : [100, 240]) : v.K.still || v.K.aa ? [85, 170] : v.K.tank ? [46, 98] : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
+const lens = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.heli ? [72, 172] : v.K.air ? (v.K.job === 'bomber' ? [120, 262] : [100, 240]) : v.K.still || v.K.aa ? [85, 170] : v.K.tank ? [46, 98] : v.K.boat ? (v.K.long > 10 ? [66, 150] : [56, 120]) : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
 const GUN_Y = 1.3;
 export { WAIT };
 

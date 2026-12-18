@@ -1,0 +1,4 @@
+WW2 RTS & SLG Naval Fleet Pack by winyunq, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Source: https://www.fab.com/listings/e5c0cbd6-06a5-4b36-b2c8-1e9263c97e15
+If modified, describe your changes in your credit.
+AI provenance: created using GPT-6 through a procedural workflow.

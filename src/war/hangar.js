@@ -5,6 +5,7 @@ import { HX, HZ } from './land.js';
 import { Body, paint, dyed } from './garage.js';
 import { post } from './motor.js';
 import { warm } from './optics.js';
+import { Vessel } from './ship.js';
 
 // How everything in the sky looks: planes with their propellers, smoke and gunfire, parachutes, bombs on their way down, the guns that
 // shoot at them, and the soldiers you see from up there. Everything here follows what plane.js says.
@@ -82,7 +83,7 @@ export class Emplacement extends Body {
   }
 }
 /** What stands in for each kind of vehicle. */
-export const bodyOf = (garage, v) => { const b = v.K.air ? new Flyer(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v); warm(b.root); return b; };
+export const bodyOf = (garage, v) => { const b = v.K.boat ? new Vessel(garage, v) : v.K.air ? new Flyer(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v); warm(b.root); return b; };
 
 const FIG = 220;
 /** Parachutes, falling bombs, and a small figure for every soldier without a body. */

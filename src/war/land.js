@@ -3,6 +3,7 @@ import { V, clamp, clamp01, lerp, smooth } from '../math.js';
 import { terrain } from '../ground.js';
 import { MAP } from './maps/index.js';
 import { U, HEAD, share, worldPos } from '../look.js';
+import { SWELL_GLSL, calm } from './waves.js';
 
 // The ground of the war map: hills, a river, trenches and craters. Heights are kept every half metre. A block
 // of ground that nothing ever dug into is drawn with one point every two metres; blocks with a trench or a crater get them all.
@@ -16,6 +17,16 @@ export const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 
 export const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Smooth hills, -1..1. */
 export function noise(x, z, seed = 0) { const i = Math.floor(x), j = Math.floor(z), f = smooth(x - i), g = smooth(z - j); return (lerp(lerp(hash(i, j, seed), hash(i + 1, j, seed), f), lerp(hash(i, j + 1, seed), hash(i + 1, j + 1, seed), f), g) - 0.5) * 2; }
+
+/** Where people can stand above the water: a ship's deck (heights every half metre) or a plank walk (a box, sloping from one end to the
+ *  other). Gathered once; `x0..z1` holds them all, so the ground away from them costs one comparison. */
+export function floors(list) { const F = { list, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (const f of list) { const r = f.grid ? Math.hypot(f.nx, f.nz) * f.step * 0.5 + 1 : Math.hypot(f.hw, f.hd); F.x0 = Math.min(F.x0, f.x - r); F.x1 = Math.max(F.x1, f.x + r); F.z0 = Math.min(F.z0, f.z - r); F.z1 = Math.max(F.z1, f.z + r); } return F; }
+function floorAt(F, x, z) {
+  let best = -99; for (const f of F.list) { const dx = x - f.x, dz = z - f.z, u = dx * f.c - dz * f.s, v = dx * f.s + dz * f.c;
+    if (f.grid) { const i = Math.round((u * f.flip + f.nx * f.step * 0.5) / f.step), j = Math.round((v * f.flip + f.nz * f.step * 0.5) / f.step); if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) continue; const t = f.grid[j * f.nx + i]; if (t > best) best = t + f.y; }
+    else if (Math.abs(u) <= f.hw && Math.abs(v) <= f.hd) best = Math.max(best, f.y0 + (f.y1 - f.y0) * (u / f.hw + 1) * 0.5); }
+  return best;
+}
 
 export class Land {
   constructor() {
@@ -31,7 +42,9 @@ export class Land {
   settle() { this.h0 = this.h.slice(); this.dirt0 = this.dirt.slice(); this.soot0 = this.soot.slice(); this.fine0 = this.fine.slice(); this.pits0 = this.pits.slice(); this.dirty.clear(); }
 
   grid(a, x, z) { const u = clamp((x + HX) / C, 0, NX - 1.001), v = clamp((z + HZ) / C, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * NX + i; return (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + NX] * (1 - f) + a[k + NX + 1] * f) * g; }
-  at(x, z) { return this.grid(this.h, x, z); }
+  at(x, z) { const h = this.grid(this.h, x, z), F = this.floors; if (!F || x < F.x0 || x > F.x1 || z < F.z0 || z > F.z1) return h; const f = floorAt(F, x, z); return f > h ? f : h; }
+  /** The ground itself, under any deck or pier. */
+  ground(x, z) { return this.grid(this.h, x, z); }
   base(x, z) { return this.grid(this.h0 || this.h, x, z); }
   normal(x, z, out = V()) { const e = 0.3; return out.set(this.at(x - e, z) - this.at(x + e, z), 2 * e, this.at(x, z - e) - this.at(x, z + e)).normalize(); }
   /** Distance along a ray (unit length) to the ground, or -1. Takes long steps high up and short ones close to it. */
@@ -162,11 +175,31 @@ export function river(scene, course) {
   const w = new THREE.Mesh(g, m); w.receiveShadow = true; w.renderOrder = 1; scene.add(w); return w;
 }
 
+/** Sea water that moves: the swell lifts the surface (the boats ride the same waves), crests break white, a band of surf runs along the
+ *  beach, and the shallows are clear enough to show the sand. One material for the whole sheet, all of it in the shader. */
+function waves() {
+  const m = new THREE.MeshStandardMaterial({ color: '#2f4a4c', roughness: 0.2, transparent: true, envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    share(s); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float calm; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; uniform float time; ${SWELL_GLSL}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 p=(modelMatrix*vec4(position,1.)).xz; float k=clamp((calm-.5)/2.6,0.,1.), h=swell(p,time); transformed.y+=h*k; vSlope=slope(p,time)*k; vCalm=k; vCrest=h*k; vDepth=calm; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wPos; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; ${HEAD}`).replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 p=wPos.xz; float a=texture2D(noiseT,p*.021+vec2(time*.006,time*.011)).g, b=texture2D(noiseT,p*.17+vec2(time*.03,-time*.02)).r, f=texture2D(noiseT,p*.55+vec2(-time*.05,time*.07)).b;
+          vec3 deep=vec3(.035,.075,.085), mid=vec3(.07,.13,.12), shoal=vec3(.2,.21,.15); vec3 c=mix(shoal,mid,smoothstep(.2,1.6,vDepth)); c=mix(c,deep,smoothstep(.45,1.,vCalm)*(.75+.5*a)); c*=.8+.45*b;
+          float cap=smoothstep(.5,.64,vCrest+(f-.5)*.12)*smoothstep(.72,.9,b*.6+f*.6);
+          float run=fract(vDepth*.9-time*.11+a*.5), surf=smoothstep(.15,.5,vDepth)*(1.-smoothstep(1.,2.2,vDepth))*smoothstep(.72,.97,run+f*.25)*smoothstep(.3,.65,b)*.55;
+          float edge=smoothstep(-.05,.06,vDepth)*(1.-smoothstep(.12,.3,vDepth+(f-.5)*.12)); float foam=clamp(cap*.7+surf+edge*smoothstep(.3,.7,f),0.,1.);
+          diffuseColor.rgb=mix(c,vec3(.7,.72,.68),foam*.75); diffuseColor.a=mix(.38,.94,smoothstep(.1,1.4,vDepth))*smoothstep(-.05,.05,vDepth)+foam*.25; }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 p=wPos.xz; vec2 q=(texture2D(noiseT,p*.07+vec2(time*.01,time*.03)).rg-texture2D(noiseT,p*.19+vec2(-time*.02,time*.04)).gr)*.13; vec3 n=normalize(vec3(-vSlope.x+q.x,1.,-vSlope.y+q.y)); normal=normalize((viewMatrix*vec4(n,0.)).xyz); }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=q*min(1.,1.8/max(max(q.r,max(q.g,q.b)),1e-4)); }');
+  }; m.customProgramCacheKey = () => 'waves'; return m;
+}
+
 /** The open sea, the lagoon, the ponds and the marsh: one sheet of the river's water, in squares, wherever the ground dips under it.
  * Past the edge of the map it carries on to the horizon on the sea side. The river keeps its own strip, so the two never lie on each other. */
 export function sea(scene, map, mat) {
-  const pos = [], ix = [], wet = (x, z) => map.land.at(clamp(x, 1 - HX, HX - 1), clamp(z, 1 - HZ, HZ - 1)) < WATER + 0.25;
-  const quad = (x0, z0, x1, z1) => { const a = pos.length / 3; pos.push(x0, WATER, z0, x1, WATER, z0, x1, WATER, z1, x0, WATER, z1); ix.push(a, a + 2, a + 1, a, a + 3, a + 2); };
+  const pos = [], ix = [], wet = (x, z) => map.land.ground(clamp(x, 1 - HX, HX - 1), clamp(z, 1 - HZ, HZ - 1)) < WATER + 0.25;
+  const still = [], strong = (x, z) => { const o = Math.max(Math.abs(x) - HX, Math.abs(z) - HZ); return o > 0 ? 3.1 * Math.max(0, 1 - o / 160) : WATER - map.land.ground(clamp(x, 1 - HX, HX - 1), clamp(z, 1 - HZ, HZ - 1)); };
+  const quad = (x0, z0, x1, z1) => { const a = pos.length / 3; pos.push(x0, WATER, z0, x1, WATER, z0, x1, WATER, z1, x0, WATER, z1); still.push(strong(x0, z0), strong(x1, z0), strong(x1, z1), strong(x0, z1)); ix.push(a, a + 2, a + 1, a, a + 3, a + 2); };
   const river = (x, z) => map.riverD[Math.round((z + HZ) / GRID.STEP) * GRID.MX + Math.round((x + HX) / GRID.STEP)] < 2 && map.sea[Math.round((z + HZ) / GRID.STEP) * GRID.MX + Math.round((x + HX) / GRID.STEP)] > -1;
   const Q = 4; for (let z = -HZ; z < HZ; z += Q) for (let x = -HX; x < HX; x += Q) { if (!(wet(x, z) || wet(x + Q, z) || wet(x, z + Q) || wet(x + Q, z + Q)) || river(x + Q / 2, z + Q / 2)) continue; quad(x, z, x + Q, z + Q); }
   const F = 40, out = 1400; for (let z = -HZ - out; z < HZ + out; z += F) for (let x = -HX - out; x < HX + out; x += F) {      // beyond the map: sea where the shore at the edge is sea
@@ -174,5 +207,5 @@ export function sea(scene, map, mat) {
     if (map.sea[Math.round((cz + HZ) / GRID.STEP) * GRID.MX + Math.round((cx + HX) / GRID.STEP)] > 6) continue; quad(x, z, x + F, z + F);
   }
   if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('bank', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); g.setIndex(ix);
-  const w = new THREE.Mesh(g, mat); w.receiveShadow = true; w.renderOrder = 1; w.frustumCulled = false; scene.add(w); return w;
+  if (MAP.swell) { g.setAttribute('calm', new THREE.Float32BufferAttribute(still, 1)); mat = waves(); } const w = new THREE.Mesh(g, mat); w.receiveShadow = true; w.renderOrder = 1; w.frustumCulled = false; scene.add(w); return w;
 }

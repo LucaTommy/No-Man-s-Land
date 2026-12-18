@@ -62,3 +62,4 @@ Size 1280 x 960 again, the sea on three sides, reusing the coast code written fo
 - **APC:** six seats (driver, gunner, four riders who can fire from the sides), a cannon or heavy machine gun, armour between jeep and tank. It carries a squad to a flag. Lives in the same vehicle list; models to pick from the modern vehicle sheets in `docs/modern-vehicles`.
 - Still open from before: modern anti-air at the headquarters, a shoulder-fired missile, the thermal battery in the HUD, L and K in the controls list.
 
+- **A modern map with ships (reminder):** a later modern map will also be fought on water. The WW2 pack has nothing truly modern; the *frigate* and the *carrier* are the closest and can be kept for it, repainted grey with modern guns and missile boxes. Look for modern hulls (patrol boat, corvette, landing craft) when that map starts. The boat physics and water built for Cape Anvil are shared, so only the models and weapons change.

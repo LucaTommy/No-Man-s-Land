@@ -7,6 +7,7 @@ import { ARMS, RACKS } from './arms.js';
 import { Motor, KINDS, Arm } from './motor.js';
 import { Pilot, Gunner, Rotor } from './pilot.js';
 import { MODERN } from './era.js';
+import { MAP } from './maps/index.js';
 
 // Everything that flies, and the guns that shoot at it. A plane is a Motor like a tank: seats, crew, guns, damage, coming back. It flies
 // where its pilot points. Height takes care of itself: planes follow the land, go round nothing, and dive when you ask. Nothing in this
@@ -52,7 +53,7 @@ Object.assign(KINDS, {
 Object.assign(KINDS, { wasp_1: { ...KINDS.wasp_0, id: 'wasp_1', team: 1 } });
 Object.assign(KINDS, {
 });
-const SQUADRON = MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 'falcon', 'hornet_1', 'wasp_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']];
+const SQUADRON = MAP.squadron || (MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 'falcon', 'hornet_1', 'wasp_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']]);
 const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
 
 /** Bombs, rockets, heavy shells: so many on board, and some time after the last one the racks are full again. */
@@ -242,6 +243,6 @@ export class Chute extends Motor {
 /** What the sky adds to the fleet: the squadrons, the guns on the ground, and parachutes for everyone. */
 export function sky(fleet) {
   const F = fleet.map.field, M0 = fleet.match, list = SQUADRON.flatMap((row) => row.map((k, i) => new (KINDS[k].heli ? Heli : Plane)(fleet, KINDS[k], i))), spots = [], put = (id, x, z, team, n) => { const o = F.roomy(x, z, F.wide.tank); let best = null, bs = 1e9; for (let d = 0; d < 26 && !best; d += 2) for (let q = 0; q < 6.28; q += 0.7) { const X = o.x + Math.cos(q) * d, Z = o.z + Math.sin(q) * d, r = fleet.map.road(X, Z); if (r < 2.6 || !F.walkable(X, Z) || !fleet.clearing(X, Z, 2.1) || spots.some((s) => Math.hypot(s.x - X, s.z - Z) < 14)) continue; const s = d + r * 0.2; if (s < bs) { bs = s; best = { x: X, z: Z }; } } best ||= o; spots.push(best); list.push(new Nest(fleet, KINDS[id], n, { ...best, yaw: Math.atan2(best.x, best.z) }, team)); };
-  for (const t of [0, 1]) { const B = BASES[t], e = -Math.sign(B.x), id = t ? 'bofors' : 'flak'; put(id, B.x + e * 46, B.z - 34, t, 0); put(id, B.x + e * 40, B.z + 40, t, 1); } M0.flags.forEach((f, i) => put(i % 2 ? 'bofors' : 'flak', f.x + (i % 2 ? 19 : -19), f.z + (i % 3 ? 15 : -15), -1, 2 + i));
+  for (const t of [0, 1]) { const B = BASES[t], e = -Math.sign(B.x), id = t ? 'bofors' : 'flak'; put(id, B.x + e * 46, B.z - 34, t, 0); put(id, B.x + e * 40, B.z + 40, t, 1); } M0.flags.forEach((f, i) => !f.afloat && put(i % 2 ? 'bofors' : 'flak', f.x + (i % 2 ? 19 : -19), f.z + (i % 3 ? 15 : -15), -1, 2 + i));
   fleet.chutes = [...Array(12)].map((_, i) => new Chute(fleet, i)); return list;
 }

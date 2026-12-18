@@ -102,7 +102,7 @@ export class Crew {
 
   // --- machine guns ------------------------------------------------------------------------------------------------------------
   gun(s, i, dt) {
-    const m = this.m, M = m.M, g = this.guns[i], w = m.mounts[i], S = m.K.seats[i], R = S.role === 'ride' ? 38 : 56; w.fire = false; if (M.over) return;
+    const m = this.m, M = m.M, g = this.guns[i], w = m.mounts[i], S = m.K.seats[i], R = S.range || (S.role === 'ride' ? 38 : 56); w.fire = false; if (M.over) return;
     if ((g.look -= dt) < 0) {
       g.look = rand(0.3, 0.55); let best = null, bd = R; for (const e of M.armies[1 - s.team]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos) * (e === g.foe ? 0.8 : 1) + (e.human ? 4 : 0); if (l < bd && l > 2 && (!e.human || m.K.air || e.ride?.K.air || M.fair(m.pos, e)) && (m.far || this.sees(e.chest, e.ride))) { bd = l; best = e; } } const A = m.K.still ? 165 : m.K.air ? 105 : 78; for (const v of m.fleet.list) { if (!v.K.air || !v.shown || v.side !== 1 - s.team) continue; const l = flat(v.pos, m.pos); if (l < A && (m.K.still || l < bd + 25) && (m.K.air || m.far || this.sees(v.pos))) { const k = (m.K.still ? l * 0.2 : l) - (v === g.foe ? 8 : 0); if (k < bd) { bd = k; best = v; } } } if (best !== g.foe) { g.rest = rand(0.3, 0.8); g.errT = 0; } g.foe = best; s.foe = best;
       if (best && m.far) { s.fired = this.now; if (best.K) { if (Math.random() < 0.1 + 0.2 * s.skill) best.hurt(rand(12, m.K.still ? 46 : 24), s, { id: m.arms[i]?.D.id || s.gun.id }); } else if (Math.random() < 0.06 + s.skill * 0.07) M.hurt(best, rand(25, 60), s, { id: (S.arm && m.arms[i].D.id) || s.gun.id, zone: 'body' }); }
