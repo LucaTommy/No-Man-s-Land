@@ -161,3 +161,18 @@ export function river(scene, course) {
   };
   const w = new THREE.Mesh(g, m); w.receiveShadow = true; w.renderOrder = 1; scene.add(w); return w;
 }
+
+/** The open sea, the lagoon, the ponds and the marsh: one sheet of the river's water, in squares, wherever the ground dips under it.
+ * Past the edge of the map it carries on to the horizon on the sea side. The river keeps its own strip, so the two never lie on each other. */
+export function sea(scene, map, mat) {
+  const pos = [], ix = [], wet = (x, z) => map.land.at(clamp(x, 1 - HX, HX - 1), clamp(z, 1 - HZ, HZ - 1)) < WATER + 0.25;
+  const quad = (x0, z0, x1, z1) => { const a = pos.length / 3; pos.push(x0, WATER, z0, x1, WATER, z0, x1, WATER, z1, x0, WATER, z1); ix.push(a, a + 2, a + 1, a, a + 3, a + 2); };
+  const river = (x, z) => map.riverD[Math.round((z + HZ) / GRID.STEP) * GRID.MX + Math.round((x + HX) / GRID.STEP)] < 2 && map.sea[Math.round((z + HZ) / GRID.STEP) * GRID.MX + Math.round((x + HX) / GRID.STEP)] > -1;
+  const Q = 4; for (let z = -HZ; z < HZ; z += Q) for (let x = -HX; x < HX; x += Q) { if (!(wet(x, z) || wet(x + Q, z) || wet(x, z + Q) || wet(x + Q, z + Q)) || river(x + Q / 2, z + Q / 2)) continue; quad(x, z, x + Q, z + Q); }
+  const F = 40, out = 1400; for (let z = -HZ - out; z < HZ + out; z += F) for (let x = -HX - out; x < HX + out; x += F) {      // beyond the map: sea where the shore at the edge is sea
+    if (x >= -HX && x + F <= HX && z >= -HZ && z + F <= HZ) continue; const cx = clamp(x + F / 2, 6 - HX, HX - 6), cz = clamp(z + F / 2, 6 - HZ, HZ - 6);
+    if (map.sea[Math.round((cz + HZ) / GRID.STEP) * GRID.MX + Math.round((cx + HX) / GRID.STEP)] > 6) continue; quad(x, z, x + F, z + F);
+  }
+  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('bank', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); g.setIndex(ix);
+  const w = new THREE.Mesh(g, mat); w.receiveShadow = true; w.renderOrder = 1; w.frustumCulled = false; scene.add(w); return w;
+}

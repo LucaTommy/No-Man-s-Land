@@ -8,7 +8,7 @@ import { terrain } from '../ground.js';
 import { weld } from '../weld.js';
 import { MAP, check } from './maps/index.js';
 import { buildCity } from './city.js';
-import { Land, river, noise, hash, seeded, HX, HZ, WATER, GRID } from './land.js';
+import { Land, river, sea, noise, hash, seeded, HX, HZ, WATER, GRID } from './land.js';
 import { WarSolids, Field } from './field.js';
 
 // Builds a battlefield from its map file. Everything is worked out from those lists with fixed random numbers, so the map is the
@@ -121,6 +121,21 @@ class Props {
 const MASS = [[/^Car_Truck_Tanker/, 12], [/^Car_Truck_Cargo|^Military_Truck/, 5], [/^Car_/, 1.3], [/^Bus_/, 11], [/^Firetruck/, 13], [/^Barrier_Concrete/, 2.4], [/^Barrier/, 0.15], [/^Trash_Can/, 0.05], [/^Bench/, 0.09], [/^Crate_Box/, 0.06], [/^Crate/, 0.14], [/^Barrel/, 0.12], [/^Hot_Dog/, 0.3]];
 Props.c = new THREE.Color(); Props.q = new THREE.Quaternion(); Props.q2 = new THREE.Quaternion(); Props.up = V(0, 1, 0); Props.ax = V(); Props.o = new THREE.Matrix4(); Props.p = V(); Props.s = V();
 
+/** Signed distance to the shore, on the grid: [with the lagoon and the ponds as water, the open sea only]. Above 0 is land. Worked out every
+ * 8 m and smoothed down to the grid: a shore is smooth enough for that. */
+function shore(MX, MZ, STEP) {
+  const C = 8, cx = Math.round((HX * 2) / C) + 1, cz = Math.round((HZ * 2) / C) + 1, s = new Float32Array(cx * cz), o = new Float32Array(cx * cz), land = [MAP.coast, ...(MAP.islands || [])], ponds = MAP.ponds || [];
+  const inn = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if (az > z !== bz > z && x < ax + ((bx - ax) * (z - az)) / (bz - az)) c = !c; } return c; };
+  const dist = (P, x, z) => { let m = 1e9; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[j], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? clamp(((x - ax) * dx + (z - az) * dz) / l, 0, 1) : 0; m = Math.min(m, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return m; };
+  for (let j = 0; j < cz; j++) for (let i = 0; i < cx; i++) {
+    const x = i * C - HX, z = j * C - HZ, k = j * cx + i, on = land.some((P) => inn(P, x, z)), d = Math.min(...land.map((P) => dist(P, x, z))), pd = ponds.length ? Math.min(...ponds.map((P) => dist(P, x, z))) : 1e9;
+    o[k] = on ? d : -d; s[k] = !on ? -d : ponds.some((P) => inn(P, x, z)) ? -pd : Math.min(d, pd);
+  }
+  const S = new Float32Array(MX * MZ), O = new Float32Array(MX * MZ), up = (A, x, z) => { const u = clamp((x + HX) / C, 0, cx - 1.001), v = clamp((z + HZ) / C, 0, cz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * cx + i; return (A[k] * (1 - f) + A[k + 1] * f) * (1 - g) + (A[k + cx] * (1 - f) + A[k + cx + 1] * f) * g; };
+  for (let j = 0; j < MZ; j++) for (let i = 0; i < MX; i++) { const x = i * STEP - HX, z = j * STEP - HZ; S[j * MX + i] = up(s, x, z); O[j * MX + i] = up(o, x, z); }
+  return [S, O];
+}
+
 export class WarMap {
   constructor(scene, file, cars = null) {
     this.scene = scene; this.src = {}; file.scene.traverse((o) => { if (o.name.startsWith('P_')) this.src[o.name.slice(2)] = o; }); if (cars) for (const n of ['Tiger', 'Sherman']) { const g = new THREE.Group(); cars.scene.traverse((o) => { if (!o.name.startsWith(n) || /_Link|Track/.test(o.name) || !o.isMesh && !o.children.some((c) => c.isMesh)) return; const c = o.clone(); g.add(c); if (/Turret|Gun/.test(o.name)) { c.rotation.y += 0.5; c.position.y -= 0.1; } }); this.src[`Wreck_${n}`] = g; }
@@ -136,10 +151,14 @@ export class WarMap {
     for (const p of P) p.h = clamp(wild(p.x, p.z) * 0.35 + 2.6 + p.up, 1, 14);
     const D = (this.water = new Float32Array(MX * MZ).fill(99)), near = (pts, r, fn) => { for (let i = 1; i < pts.length; i++) { const [x0, z0] = pts[i - 1], [x1, z1] = pts[i]; for (let j = Math.max(0, Math.floor((Math.min(z0, z1) - r + HZ) / STEP)); j <= Math.min(MZ - 1, Math.ceil((Math.max(z0, z1) + r + HZ) / STEP)); j++) for (let k = Math.max(0, Math.floor((Math.min(x0, x1) - r + HX) / STEP)); k <= Math.min(MX - 1, Math.ceil((Math.max(x0, x1) + r + HX) / STEP)); k++) { const [d, t] = hit(k * STEP - HX, j * STEP - HZ, x0, z0, x1, z1); if (d < r) fn(j * MX + k, d, i - 1 + t); } } };
     near(this.course, 64, (k, d, t) => { const w = this.course[Math.round(t)][2]; D[k] = Math.min(D[k], d - w); });
+    this.riverD = D.slice(); let O = null; if (MAP.coast) { const [S2, O2] = shore(MX, MZ, STEP); this.sea = S2; O = O2; for (let k = 0; k < D.length; k++) D[k] = Math.min(D[k], S2[k]); }   // the sea, the lagoon and the ponds
     for (let j = 0; j < MZ; j++) for (let i = 0; i < MX; i++) {
       const x = i * STEP - HX, z = j * STEP - HZ, k = j * MX + i; let h = Math.max(wild(x, z), 0.4 + 0.12 * wild(x, z));
+      if (O) { for (const [a, b, rx, rz, q] of MAP.rise || []) { const t = ((x - a) / rx) ** 2 + ((z - b) / rz) ** 2; if (t < 1) h += q * smooth(1 - t) * (0.75 + 0.5 * noise(x / 34, z / 34, 9)); }      // hills, and a ridge where the land runs off the map
+        const e = Math.min(HX - Math.abs(x), HZ - Math.abs(z)); if (e < 70 && O[k] > 30) h += 11 * smooth(1 - e / 70) * smooth((O[k] - 30) / 40) * (0.7 + 0.6 * noise(x / 40, z / 40, 19)); }
       for (const p of P) { const d = Math.hypot(x - p.x, z - p.z), flat = p.r * 1.05; if (d < flat + 62) h = lerp(h, p.h + 0.25 * noise(x / 22, z / 22, 5), 1 - smooth((d - flat * 0.8) / (flat * 0.2 + 60))); }
-      const w = D[k]; if (w < 60) { h = lerp(Math.min(h, 0.5), h, smooth((w - 5) / 50)); h = lerp(-1.3, h, smooth((w + 4.5) / 7.5)); } M[k] = h;
+      for (const [a, b, r] of MAP.marsh || []) { const d = Math.hypot(x - a, z - b); if (d < r) h = lerp(h, WATER + 0.1 + 0.6 * (noise(x / 9, z / 9, 17) - 0.5), smooth(1.2 - (d / r) * 1.2)); }      // flats at the river mouth, half water
+      const w = D[k]; if (w < 60) { h = lerp(Math.min(h, 0.5), h, smooth((w - 5) / 50)); h = lerp(-1.3, h, smooth((w + 4.5) / 7.5)); } if (O && O[k] < -6) h = Math.min(h, lerp(-1.3, -4.6, smooth((-O[k] - 6) / 36))); M[k] = h;
     }
     // Roads take the bumps out of the ground and cross the river on bridges.
     const at = (x, z) => { const u = clamp((x + HX) / STEP, 0, MX - 1.01), v = clamp((z + HZ) / STEP, 0, MZ - 1.01), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * MX + i; return (M[k] * (1 - f) + M[k + 1] * f) * (1 - g) + (M[k + MX] * (1 - f) + M[k + MX + 1] * f) * g; };
@@ -152,6 +171,8 @@ export class WarMap {
     this.land.raise(M); this.land.flat = this.land.h; this.wild = wild;
   }
   /** Distance to the river bank; below 0 is in the water. */
+  /** Out at sea, too deep to wade: soldiers and vehicles turn back. */
+  deep(x, z) { return this.land.at(x, z) < -1.75; }
   wetness(x, z) { const { MX, STEP } = GRID; return this.water[clamp(Math.round((z + HZ) / STEP), 0, GRID.MZ - 1) * MX + clamp(Math.round((x + HX) / STEP), 0, MX - 1)]; }
 
   /** Bridges, trenches and the craters of the weeks before. */
@@ -177,8 +198,8 @@ export class WarMap {
     const R = seeded(MAP.seeds.fields); for (let i = 0; i < 900 && this.fields.length < MAP.fields; i++) { const x = (R() - 0.5) * (HX * 2 - 140), z = (R() - 0.5) * (HZ * 2 - 120), w = 16 + R() * 26, d = 14 + R() * 20, yaw = noise(x / 300, z / 300, 8) * 1.6, wheat = R() < 0.55; if (this.road(x, z) < Math.max(w, d) * 0.8 || this.wetness(x, z) < 40 || this.grove(x, z) > 0.05 || [...PLACES, ...BASES].some((p) => Math.hypot(p.x - x, p.z - z) < p.r * 0.7 + w) || WASTE.some(([a, b, c, e]) => ((x - a) / (c + w)) ** 2 + ((z - b) / (e + w)) ** 2 < 1) || this.fields.some((f) => Math.hypot(f.x - x, f.z - z) < f.w + w + 2)) continue; this.fields.push({ x, z, w, d, c: Math.cos(yaw), s: Math.sin(yaw), yaw, wheat, crop: wheat ? ['wheat', 'wheat', 'wheat', 'corn', 'corn', 'sun'][this.fields.length % 6] : ['bare', 'cabbage', 'sheaves', 'vine'][this.fields.length % 4] }); }
     if (MAP.city) {                                           // a city: asphalt, pavements along it, squares, a park, and bare lots between the houses
       const box = (r, x, z) => x > r[0] && x < r[2] && z > r[1] && z < r[3]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-        const x = i + 0.5 - HX, z = j + 0.5 - HZ, o = (j * W + i) * 4, d = this.roadD[j * W + i], on = smooth(1 - (d + 0.4) / 1.5), walk = d > -0.3 && d < 3.4, sq = MAP.squares.some(([a, b, e]) => Math.max(Math.abs(x - a), Math.abs(z - b)) < e), park = MAP.city.parks.some((r) => box(r, x, z)), yard = MAP.city.yards.some((r) => box(r, x, z));
-        S[o] = on * 255; S[o + 1] = walk || sq ? 255 : park ? 0 : 120; S[o + 2] = 0; let mud = yard && !walk ? 0.45 + 0.3 * noise(x / 6, z / 6, 43) : 0; for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.2) mud = Math.max(mud, 0.7 * smooth((1.2 - q) / 0.9) * clamp01(noise(x / 9, z / 9, 41) + 0.4)); } S[o + 3] = mud * 255;
+        const x = i + 0.5 - HX, z = j + 0.5 - HZ, o = (j * W + i) * 4, d = this.roadD[j * W + i], on = smooth(1 - (d + 0.4) / 1.5), walk = d > -0.3 && d < 3.4, sq = MAP.squares.some(([a, b, e]) => Math.max(Math.abs(x - a), Math.abs(z - b)) < e), park = MAP.city.parks.some((r) => box(r, x, z)) || MAP.city.green?.some((r) => box(r, x, z)), yard = MAP.city.yards.some((r) => box(r, x, z));
+        S[o] = on * 255; S[o + 1] = walk || sq ? 255 : park ? 0 : !MAP.city.paved || MAP.city.paved.some((r) => box(r, x, z)) || noise(x / 14, z / 14, 47) > 0.72 ? 120 : 0;      // outside downtown, the port and the plant the lots are grass S[o + 2] = 0; let mud = yard && !walk ? 0.45 + 0.3 * noise(x / 6, z / 6, 43) : 0; for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.2) mud = Math.max(mud, 0.7 * smooth((1.2 - q) / 0.9) * clamp01(noise(x / 9, z / 9, 41) + 0.4)); } S[o + 3] = mud * 255;
       } return;
     }
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -267,7 +288,7 @@ export class WarMap {
   /** Places to hide, and how hard every spot is to cross. */
   cover() {
     const L = this.land, n = V(); this.field.bake((x, z) => {
-      const w = this.wetness(x, z), slope = L.normal(x, z, n).y, road = this.road(x, z), h = L.at(x, z) - L.base(x, z), deep = L.at(x, z) < WATER - 0.1; if (w < -1 && deep) return 46; return clamp(Math.round((road < 0.2 ? 7 : 10) + (1 - slope) * 26 + (h < -0.6 ? 3 : 0)), 5, 60);
+      const w = this.wetness(x, z), slope = L.normal(x, z, n).y, road = this.road(x, z), h = L.at(x, z) - L.base(x, z), deep = L.at(x, z) < WATER - 0.1; if (L.at(x, z) < -1.75) return 0; if (w < -1 && deep) return 46; return clamp(Math.round((road < 0.2 ? 7 : 10) + (1 - slope) * 26 + (h < -0.6 ? 3 : 0)), 5, 60);
     });
     this.field.findCover(); for (const t of this.dug) if (t.i % 2 === 0) this.field.nook({ x: t.x, z: t.z, nx: 0, nz: 0, any: true, low: true, trench: true }); for (const h of this.holes) if (h.r > 1.5) this.field.nook({ x: h.x, z: h.z, nx: 0, nz: 0, any: true, low: true });
   }
@@ -298,7 +319,7 @@ export class WarMap {
     const tex = (d) => { const t = new THREE.DataTexture(d, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }; this.land.start(this.scene, tex(this.splat), tex(shade));
     const blocks = new Map(); for (const g of this.geo) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), k = `${Math.round(c.x / 48)},${Math.round(c.z / 48)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(g); } this.geo.length = 0; const mat = this.look(false);
     for (const list of blocks.values()) { const m = new THREE.Mesh(weld(mergeGeometries(list)), mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); } for (const m of this.spin) { m.material = mat; m.castShadow = true; this.scene.add(m); }
-    this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this);
+    this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this);
   }
   update(dt, focus, reach) { this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }
   mow(c) { this.grass.mow(c); }

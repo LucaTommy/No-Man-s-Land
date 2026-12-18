@@ -29,7 +29,13 @@ Pole_Electric_Apocalypse_A Road_Sign_Green_Apocalypse Mainroad_Sign_Green_Apocal
 Water_Tower_Medium Car_Taxi Bus_Passenger Car_Truck_Cargo Firetruck Hot_Dog_Stand Fountain Scaffolding Scaffolding_Covered Crane_Port Crane_Docks Pier_Concrete
 Freight_Train Train_Wagon_Cargo Train_Wagon_Oil Train_Wagon_Hopper Tile_Rail_Straight Chimney_Big Chimney_Big_Demaged Church_Western Fence_Steel Fence_Steel_Broken
 Tree_Oak Tree_Torn_A Tree_Torn_B Tree_Dead Bush_Big Mainroad_Sign_Green Traffic_Sign_Stop Plastic_Barriers_20m Train_Speed_Derailment_Apocalypse'''.split()
-PIECES = WHOLE + RUINED + TOWER + STREET
+COAST = '''Palm Palm_Angle Palm_Big Palm_High Palm_Round Palm_Small Palm_Bush_Big Bush_Small Bush_Medium_High Grass_Sea Grass_Sea_Long
+Pirate_Hut_Platform Pirate_Hut_Platform_Small Pirate_Hut_Platform_Wood Pirate_Hut_Round Dock_Wood Bridge_Tribal_Tier2 Hut_Tribal_Tier2 Boat_Fishing Boat_Fishing_Apocalypse Boat_Speed
+Power_Line_Pole Power_Line_Pole_Apocalypse_A Pole_Electric Cell_Tower_Basic Cooling_Tower Cooling_Tower_Apocalypse_A Cargo_Shipping_Blue Cargo_Shipping_green Cargo_Shipping_orange
+Cargo_Shipping_red Cargo_Shipping_white Crane_Mobile_Stationary Building_Port_Sea Building_Stadium Car_Police Car_Pickup_Modern Car_Ambulance_Pickup Car_Van_Long Military_Gate
+Military_Wall Military_Tower Military_Barracks Bunker_Medium Barrier_Concrete_Tank Barrier_Concrete_Glass Rock_Pillar Rock_Terrasse Rock_Large Rocks_Small Cabin_Beach Planks_Stack
+Fence_Wire Water_Tower_Big'''.split()
+PIECES = WHOLE + RUINED + TOWER + STREET + COAST
 
 def gather(name):
     """A piece made of several objects (a bus and its wheels) becomes one mesh, in the frame of its top object."""
