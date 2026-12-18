@@ -22,7 +22,7 @@ const KEYS = [
   ['Helping and your squad', [['E', 'Hold next to a fallen soldier to revive'], ['R', 'Hold next to a damaged vehicle to repair it (support and medic)'], ['T', 'Give your squad an order'], ['X', 'Point out an enemy or a place']]],
   ['Map and view', [['M', 'Big map: click for a marker, click a flag to send your squad there'], ['N', 'Small map closer or further'], ['Tab', 'Who is fighting'], ['Wheel, Y', 'Camera closer or further'], ['P', 'Touchpad controls on or off'], ['Esc', 'Pause']]],
   ['Tanks and jeeps', [['E', 'Get in or out'], ['W, S, A, D', 'Forward, back and steer; Space stops'], ['Left button', 'Fire'], ['Right button', 'Machine gun of a tank'], ['G', 'Smoke'], ['1 2 3', 'Change seat'], ['Hold R', 'Repair while standing still']]],
-  ['Planes', [['Mouse', 'It flies to your pointer'], ['A, D', 'Turn harder'], ['W, S', 'Full power, slower'], ['Space or C', 'Dive'], ['Left button', 'Guns'], ['Right button, G', 'Heavy weapon or bombs'], ['E twice', 'Jump out'], ['Headquarters', 'Fly over it for repairs']]],
+  ['Planes', [['Mouse', 'It flies to your pointer'], ['B', 'Fly with A and D instead: the mouse only aims'], ['W, S', 'Full power, slower'], ['Space or C', 'Dive'], ['Left button', 'Guns'], ['Right button, G', 'Heavy weapon or bombs'], ['E twice', 'Jump out'], ['Headquarters', 'Fly over it for repairs']]],
 ];
 
 export class WarHUD {

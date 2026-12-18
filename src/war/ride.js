@@ -9,6 +9,9 @@ const RAD = Math.PI / 180, SMOKE = () => 5 + ((Math.random() * 3) | 0);
 const spread = (d, deg) => { const k = Math.tan(deg * RAD); d.x += rand(-k, k); d.y += rand(-k, k) * 0.6; d.z += rand(-k, k); return d.normalize(); };
 
 /** `G`: { match, world, fx, audio, hud, me, garage, mount(s, v, on) }. */
+/** How you fly: with the mouse, or with A and D. Kept between games. */
+const FLY = { keys: (() => { try { return localStorage.getItem('nml-fly') === 'keys'; } catch { return false; } })(), told: null };
+
 export function events(G) {
   const { match, world, fx, audio, hud, me } = G, near = (v) => !v.far, mine = (v) => !!hud.me && hud.me.ride === v, as = (s) => (s?.human ? G.of(s)?.f : null) || s, ours = (v, fn) => { for (const s of v.crew) if (s?.human) { const p = G.of(s); if (p) fn(p, s); } }, quake = (p, k) => { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); fx.shake = Math.min(1.3, fx.shake + (k * 9) / (d + 8)); };
   return {
@@ -78,8 +81,11 @@ export function steer(player, input, war, calling = false) {
     I.gas = held(input, 'ShiftLeft', 'ShiftRight'); I.low = input.held('KeyC') || (input.held('Space') && !input.pad); I.fire = player.shoot || (input.tap && input.button === 0); I.mg = (input.aim && !input.pad) || (input.tap && input.button === 2) || input.held('KeyF'); I.drop = input.held('KeyG'); v.aim.copy(player.cursor); if (input.hit('KeyR')) v.gun.reload(); return;
   }
   if (K.air && S.role === 'drive') {
-    // The plane flies to the pointer. A and D throw it round harder, W or Shift is full power, S throttles back, Space or C goes low.
-    const p = player.sky, dx = p.x - v.pos.x, dz = p.z - v.pos.z; I.way = Math.hypot(dx, dz) > 11 ? Math.atan2(-dx, -dz) : v.yaw; I.wheel = held(input, 'KeyA', 'ArrowLeft') - held(input, 'KeyD', 'ArrowRight'); I.gas = held(input, 'ShiftLeft', 'ShiftRight') || held(input, 'KeyW', 'ArrowUp') ? 1 : held(input, 'KeyS', 'ArrowDown') ? -1 : 0;
+    // One way to fly at a time. Mouse (the first): the plane flies to the pointer. Keys: A and D turn, the pointer only aims the guns. B swaps.
+    // Either way W or Shift is full power, S throttles back, Space or C goes low.
+    if (input.hit('KeyB')) { FLY.keys = !FLY.keys; try { localStorage.setItem('nml-fly', FLY.keys ? 'keys' : 'mouse'); } catch { /* private window: for this game only */ } FLY.told = null; }
+    if (FLY.told !== v) { FLY.told = v; war.hud?.note(FLY.keys ? 'Flying with the keys' : 'Flying with the mouse', FLY.keys ? 'A and D turn, the mouse aims the guns. B: fly with the mouse' : 'The plane follows the pointer. B: fly with A and D', 3.5); }
+    const p = player.sky, dx = p.x - v.pos.x, dz = p.z - v.pos.z; if (FLY.keys) { I.way = v.yaw; I.wheel = held(input, 'KeyA', 'ArrowLeft') - held(input, 'KeyD', 'ArrowRight'); } else { I.way = Math.hypot(dx, dz) > 11 ? Math.atan2(-dx, -dz) : v.yaw; I.wheel = 0; } I.gas = held(input, 'ShiftLeft', 'ShiftRight') || held(input, 'KeyW', 'ArrowUp') ? 1 : held(input, 'KeyS', 'ArrowDown') ? -1 : 0;
     I.low = input.held('KeyC') || (input.held('Space') && !input.pad); I.fire = player.shoot || (input.tap && input.button === 0); I.mg = (input.aim && !input.pad) || (input.tap && input.button === 2) || input.held('KeyF'); I.drop = input.held('KeyG'); v.aim.copy(player.cursor); if (input.hit('KeyR')) v.gun.reload(); return;
   }
   if (S.role === 'drive') {
