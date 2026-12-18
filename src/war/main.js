@@ -205,14 +205,16 @@ async function boot() {
   audio.listener.right = V(TO_CAM.z, 0, -TO_CAM.x).normalize();
 
   /** Houses and trees open up in front of whoever is behind them. */
+  const SEE = MAP.city ? 80 : 16;                                       // how far up towards the camera a wall can hide you: a tower is taller than a cottage
   const cut = map.foci.value.map(() => ({ f: null, w: 0 })), openUp = (dt) => {
     const at = player.view || player.focus, want = [...world.fighters, ...(hud.me?.ride ? [me] : [])].filter((f) => !f.dead || f === me).map((f) => [f, f === me ? -99 : Math.hypot(f.pos.x - at.x, f.pos.z - at.z) - (f.s?.squad === hud.me?.squad ? 30 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, cut.length).map((q) => q[0]);
     for (const c of cut) if (c.f && !want.includes(c.f)) { c.w = damp(c.w, 0, 12, dt); if (c.w < 0.03) c.f = null; } for (const f of want) if (!cut.some((c) => c.f === f)) { const c = cut.find((q) => !q.f); if (c) { c.f = f; c.w = 0; } }
-    cut.forEach((c, i) => { const F = map.foci.value[i]; if (!c.f) { F.w = 0; return; } const p = c.f.chest; if (want.includes(c.f)) { const tree = map.solids.near(p.x + TO_CAM.x * 3, p.z + TO_CAM.z * 3, 2.6).some((b) => b.tag === 'tree' && b.h > 2), on = tree || map.solids.ray(p.x, p.y - 0.6, p.z, TO_CAM.x, TO_CAM.y, TO_CAM.z, 16, 0.3) || map.solids.ray(p.x, p.y, p.z, TO_CAM.x, TO_CAM.y, TO_CAM.z, 16, 0.3) ? 1 : 0; c.w = damp(c.w, on, 9, dt); } F.set(p.x, p.y, p.z, c.w); });
+    cut.forEach((c, i) => { const F = map.foci.value[i]; if (!c.f) { F.w = 0; return; } const p = c.f.chest; if (want.includes(c.f)) { const tree = map.solids.near(p.x + TO_CAM.x * 3, p.z + TO_CAM.z * 3, 2.6).some((b) => b.tag === 'tree' && b.h > 2), on = tree || map.solids.ray(p.x, p.y - 0.6, p.z, TO_CAM.x, TO_CAM.y, TO_CAM.z, SEE, 0.3) || map.solids.ray(p.x, p.y, p.z, TO_CAM.x, TO_CAM.y, TO_CAM.z, SEE, 0.3) ? 1 : 0; c.w = damp(c.w, on, 9, dt); } F.set(p.x, p.y, p.z, c.w); });
   };
 
   // --- the squad in front of the ruins ---------------------------------------------------------------------------------------
-  const STAGE = { x: -25, z: -29, a: 2.62 }, stage = { men: [], k: 0, t: 0 }, show = (cls) => document.body.classList.toggle('playing', cls === 'play');
+  // Where the squad poses while you choose: each map can pick an open square for it.
+  const STAGE = MAP.stage || { x: -25, z: -29, a: 2.62 }, stage = { men: [], k: 0, t: 0 }, show = (cls) => document.body.classList.toggle('playing', cls === 'play');
   const line = (team, squad) => {
     stage.side = squad === null ? 0 : -1.4; const gap = squad === null ? 1.15 : 0.92;
     for (const f of stage.men) home(f); stage.men = []; const men = squad === null ? match.squads[team][0].men : match.squads[team][squad].men, o = STAGE, rx = Math.cos(o.a), rz = -Math.sin(o.a), fx_ = -Math.sin(o.a), fz = -Math.cos(o.a);

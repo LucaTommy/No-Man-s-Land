@@ -2,100 +2,185 @@
 
 python tools/make_city.py
 
-The plan: a river runs north to south through the middle, crossed by three bridges. Avenues run east to west, streets
-north to south, neither of them quite straight. The west was fought over first and lies in ruins, the middle is the front,
-the east is still mostly standing. Suburbs at both ends, where the headquarters are.
+The plan, after New York. A river runs north to south through the middle, crossed by three bridges.
+West of it, the island: a grid of long blocks (avenues far apart, cross streets close together) around a big park,
+Broadway cutting across it on a bend with a square where it crosses, an old quarter of crooked lanes round a market,
+the financial district at the south end with the tallest towers and the crooked streets of the first town, the docks
+and a rail yard. East of it, Eastbank: a grid of its own, turned, of row houses, with the hospital, the station,
+a small downtown at the bridge, warehouses on the water and a second park. Suburbs at both ends, at the headquarters.
+War didn't fall evenly: some blocks were bombed flat, the next street is untouched.
 """
 import json, math, os, random
 
-R = random.Random(7)
+R = random.Random(11)
 W, H = 1280, 960
-RIVER = [[40, -480, 12], [52, -330, 12], [86, -200, 13], [78, -60, 13], [66, 60, 13], [54, 180, 12], [84, 330, 12], [72, 480, 12]]
+HX, HZ = W / 2, H / 2
+RIVER = [[40, -480, 13], [52, -330, 13], [86, -200, 14], [78, -60, 14], [66, 60, 14], [54, 180, 13], [84, 330, 13], [72, 480, 13]]
+EDGE = 447
 
 def river_x(z):
     for a, b in zip(RIVER, RIVER[1:]):
         if a[1] <= z <= b[1]: t = (z - a[1]) / (b[1] - a[1]); return a[0] + (b[0] - a[0]) * t
-    return RIVER[-1][0]
+    return RIVER[-1][0] if z > 0 else RIVER[0][0]
 
-def wobble(pts, amp=3.0):
-    return [[round(x + (R.uniform(-amp, amp) if 0 < i < len(pts) - 1 else 0), 1), round(z + (R.uniform(-amp, amp) if 0 < i < len(pts) - 1 else 0), 1)] for i, (x, z) in enumerate(pts)]
+def inside(r, x, z, m=0): return r[0] - m < x < r[2] + m and r[1] - m < z < r[3] + m
+def length(pts): return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
 
 roads = []
-# The boulevard from one headquarters to the other, over the middle bridge.
-roads.append({'w': 7, 'paved': True, 'p': [[-640, 26], [-560, 26], [-480, 14], [-360, 4], [-200, -2], [-60, 0], [20, 0], [130, 0], [260, -4], [400, -12], [480, -18], [560, -20], [640, -20]]})
-# Avenues east to west. Two more cross the river on bridges; the rest stop at the quay.
-for z, bridge, w in [(-340, False, 4.2), (-212, True, 5), (-104, False, 4.2), (118, False, 4.2), (232, True, 5), (346, False, 4.2)]:
-    xs = list(range(-470, 471, 40))
-    pts = [[x, z + 6 * math.sin(x / 140 + z)] for x in xs]
-    if bridge: roads.append({'w': w, 'paved': True, 'p': wobble(pts)})
-    else:
-        rx = river_x(z); west = [p for p in pts if p[0] < rx - 22] + [[rx - 20, z]]; east = [[rx + 20, z]] + [p for p in pts if p[0] > rx + 22]
-        roads.append({'w': w, 'paved': True, 'p': wobble(west)}); roads.append({'w': w, 'paved': True, 'p': wobble(east)})
-# Streets north to south, some of them cut short.
-for x, z0, z1 in [(-440, -380, 380), (-352, -380, 380), (-262, -380, 300), (-172, -340, 380), (-86, -380, 380), (0, -380, 380), (150, -380, 380), (238, -340, 380), (326, -380, 380), (420, -380, 300)]:
-    pts = [[x + 5 * math.sin(z / 120 + x), z] for z in range(z0, z1 + 1, 40)]
-    roads.append({'w': 3.6 if abs(x) > 300 else 4, 'paved': True, 'p': wobble(pts)})
-# Quays along both banks.
-for side in (-1, 1):
-    pts = [[river_x(z) + side * 30, z] for z in range(-380, 381, 40)]
-    roads.append({'w': 3.2, 'paved': True, 'p': wobble(pts, 1.5)})
-# Out to the suburbs and the headquarters.
-roads.append({'w': 3.4, 'paved': True, 'p': [[-560, 26], [-560, -180], [-500, -300], [-440, -340]]})
-roads.append({'w': 3.4, 'paved': True, 'p': [[-560, 26], [-556, 200], [-500, 320], [-440, 346]]})
-roads.append({'w': 3.4, 'paved': True, 'p': [[560, -20], [556, -200], [500, -320], [420, -380]]})
-roads.append({'w': 3.4, 'paved': True, 'p': [[560, -20], [560, 180], [500, 300], [420, 346]]})
+def road(pts, w):
+    if len(pts) > 1 and length(pts) > 30: roads.append({'w': w, 'paved': True, 'p': [[round(x, 1), round(z, 1)] for x, z in pts]})
 
+def line(a, b, step=4):
+    n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return [[a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n] for i in range(n + 1)]
+
+def bend(pts, step=4):
+    out = []
+    for a, b in zip(pts, pts[1:]): out += line(a, b, step)[(1 if out else 0):]
+    return out
+
+def clip(pts, ok, w, keep=5):
+    """Keeps the runs of a densely sampled line that lie where `ok` says, and thins them out."""
+    run = []
+    def flush():
+        if len(run) > 1: road([p for i, p in enumerate(run) if i % keep == 0 or i == len(run) - 1], w)
+    for p in pts:
+        if ok(*p): run.append(p)
+        else: flush(); run = []
+    flush()
+
+# --- where things are ----------------------------------------------------------------------------------------------------
+PARK = [-380, -440, -135, -236]            # the big park, x0 z0 x1 z1
+EPARK = [398, 42, 492, 150]                 # Eastbank's park
+OLD = [-600, -447, -392, -196]              # the old quarter
+MARKET = (-478, -322)
+FIDI = [-300, 258, -60, 447]                # the financial district and the first town
+DOCKS = [-60, 290, 60, 447]
+WYARD = [-600, 262, -302, 447]              # the west rail yard
+EYARD = [360, 256, 505, 447]                # the east one, behind the station
+HOSP = [244, -238, 352, -124]               # the hospital block
+STAT = [268, 176, 372, 278]                 # the station block
+SQUARE = (-215, 60)                         # Meridian Square, where Broadway crosses the avenue
+STAGE = {'x': -206, 'z': 74, 'a': math.pi}  # the squad poses here while you choose, looking north up the avenue
+
+def west(x, z): return -505 < x < river_x(z) - 30 and abs(z) < EDGE
+def east(x, z): return river_x(z) + 30 < x < 505 and abs(z) < EDGE
+
+# --- the island ----------------------------------------------------------------------------------------------------------
+# Avenues north to south, far apart. Two stop at the park, the ones beside it run on to the north end.
+for x, z0, z1, w in [(-470, -196, 255, 4.4), (-385, -447, 255, 4.6), (-300, -236, 255, 4.6), (-215, -236, 255, 5.2), (-130, -447, 255, 4.6), (-48, -447, 290, 4.4)]:
+    road(bend([[x, z0], [x, z1]], 30), w)
+# Cross streets, close together. North of the park they only run on its east side.
+STREETS = [-194, -152, -110, -68, -26, 58, 100, 142, 184, 226]
+for z in STREETS: clip(line([-470, z], [140, z]), lambda x, z: west(x, z) and x > -472, 3.2)
+for z in [-278, -320, -362, -404]: clip(line([-130, z], [140, z]), lambda x, z: west(x, z), 3.2)
+# Broadway: diagonal in the north, bending south, with Meridian Square where it crosses the avenue and a street.
+broadway = bend([[-470, -236], [-440, -205], [-380, -132], [-300, -40], [-215, 60], [-186, 160], [-166, 262], [-152, 350], [-140, 447]])
+clip(broadway, lambda x, z: abs(z) < EDGE, 4.6)
+# The financial district: the avenues carry on south but wander, and old lanes cross them at odd angles.
+for x in [-300, -215, -130]:
+    pts, d = [[x, 255]], 0
+    for z in range(285, 448, 30): d += R.uniform(-9, 9); pts.append([x + d, min(z, EDGE)])
+    road(pts, 3.6)
+for z0 in [300, 352, 404]:
+    t = math.tan(R.uniform(-0.18, 0.18)); pts = [[x, z0 + (x + 180) * t + R.uniform(-3, 3)] for x in range(-300, -59, 30)]; road(pts, 3.2)
+road([[-60, 290], [-48, 290], [-20, 300]], 3.6)
+# The old quarter: lanes from the market square out, and a crooked ring round it.
+for k in range(6):
+    a, r, pts, x, z = k * math.pi / 3 + 0.26 + R.uniform(-0.2, 0.2), 16, [], MARKET[0], MARKET[1]
+    while r < 190:
+        a += R.uniform(-0.12, 0.12); px, pz = MARKET[0] + math.cos(a) * r, MARKET[1] + math.sin(a) * r
+        if not inside(OLD, px, pz, 8): break
+        pts.append([px, pz]); r += 18
+    road(pts, 2.8)
+ring = [[MARKET[0] + math.cos(a) * (62 + R.uniform(-7, 7)), MARKET[1] + math.sin(a) * (58 + R.uniform(-7, 7))] for a in [i * math.pi / 7 for i in range(15)]]
+clip(bend(ring), lambda x, z: inside(OLD, x, z), 2.8)
+# Along the water, both banks.
+for side in (-1, 1): road([[river_x(z) + side * 30, z] for z in range(-EDGE, EDGE + 1, 30)], 3.4)
+# To the rail yard.
+road([[-612, 262], [-300, 262]], 3.6)
+
+# --- Eastbank: a grid of its own, turned ------------------------------------------------------------------------------------
+TH, CX, CZ = -0.3, 300, 20
+e1, e2 = (math.cos(TH), math.sin(TH)), (-math.sin(TH), math.cos(TH))
+free_e = lambda x, z: east(x, z) and not any(inside(r, x, z, 2) for r in (EPARK, EYARD, HOSP, STAT))
+for k in range(-5, 6):                     # avenues, roughly north to south
+    o = (CX + e1[0] * k * 76, CZ + e1[1] * k * 76); clip(line([o[0] - e2[0] * 700, o[1] - e2[1] * 700], [o[0] + e2[0] * 700, o[1] + e2[1] * 700]), free_e, 4.2)
+for k in range(-12, 13):                   # streets across
+    o = (CX + e2[0] * k * 48, CZ + e2[1] * k * 48); clip(line([o[0] - e1[0] * 700, o[1] - e1[1] * 700], [o[0] + e1[0] * 700, o[1] + e1[1] * 700]), free_e, 3.3)
+# Round the hospital and the station, so their squares have streets on all sides.
+for r in (HOSP, STAT):
+    x0, z0, x1, z1 = r[0] - 6, r[1] - 6, r[2] + 6, r[3] + 6; road(bend([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], 20), 3.4)
+
+# --- across: the boulevard from one headquarters to the other, and two more bridges ---------------------------------------------
+road([[-640, 26], [-560, 26], [-505, 20], [-470, 16], [-215, 16], [-48, 16], [10, 4], [40, 0], [130, 0], [260, -4], [400, -12], [505, -16], [560, -20], [640, -20]], 7)
+road(bend([[-130, -230], [20, -230], [140, -232], [300, -240], [505, -250]], 20), 5)
+road(bend([[-48, 240], [20, 240], [150, 244], [300, 250], [505, 256]], 20), 5)
+
+# --- suburbs at the headquarters ---------------------------------------------------------------------------------------------
+for s in (-1, 1):
+    road([[s * 545, -440], [s * 548, -200], [s * 542, 0], [s * 546, 200], [s * 545, 440]], 3.4)
+    road([[s * 612, -440], [s * 610, -220], [s * 614, 0], [s * 610, 220], [s * 612, 440]], 3.2)
+    for z in [-372, -300, -228, -140, -70, 90, 160, 228, 330, 400]: road([[s * 612, z], [s * 545, z + R.uniform(-4, 4)], [s * 505, z + R.uniform(-6, 6)]], 3)
+
+# --- the places to take -------------------------------------------------------------------------------------------------------
 places = [
-    {'id': 'A', 'name': 'The Docks', 'x': -330, 'z': -282, 'r': 54, 'up': 0, 'kind': 'town', 'bare': True},
-    {'id': 'B', 'name': 'Old Quarter', 'x': -300, 'z': 178, 'r': 56, 'up': 0, 'kind': 'town', 'bare': True},
-    {'id': 'C', 'name': 'Downtown', 'x': -44, 'z': -52, 'r': 58, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'A', 'name': 'The Docks', 'x': -8, 'z': 372, 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'B', 'name': 'Old Quarter', 'x': MARKET[0], 'z': MARKET[1], 'r': 54, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'C', 'name': 'Meridian Square', 'x': SQUARE[0], 'z': SQUARE[1], 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
     {'id': 'D', 'name': 'Meridian Bridge', 'x': 78, 'z': 0, 'r': 30, 'up': 0, 'kind': 'bridge', 'bare': True},
-    {'id': 'E', 'name': 'Civic Hospital', 'x': 282, 'z': -160, 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
-    {'id': 'F', 'name': 'Central Station', 'x': 284, 'z': 176, 'r': 56, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'E', 'name': 'Civic Hospital', 'x': 298, 'z': -156, 'r': 48, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'F', 'name': 'Central Station', 'x': 320, 'z': 196, 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
 ]
 bases = [
     {'x': -560, 'z': 26, 'r': 34, 'up': 0, 'name': 'Iron Pact headquarters'},
     {'x': 560, 'z': -20, 'r': 34, 'up': 0, 'name': 'Coalition headquarters'},
 ]
-# Districts: what is built where, and how much of it is still standing (ruin 0: all of it, 1: nothing).
-districts = [
-    {'x': -340, 'z': -270, 'r': 150, 'zone': 'industry', 'ruin': 0.55},
-    {'x': -290, 'z': 170, 'r': 170, 'zone': 'block', 'ruin': 0.8},
-    {'x': -300, 'z': -60, 'r': 120, 'zone': 'block', 'ruin': 0.6},
-    {'x': -40, 'z': -60, 'r': 120, 'zone': 'tower', 'ruin': 0.35},
-    {'x': -40, 'z': 200, 'r': 130, 'zone': 'block', 'ruin': 0.5},
-    {'x': 0, 'z': -300, 'r': 110, 'zone': 'block', 'ruin': 0.45},
-    {'x': 200, 'z': -60, 'r': 70, 'zone': 'park', 'ruin': 0.2},
-    {'x': 284, 'z': -180, 'r': 120, 'zone': 'civic', 'ruin': 0.2},
-    {'x': 290, 'z': 180, 'r': 130, 'zone': 'station', 'ruin': 0.15},
-    {'x': 220, 'z': 330, 'r': 110, 'zone': 'block', 'ruin': 0.15},
-    {'x': 200, 'z': -330, 'r': 110, 'zone': 'tower', 'ruin': 0.1},
-    {'x': -520, 'z': 0, 'r': 200, 'zone': 'suburb', 'ruin': 0.3},
-    {'x': 520, 'z': 0, 'r': 200, 'zone': 'suburb', 'ruin': 0.05},
+# What is built where. The first box a point falls in wins; anything else is row houses.
+zones = [
+    ['suburb', -640, -480, -505, 480], ['suburb', 505, -480, 640, 480],
+    ['old', *OLD], ['docks', *DOCKS], ['rail', *WYARD], ['rail', *EYARD], ['park', *PARK], ['park', *EPARK],
+    ['tower', -300, 258, -60, 447],          # the financial district: the tallest towers
+    ['tower', -385, -236, -130, -90],        # the towers along the park
+    ['tower', 104, -96, 236, 96],            # Eastbank's downtown at the bridge
+    ['midtown', -300, -90, -40, 258], ['midtown', -130, -447, 40, -236],
+    ['civic', 230, -270, 380, -110], ['station', 250, 160, 400, 300],
+    ['industry', 100, -447, 290, -262], ['industry', -60, -447, 60, -236],
 ]
+# Where the bombs fell: a centre, a reach and how hard. Between them the city is standing.
+hits = [[-160, 345, 95, 0.95], [-478, -322, 100, 0.7], [0, 10, 80, 0.75], [165, 0, 70, 0.6], [-215, 60, 55, 0.4], [-430, 360, 90, 0.5],
+        [330, -170, 45, 0.45], [-8, 372, 55, 0.5]]
+for _ in range(14):
+    x, z = R.uniform(-470, 480), R.uniform(-420, 420)
+    if not inside(PARK, x, z) and abs(x - 78) > 40: hits.append([round(x), round(z), round(R.uniform(20, 38)), round(R.uniform(0.7, 1), 2)])
+plazas = [[SQUARE[0], SQUARE[1], 24], [MARKET[0], MARKET[1], 15], [298, -156, 17], [320, 196, 20], [-160, 345, 16]]
 city = {
-    'districts': districts,
-    'park': [150, -96, 92, 78],                # a park: x, z of its corner, width, depth
-    'plazas': [[-44, -52, 22], [284, 150, 20], [282, -150, 16]],
+    'zones': zones, 'hits': hits, 'calm': 0.1,
+    'parks': [PARK, EPARK],
+    'plazas': plazas,
+    'docks': [DOCKS], 'yards': [WYARD, EYARD],
     'landmarks': [
-        {'name': 'Building_Train_Station', 'at': [292, 196], 'yaw': 3.14159},
-        {'name': 'Building_Hospital', 'at': [268, -186], 'yaw': 0},
-        {'name': 'Building_Policestation', 'at': [312, -128], 'yaw': -1.5708},
-        {'name': 'Building_Firestation', 'at': [250, -128], 'yaw': 1.5708},
-        {'name': 'Crane_Tower', 'at': [-394, -300], 'yaw': 0.4},
-        {'name': 'Crane_Tower', 'at': [-292, -248], 'yaw': 2.2},
+        {'name': 'Building_Train_Station', 'at': [320, 244], 'yaw': math.pi},
+        {'name': 'Building_Hospital', 'at': [292, -200], 'yaw': 0},
+        {'name': 'Building_Policestation', 'at': [334, -136], 'yaw': -math.pi / 2},
+        {'name': 'Building_Firestation', 'at': [262, -136], 'yaw': math.pi / 2},
+        {'name': 'Church_Western', 'at': [MARKET[0] + 24, MARKET[1] - 22], 'yaw': math.pi * 0.8},
+        {'name': 'Fountain', 'at': [(PARK[0] + PARK[2]) / 2, (PARK[1] + PARK[3]) / 2], 'yaw': 0},
+        {'name': 'Fountain', 'at': [-160, 345], 'yaw': 0.3},
     ],
-    'front': [[-150, 0, 70, 420], [120, 0, 60, 420]],   # where the fighting is now: more craters, wrecks and barricades
+    'cranes': [[46, 318, -math.pi / 2], [44, 366, -math.pi / 2], [42, 414, -math.pi / 2], [112, -330, math.pi / 2], [116, -390, math.pi / 2]],
+    'chimneys': [[-560, 300], [-520, 420], [180, -420], [236, -300], [440, 300]],
+    'front': [[-5, 0, 50, 200], [165, 0, 50, 150], [-215, 60, 46, 40], [-160, 345, 70, 60], [-478, -322, 60, 60]],
+    'stage': STAGE,
 }
-waste = [[-150, 0, 60, 380, 90], [-300, 170, 120, 110, 70], [-330, -270, 90, 70, 40], [120, 30, 40, 330, 40], [-44, -52, 60, 60, 24]]
+waste = [[x, z, r * 0.8, r * 0.8, 40] for x, z, r, p in hits if p > 0.6]
 M = {
-    'id': 'port-meridian', 'name': 'Port Meridian', 'city': city,
+    'id': 'port-meridian', 'name': 'Port Meridian', 'city': city, 'stage': STAGE,
     'size': [W, H], 'seeds': {'craters': 11, 'fields': 3, 'places': 21, 'country': 2031},
     'hills': {'base': 2.2, 'waves': [[260, 1.4, 3, 1, 1], [90, 0.3, 0, 0, 2]]},
-    'places': places, 'bases': bases, 'roads': roads, 'cobbles': [], 'squares': [[p[0], p[1], p[2]] for p in city['plazas']],
+    'places': places, 'bases': bases, 'roads': roads, 'cobbles': [], 'squares': [[p[0], p[1], p[2]] for p in plazas] + [[STAGE['x'], STAGE['z'], 12]],
     'river': RIVER, 'trenches': [], 'waste': waste, 'sets': {}, 'build': [], 'fires': [], 'fields': 0, 'hedges': 0, 'orchards': [],
     'ruins': [], 'wrecks': [], 'cars': [],
 }
 out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'war', 'maps', 'port-meridian.json')
 json.dump(M, open(out, 'w'), separators=(',', ':'))
-print('wrote', out, len(roads), 'roads')
+print('wrote', out, len(roads), 'roads', sum(len(r['p']) for r in roads), 'points')

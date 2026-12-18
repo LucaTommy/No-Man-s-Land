@@ -51,7 +51,7 @@ const RANGER = {
 };
 const BASTION = {
   model: 'Bastion', name: 'Bastion', about: 'Anti-aircraft tank', tank: true, aa: true, links: false, hp: 820, wide: 2, long: 3.5, tall: 1.8, road: 12, off: 9, back: 5, turn: 1, gain: 4, weight: 40, face: [0.5, 1, 1.5], back_in: 60,
-  ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 1.17, -0.74), barrel: 2.8, coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'coax762', track: [1.6, 0.5],
+  ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 1.17, -0.74), barrel: 2.8, coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'sam', track: [1.6, 0.5],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.8) }, { name: 'Commander', role: 'ride', shut: true, at: V(0.5, 0.7, 0) }],
 };
 for (const [id, K] of [['kodiak', KODIAK], ['lancer', LANCER], ['ranger', RANGER], ['bastion', BASTION]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
@@ -151,7 +151,7 @@ export class Motor {
       if (b.vehicle === this || b === b.vehicle?.lid) continue; if (p.y + 0.3 > b.y + b.h && !b.vehicle) continue;
       for (const o of this.discs) {
         const x = p.x - fx * o, z = p.z - fz * o, rx = x - b.x, rz = z - b.z; if (rx * rx + rz * rz > (b.r + this.r) ** 2) continue; const lx = rx * b.c - rz * b.s, lz = rx * b.s + rz * b.c, cx = clamp(lx, -b.hw, b.hw), cz = clamp(lz, -b.hd, b.hd), ex = lx - cx, ez = lz - cz, d = Math.hypot(ex, ez); if (d >= this.r) continue;
-        if (b.prop && b.prop.hp < limit && !/Barricade/.test(b.prop.name)) { this.crush(b.prop); break; } let nx, nz, deep; if (d > 1e-4) { nx = ex / d; nz = ez / d; deep = this.r - d; } else { const ax = b.hw - Math.abs(lx), az = b.hd - Math.abs(lz); if (ax < az) { nx = Math.sign(lx || 1); nz = 0; deep = ax + this.r; } else { nx = 0; nz = Math.sign(lz || 1); deep = az + this.r; } }
+        if (b.prop && (b.prop.hp < limit || b.prop.car && (K.tank || quick > 3) || b.prop.push && K.tank) && !/Barricade/.test(b.prop.name)) { this.crush(b.prop); break; } let nx, nz, deep; if (d > 1e-4) { nx = ex / d; nz = ez / d; deep = this.r - d; } else { const ax = b.hw - Math.abs(lx), az = b.hd - Math.abs(lz); if (ax < az) { nx = Math.sign(lx || 1); nz = 0; deep = ax + this.r; } else { nx = 0; nz = Math.sign(lz || 1); deep = az + this.r; } }
         let gx = nx * b.c + nz * b.s, gz = -nx * b.s + nz * b.c; const V2 = b.vehicle; let share = 1; if (V2) { share = V2.live ? V2.K.weight / (V2.K.weight + K.weight) : 0.8; if (V2.live) { const k = (1 - share) * deep * 7; V2.slip.x -= gx * k; V2.slip.z -= gz * k; } }
         gx *= deep * share; gz *= deep * share; px += gx; pz += gz; tq += (-fx * o * gz + fz * o * gx); n++;
         const into = -(this.vel.x * nx * b.c + this.vel.z * nz * b.c + this.vel.x * nz * b.s - this.vel.z * nx * b.s); if (into > 6 && !K.tank && !V2) { this.hurt((into - 5) * 9, null, { id: K.id }); this.fleet.on.knock?.(this, into); } if (V2?.live && K.tank && !V2.K.tank && quick > 3) V2.hurt(quick * 60 * dt, this.driver, { id: K.id });
@@ -160,7 +160,16 @@ export class Motor {
     if (n) { p.x += (px / n) * 0.9; p.z += (pz / n) * 0.9; this.yaw = wrap(this.yaw - clamp((tq / n) * 0.16, -0.05, 0.05)); const l = Math.hypot(px, pz) || 1, head = Math.abs((px * fx + pz * fz) / l); this.v *= 1 - clamp01(head * 10 * dt); }
     if ((this.mow = (this.mow || 0) - dt) < 0 && quick > 1) { this.mow = 0.12; this.map.props.near(p.x, p.z, K.long, (P) => { if (!P.b && P.hp < limit && /Wire|Bush|Wood$/.test(P.name) && (K.tank || /Bush/.test(P.name)) && this.inside(P.x, P.z, 0.5)) this.crush(P); }); this.trample(); }
   }
-  crush(P) { const fx = -Math.sin(this.yaw) * Math.sign(this.v || 1), fz = -Math.cos(this.yaw) * Math.sign(this.v || 1), K = this.map.props.flatten(P, fx, fz); if (!K) return; this.v *= P.tree ? 0.82 : P.hp > 1 ? 0.85 : 0.95; this.rock.v += P.b ? rand(0.1, 0.3) : 0; this.fleet.on.crush?.(this, P, K); }
+  /** Into a car: it goes flying, the harder the hit the further, and it rolls; a tank barely notices. A hard enough hit sets it off.
+   *  Concrete barriers and big wrecks only a tank moves: it shoves them along, the heavier the less. */
+  ram(P) {
+    const F = this.map.props, heavy = !!this.K.tank, q = Math.max(Math.abs(this.v), heavy ? 7 : 0), g = Math.sign(this.v || 1), fx = -Math.sin(this.yaw) * g, fz = -Math.cos(this.yaw) * g, K = F.kinds[P.name];
+    const again = this.M.now - (P.hitT ?? -9) < 0.8; P.hitT = this.M.now;      // still pushing the same car: no new crash, no new slowdown
+    const boom = P.car && !again && !heavy && q > 15 && !P.burnt, push = (q * (heavy ? 1.3 : 1.15)) / P.mass, roll = !P.car || again ? 0 : boom ? (Math.random() < 0.5 ? Math.PI : Math.PI / 2) : (heavy ? Math.random() < 0.5 : q > 11) ? Math.PI / 2 : 0;
+    if (boom) F.char(P); F.shove(P, fx * push + rand(-0.4, 0.4), fz * push + rand(-0.4, 0.4), rand(-1, 1) * q * 0.12, roll);
+    if (again) return; this.v *= heavy ? 1 - 0.03 * P.mass : P.burnt ? 0.72 : 0.82; this.rock.v += heavy ? rand(0.1, 0.25) : rand(0.15, 0.3); this.fleet.on.crush?.(this, P, K, boom ? 'boom' : 'ram');
+  }
+  crush(P) { if (P.car || P.push) return this.ram(P); const fx = -Math.sin(this.yaw) * Math.sign(this.v || 1), fz = -Math.cos(this.yaw) * Math.sign(this.v || 1), K = this.map.props.flatten(P, fx, fz); if (!K) return; this.v *= P.tree ? 0.82 : P.hp > 1 ? 0.85 : 0.95; this.rock.v += P.b ? rand(0.1, 0.3) : 0; this.fleet.on.crush?.(this, P, K); }
   /** Whoever stands in the way. Friends are pushed aside. */
   trample() {
     const K = this.K, quick = Math.abs(this.v), T = this.side; for (const s of this.M.all) {
@@ -183,7 +192,7 @@ export class Motor {
   shoot(dt) {
     const K = this.K, I = this.I, s = this.driver, on = this.fleet.on; if (this.cannon) {
       const G = this.cannon, full = G.update(dt); if (full) on.loaded?.(this); if (I.fire && s?.alive && G.ready) { G.shot(); const d = this.pointing, from = this.muzzle, k = G.D.kick, l = d.clone().applyQuaternion(q.copy(this.q).invert()); this.fired = s.fired = this.M.now; this.slide.x = 0.42; this.rock.v += -l.z * 0.75 * k; this.sway.v += l.x * 0.6 * k; this.slip.addScaledVector(d, -0.5 * k); on.cannon?.(this, s, from, d, G.D, this.aim); }
-      const M = this.coax; M.update(dt); if (I.mg && s?.alive && M.ready) { M.shot(); const d = this.pointing, from = K.coax.clone().applyMatrix4(this.barrel); this.fired = s.fired = this.M.now; on.round?.(this, s, from, d, M.D, this.aim); }
+      const M = this.coax; M.update(dt); if (M.D.salvo) this.salvo(I, s, on); else if (I.mg && s?.alive && M.ready) { M.shot(); const d = this.pointing, from = K.coax.clone().applyMatrix4(this.barrel); this.fired = s.fired = this.M.now; on.round?.(this, s, from, d, M.D, this.aim); }
     }
     for (let i = K.seats[0].role === 'drive' ? 1 : 0; i < this.crew.length; i++) {
       const S = K.seats[i], w = this.mounts[i], g = this.crew[i]; (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(S.turret ? this.top : this.hull); if (!g) { if (S.mount) { w.d.set(-Math.sin(w.yaw), 0, -Math.cos(w.yaw)).transformDirection(S.turret ? this.top : this.hull); } continue; }
@@ -191,6 +200,17 @@ export class Motor {
       if (S.mount) { const h = c.copy(w.d).applyQuaternion(q.copy(this.q).invert()); w.yaw = wrap(Math.atan2(-h.x, -h.z) - (S.turret ? this.ty : 0)); w.pitch = Math.asin(clamp(h.y, -1, 1)); } if (w.fire && g.alive && G.ready && l > 1.2) { G.shot(); this.fired = g.fired = this.M.now; w.kick = 1; on.round?.(this, g, c.copy(w.p).addScaledVector(w.d, S.reach || (S.mount ? 0.85 : 0.5)).clone(), w.d.clone(), G.D, w.at); } w.kick = Math.max(0, (w.kick || 0) - dt * 14); if (G.D.mode === 'semi') w.fire = false;
     }
   }
+
+  /** The Bastion's launchers: one press empties both, left and right in turn, guided at an aircraft in front of the guns,
+   *  straight at the cross otherwise. */
+  salvo(I, s, on) {
+    const M = this.coax; if (!s?.alive) { this.volley = false; return; } if (I.mg && !this.volley && M.ammo === M.mag && M.load <= 0) { this.volley = true; this.lock = this.sight(s.team); }
+    if (!this.volley || !M.ready) return; const i = M.mag - M.ammo, side = i % 2 ? 1 : -1, row = i >> 1, T = this.lock?.shown ? this.lock : null, P = this.pod || V(1.3, 0.5, 0); M.shot(); if (!M.ammo) this.volley = false;
+    const from = V(side * P.x + (row === 1 ? 0 : 0.09 * (row - 1)), P.y + (row === 1 ? 0.13 : -0.13), P.z - 0.75).applyMatrix4(this.top), d = T ? this.pointing.addScaledVector(V(1, 0, 0).transformDirection(this.top), side * 0.12).add(V(0, 0.18, 0)).normalize() : a.copy(this.aim).sub(from).normalize().clone();
+    this.fired = s.fired = this.M.now; this.rock.v += 0.08; on.heavy?.(this, s, from, d, T ? M.D : ARMS.sam_r, this.aim);
+  }
+  /** An enemy aircraft in front of the guns, the closest to where they point. */
+  sight(team) { const f = this.pointing; let best = null, bs = 0.5; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o.side !== 1 - team) continue; a.copy(o.pos).sub(this.muzzle); const l = a.length(); if (l > 650 || l < 15) continue; const k = Math.acos(clamp(a.dot(f) / l, -1, 1)); if (k < bs) { bs = k; best = o; } } return best; }
 
   // --- damage --------------------------------------------------------------------------------------------------------------------
   /** Which side a hit from direction `d` lands on: 0 front, 1 side, 2 back. */

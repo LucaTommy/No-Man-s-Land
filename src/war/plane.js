@@ -56,6 +56,12 @@ const SQUADRON = MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 
 const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
 
 /** Bombs, rockets, heavy shells: so many on board, and some time after the last one the racks are full again. */
+/** The highest roof under a point, within `pad` metres of a wall. Trees and fences don't count: an aircraft goes through those. */
+function roof(S, x, z, pad) {
+  let y = -1e9, hit = null; for (const q of S.near(x, z, pad + 2)) { if (q.vehicle || q.tag === 'tree' || q.h < 3) continue; const dx = x - q.x, dz = z - q.z; if (Math.hypot(Math.max(0, Math.abs(dx * q.c - dz * q.s) - q.hw), Math.max(0, Math.abs(dx * q.s + dz * q.c) - q.hd)) < pad && q.y + q.h > y) { y = q.y + q.h; hit = q; } }
+  return [y, hit];
+}
+
 class Rack {
   constructor(D) { this.D = D; this.fill(); }
   fill() { this.left = this.D.n; this.cool = this.wait = 0; }
@@ -82,7 +88,7 @@ export class Plane extends Motor {
   get rolling() { return this.trick > 0; }
 
   arrive() {
-    const B = BASES[this.home]; this.state = 'ready'; this.up = false; this.hp = this.K.hp; this.pos.set(B.x, 400, B.z); this.yaw = this.v = this.spin = this.pitch = this.roll = this.ty = this.tp = this.vy = this.trick = this.idle = this.went = this.store = 0; this.vel.set(0, 0, 0); this.by = this.killer = null; this.fired = this.hot = -9; for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
+    const B = BASES[this.home]; this.state = 'ready'; this.up = false; this.hp = this.K.hp; this.stuck = false; this.pos.set(B.x, 400, B.z); this.yaw = this.v = this.spin = this.pitch = this.roll = this.ty = this.tp = this.vy = this.trick = this.idle = this.went = this.store = 0; this.vel.set(0, 0, 0); this.by = this.killer = null; this.fired = this.hot = -9; for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
     this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); for (const m of this.mounts) { m.yaw = m.pitch = 0; m.fire = false; } this.reset(0); this.brain.start(); this.place(); this.fleet.on.arrive?.(this);
   }
   reset(i) { super.reset(i); if (i === 0) { const I = this.I; I.way = null; I.low = I.drop = false; } }
@@ -107,8 +113,9 @@ export class Plane extends Motor {
 
   // --- flying -------------------------------------------------------------------------------------------------------------------
   /** The height to keep: the land ahead, and whatever stands on it. */
+  /** What lies ahead: the land and the roofs. It looks further the faster it goes, so it clears the towers in time. */
   survey() {
-    const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), S = this.map.solids; let g = -9, t = -9; for (const d of [0, 18, 40, 66]) { const x = clamp(p.x + fx * d, 2 - HX, HX - 2), z = clamp(p.z + fz * d, 2 - HZ, HZ - 2); g = Math.max(g, terrain.base(x, z) - d * 0.03); for (const q of S.near(x, z, 7)) if (!q.vehicle && q.h > 5) t = Math.max(t, q.y + q.h); } this.ground = g; this.tops = t;
+    const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), S = this.map.solids; let g = -9, t = -9; const ahead = Math.max(this.K.heli ? 16 : 30, Math.abs(this.v || 0)); for (const k of [0, 0.45, 1, 1.7, 2.5]) { const d = k * ahead, x = clamp(p.x + fx * d, 2 - HX, HX - 2), z = clamp(p.z + fz * d, 2 - HZ, HZ - 2); g = Math.max(g, terrain.base(x, z) - d * 0.03); for (const q of S.near(x, z, 7)) if (!q.vehicle && q.h > 5) t = Math.max(t, q.y + q.h); } this.ground = g; this.tops = t;
   }
   fly(dt) {
     const K = this.K, I = this.I, p = this.pos, hurt = this.health < 0.25 ? 0.85 : 1; if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
@@ -151,14 +158,22 @@ export class Plane extends Motor {
     this.jump = men.filter((s) => !s.human && Math.random() < 0.55).map((s) => [s, rand(0.3, 1.5)]); this.fleet.on.down?.(this, by, cause, foe);
   }
   fall(dt) {
-    const p = this.pos, I = this.I; this.vy = Math.max(-34, this.vy - 13 * dt); this.v = damp(this.v, 24, 0.5, dt); this.spin = damp(this.spin, this.flop * 0.55 + (I.wheel || 0) * 0.5, 1.5, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.roll += this.flop * Math.min(2.6, this.t * 1.6) * dt; this.pitch = damp(this.pitch, -0.75, 1.1, dt); const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y += this.vy * dt; this.vel.set(fx * this.v, this.vy, fz * this.v);
-    for (const j of this.jump) if (j[1] > 0 && (j[1] -= dt) <= 0 && j[0].ride === this && this.high > 7) this.out(j[0]); const y = terrain.at(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)); if (p.y < y + 0.9) { p.y = y + 0.5; this.crash(); }
+    const p = this.pos, I = this.I; this.vy = Math.max(-34, this.vy - 13 * dt); this.v = damp(this.v, this.stuck ? 0 : 24, 0.5, dt); this.spin = damp(this.spin, this.flop * 0.55 + (I.wheel || 0) * 0.5, 1.5, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.roll += this.flop * Math.min(2.6, this.t * 1.6) * dt; this.pitch = damp(this.pitch, -0.75, 1.1, dt); const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y += this.vy * dt; this.vel.set(fx * this.v, this.vy, fz * this.v);
+    for (const j of this.jump) if (j[1] > 0 && (j[1] -= dt) <= 0 && j[0].ride === this && this.high > 7) this.out(j[0]); const y = this.under(p); if (p.y < y + 0.9) { p.y = y + 0.5; this.crash(); } else if (!this.stuck && roof(this.map.solids, p.x, p.z, 1.5)[1] && p.y < roof(this.map.solids, p.x, p.z, 1.5)[0]) { this.v = 0; this.stuck = true; }
   }
+  /** Flew into a building: it blows up against the wall and drops at its foot, or onto the roof it clipped. */
+  bump() {
+    const p = this.pos, [top, q] = roof(this.map.solids, p.x, p.z, this.K.heli ? 1.6 : 2.2); if (!q || p.y > top - 0.6) return false;
+    const n = Math.hypot(this.vel.x, this.vel.z) || 1; p.x -= (this.vel.x / n) * 2.5; p.z -= (this.vel.z / n) * 2.5; this.vel.x = this.vel.z = 0; this.v = 0; this.stuck = true;
+    this.map.towers?.blast(p, { r: 8, dmg: this.K.heli ? 500 : 900, by: this.by }); this.fleet.on.bump?.(this, p); this.wreck(this.by || null, { id: this.K.id, crash: true }); this.place(); return true;
+  }
+  /** The ground under a falling aircraft: the land, or a roof. */
+  under(p) { const x = clamp(p.x, 2 - HX, HX - 2), z = clamp(p.z, 2 - HZ, HZ - 2); return Math.max(terrain.at(x, z), roof(this.map.solids, x, z, 0.8)[0]); }
   crash() { this.state = 'wreck'; this.t = 0; this.v = 0; this.up = false; this.pitch = -0.12; this.roll = this.flop * 0.22; for (const s of this.people) { this.drop(s); s.hp = -100; this.M.kill(s, this.killer, { ...(this.cause || { id: this.K.id }), zone: 'blast', crew: this.K.id }); } this.place(); this.fleet.on.crash?.(this); }
 
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') return; if (this.state === 'fall') { this.fall(dt); if (this.state === 'fall') { this.place(); this.carry(); } return; } if (!this.up) return;
-    if (!this.people.length) { this.wreck(null, { id: this.K.id }); return; } this.brain.update(dt); this.fly(dt); this.place(); this.arm(dt); this.shoot(dt); this.carry();
+    if (!this.people.length) { this.wreck(null, { id: this.K.id }); return; } this.brain.update(dt); this.fly(dt); if (this.bump()) return; this.place(); this.arm(dt); this.shoot(dt); this.carry();
     // Over headquarters the ground crew does its work without a landing.
     const B = this.M.bases[this.home], home = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 130; this.fixing = home && this.hp < this.K.hp; if (this.fixing) this.mend(this.K.hp * 0.09 * dt); else if (this.burning && this.M.now - this.hot > 1.5) { this.hp -= 5 * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } }
     if (home && (this.store -= dt) < 0) { this.store = 3; if (this.gun.left < this.gun.D.carry * 0.6 || this.rack.left < this.rack.D.n || (this.bay && !this.bay.left)) { this.stock(); this.fleet.on.stock?.(this); } }
@@ -189,7 +204,7 @@ export class Heli extends Plane {
   fall(dt) {
     const p = this.pos; this.vy = Math.max(-26, this.vy - 9 * dt); this.vel.x = damp(this.vel.x, 0, 0.6, dt); this.vel.z = damp(this.vel.z, 0, 0.6, dt); this.vel.y = this.vy; this.spin = damp(this.spin, this.flop * 4.5, 1.4, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.roll = damp(this.roll, this.flop * 0.35, 1, dt); this.pitch = damp(this.pitch, -0.2, 1, dt);
     p.x += this.vel.x * dt; p.z += this.vel.z * dt; p.y += this.vy * dt; for (const j of this.jump) if (j[1] > 0 && (j[1] -= dt) <= 0 && j[0].ride === this && this.high > 7) this.out(j[0]);
-    if (p.y < terrain.at(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)) + 1) { p.y = terrain.at(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)) + 0.6; this.crash(); }
+    const y = this.under(p); if (p.y < y + 1) { p.y = y + 0.6; this.crash(); } else if (!this.stuck && p.y < roof(this.map.solids, p.x, p.z, 1.2)[0]) { this.vel.x = this.vel.z = 0; this.stuck = true; }
   }
 }
 

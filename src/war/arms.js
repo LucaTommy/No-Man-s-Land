@@ -49,5 +49,9 @@ Object.assign(ARMS, {
   twin35: { ...MG, id: 'twin35', name: 'Twin 35 mm', mode: 'auto', rpm: 550, mag: 40, carry: 640, load: 4, dmg: 50, air: 30, speed: 560, falloff: 420, reach: 480, fuse: 0.95, spread: 0.4, flash: 1.8, puff: true, light: true, kick: 0.08 },
   hmg50: { ...MG, id: 'hmg50', name: 'Heavy machine gun', rpm: 520, mag: 80, carry: 560, load: 4, dmg: 44, speed: 320, falloff: 75, spread: 0.45 },
 });
+// The Bastion's two launchers, three missiles each: one press sends all six. At aircraft they steer themselves, but each is weak
+// and flares fool most of them; at anything on the ground they fly straight where they are aimed.
+ARMS.sam = { id: 'sam', name: 'Missiles', salvo: true, mag: 6, carry: Infinity, rpm: 400, load: 14, speed: 120, rocket: true, seek: true, agile: 3.4, dmg: 110, air: 110, blast: [2.6, 70], crater: 'rocket', heavy: true, flash: 1.1 };
+ARMS.sam_r = { ...ARMS.sam, id: 'sam_r', name: 'Rockets', salvo: false, seek: false, speed: 105, dmg: 140, blast: [3.2, 100] };
 ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };
 export const ROCKET = MODERN ? [ARMS.rpg7, ARMS.rpg7] : [ARMS.panzerfaust, ARMS.bazooka];

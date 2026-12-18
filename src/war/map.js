@@ -40,38 +40,74 @@ class Props {
   }
   /** `solid`: [w, h, d], true for its own size, or nothing. `hp`: how much of a blast it takes. */
   add(name, x, z, yaw = 0, o = {}) {
-    const K = this.kind(name), s = o.s || 1, sx = s * (o.wide || 1), sy = s * (o.tall || 1), y = (o.at ?? terrain.at(x, z)) + (o.y || 0), P = { name, x, y, z, yaw, sx, sy, hp: o.hp ?? 1, tint: o.tint, tree: !!o.tree, dust: o.dust };
-    if (o.solid) { const S = o.solid === true ? [K.w * sx * 0.92, K.h * sy, K.d * sx * 0.92] : o.solid; P.b = this.solids.put(x, z, S[0], S[2], S[1], yaw, y, o.tag || 'prop'); P.b.soft = true; P.b.prop = P; }
+    const K = this.kind(name), s = o.s || 1, sx = s * (o.wide || 1), sy = s * (o.tall || 1), y = (o.at ?? terrain.at(x, z)) + (o.y || 0), P = { name, x, y, z, yaw, sx, sy, hp: o.hp ?? 1, tint: o.tint, tree: !!o.tree, dust: o.dust, car: !!o.car, push: !!o.push, mass: o.mass || 1, burnt: !!o.burnt, burnt0: !!o.burnt, hp0: o.hp ?? 1 };
+    if (o.solid) { const S = o.solid === true ? [K.w * sx * 0.92, K.h * sy, K.d * sx * 0.92] : o.solid; P.b = this.solids.put(x, z, S[0], S[2], S[1], yaw, y, o.tag || 'prop'); P.b.soft = true; P.b.prop = P; P.dims = S; P.b0 = P.b; }
     this.all.push(P); const k = `${Math.floor(x / 64)},${Math.floor(z / 64)}`, g = `${k},${name}`; if (!this.groups.has(g)) this.groups.set(g, []); this.groups.get(g).push(P); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(P); return P;
   }
   build(scene, mat) {
     const tint = new THREE.Color(), shared = {}; for (const list of this.groups.values()) {
       const m = new THREE.InstancedMesh((shared[list[0].name] ||= weld(this.kinds[list[0].name].geo)), mat, list.length); list.forEach((P, i) => { P.m = m; P.i = i; this.set(P); m.setColorAt(i, P.tint ? tint.setRGB(...P.tint) : tint.setRGB(1, 1, 1)); });
-      m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 2; m.matrixAutoUpdate = false; const a = list[0], cx = Math.floor(a.x / 64), cz = Math.floor(a.z / 64), k = `${cx},${cz}`; let C = this.cells.get(k); if (!C) { C = { x: cx * 64 + 32, z: cz * 64 + 32, on: false, g: new THREE.Group() }; C.g.matrixAutoUpdate = false; this.cells.set(k, C); } C.g.add(m);
+      m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 8; m.matrixAutoUpdate = false; const a = list[0], cx = Math.floor(a.x / 64), cz = Math.floor(a.z / 64), k = `${cx},${cz}`; let C = this.cells.get(k); if (!C) { C = { x: cx * 64 + 32, z: cz * 64 + 32, on: false, g: new THREE.Group() }; C.g.matrixAutoUpdate = false; this.cells.set(k, C); } C.g.add(m);
     }
     this.scene = scene;
-    this.still = this.all.length; this.falling = []; this.fell = [];              // fell: everything that came down this round, for whoever joins later
+    this.still = this.all.length; this.falling = []; this.fell = []; this.sliding = [];              // fell: everything that came down this round, for whoever joins later
   }
   /** Only the squares around the camera are part of the scene; with thousands of pieces, even skipping the rest takes time. */
   around(p, reach) { const r = reach + 24; for (const C of this.cells.values()) { const on = Math.hypot(Math.max(0, Math.abs(p.x - C.x) - 32), Math.max(0, Math.abs(p.z - C.z) - 32)) < r; if (on !== C.on) { C.on = on; if (on) this.scene.add(C.g); else this.scene.remove(C.g); } } }
-  set(P, lean = 0, dir = 0) {
+  set(P, lean = P.lean || 0, dir = P.dir || 0) {
     const q = Props.q.setFromAxisAngle(Props.up, P.yaw); if (lean) q.premultiply(Props.q2.setFromAxisAngle(Props.ax.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
-    Props.o.compose(Props.p.set(P.x, P.y, P.z), q, Props.s.set(P.sx, P.sy, P.sx)); if (P.gone) Props.o.makeScale(0, 0, 0); P.m.setMatrixAt(P.i, Props.o); P.m.instanceMatrix.needsUpdate = true;
+    Props.o.compose(Props.p.set(P.x, P.y + (P.lift || 0), P.z), q, Props.s.set(P.sx, P.sy, P.sx)); if (P.gone) Props.o.makeScale(0, 0, 0); P.m.setMatrixAt(P.i, Props.o); P.m.instanceMatrix.needsUpdate = true;
   }
   near(x, z, r, fn) { for (let j = Math.floor((z - r) / 64); j <= Math.floor((z + r) / 64); j++) for (let i = Math.floor((x - r) / 64); i <= Math.floor((x + r) / 64); i++) for (const P of this.grid.get(`${i},${j}`) || []) if (!P.gone && Math.hypot(P.x - x, P.z - z) < r) fn(P); }
   /** Trees topple away from a blast, everything else comes apart. */
   blast(x, z, r, power, shatter) {
     this.near(x, z, r + 2.5, (P) => {
       const K = this.kinds[P.name], d = Math.max(0, Math.hypot(P.x - x, P.z - z) - (P.tree ? 0.3 : Math.max(K.w, K.d) * P.sx * 0.4)); if (P.down || d > r || P.hp > power * (1 - (d / r) * 0.6)) return;
+      if (P.car) { this.char(P); return; }                       // a car burns out where it stands
       if (P.b) { P.b.on = false; this.field.stamp(P.b); P.b.on = false; } this.fell.push(this.all.indexOf(P)); if (P.tree) { P.down = true; this.falling.push({ P, t: 0, dir: Math.atan2(P.x - x, P.z - z) }); } else { P.gone = true; this.set(P); shatter?.(P, K); }
+    });
+  }
+  // Cars: burnt out where they stand, or knocked flying by whatever rams them: they hop, spin and roll onto a side or the roof.
+  // Friends online are told in the same list as what fell: [i, 1] burnt, [i, x, z, yaw, roll, dir] where it came to rest.
+  paint(P, c) { P.m.setColorAt(P.i, Props.c.setRGB(...c)); P.m.instanceColor.needsUpdate = true; }
+  char(P, tell = true) { if (P.burnt || P.gone) return; P.burnt = true; P.hp = Math.max(P.hp, 8); this.paint(P, [0.2, 0.18, 0.17]); if (tell) this.fell.push([this.all.indexOf(P), 1]); }
+  shove(P, vx, vz, w, roll = 0) {
+    if (P.gone) return; P.home ||= { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; if (P.b) { P.b.on = false; this.field.stamp(P.b); }
+    const q = Math.hypot(vx, vz), s = P.slide; if (s) { s.vx += vx; s.vz += vz; s.w += w; s.vy = Math.max(s.vy, roll ? 0.8 + q * 0.06 : 0); s.want = Math.max(s.want, (P.lean || 0) + roll); return; }
+    P.slide = { vx, vz, w, t: 0, vy: roll ? 0.8 + q * 0.06 : 0, h: 0, want: (P.lean || 0) + roll, roll: P.lean || 0, rv: 0 }; P.dir = Math.atan2(vx, vz); this.sliding.push(P);
+  }
+  /** How high a car rolled over by `l` sits, so its side or roof is on the ground and not in it. */
+  lift(P, l) { const K = this.kinds[P.name]; return Math.abs(Math.sin(l)) * Math.min(K.w, K.d) * P.sx * 0.5 + (1 - Math.cos(l)) * 0.5 * K.h * P.sy; }
+  rest(P, x, z, yaw, roll = P.lean || 0, dir = P.dir || 0) {
+    P.home ||= { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; P.x = x; P.z = z; P.yaw = yaw; P.lean = roll; P.dir = dir; P.y = terrain.at(x, z); P.lift = this.lift(P, roll); this.set(P);
+    if (!P.b) return; P.b.on = false; this.field.stamp(P.b); this.solids.move(P.b, x, z, yaw, P.y); P.b.on = true; this.field.stamp(P.b);      // the same box, moved: nothing piles up
+  }
+  slideAll(dt) {
+    this.sliding = this.sliding.filter((P) => {
+      const s = P.slide; s.t += dt; const k = Math.exp(-(s.h > 0 ? 0.4 : 3.6) * dt); s.vx *= k; s.vz *= k; s.w *= Math.exp(-(s.h > 0 ? 0.5 : 3.5) * dt); const x = P.x + s.vx * dt, z = P.z + s.vz * dt;      // a ton of steel: it scrapes to a stop
+      const wall = this.solids.near(x, z, 1.8).some((b) => !b.soft && !b.vehicle && b.on && Math.hypot(Math.max(0, Math.abs((x - b.x) * b.c - (z - b.z) * b.s) - b.hw), Math.max(0, Math.abs((x - b.x) * b.s + (z - b.z) * b.c) - b.hd)) < 1.2);
+      if (wall) { s.vx *= -0.3; s.vz *= -0.3; } else { P.x = x; P.z = z; } P.yaw += s.w * dt;
+      s.vy -= 30 * dt; s.h = Math.max(0, s.h + s.vy * dt); if (s.h === 0 && s.vy < 0) s.vy = 0;
+      if (s.roll < s.want) { s.rv += 11 * dt; s.roll = Math.min(s.want, s.roll + s.rv * dt); if (s.roll === s.want) { s.rv = 0; s.vx *= 0.4; s.vz *= 0.4; } }      // tips slowly, then falls hard and stays P.lean = s.roll; P.y = terrain.at(P.x, P.z); P.lift = this.lift(P, s.roll) + s.h; this.set(P);
+      if (s.t > 0.3 && s.h === 0 && Math.hypot(s.vx, s.vz) < 0.4 && s.roll === s.want || s.t > 3.5) {
+        P.slide = null; const l = Math.round(s.want / (Math.PI / 2)) * (Math.PI / 2); this.rest(P, P.x, P.z, P.yaw, l, P.dir);       // comes to rest on its wheels, a side or the roof
+        this.fell.push([this.all.indexOf(P), Math.round(P.x * 10) / 10, Math.round(P.z * 10) / 10, Math.round(P.yaw * 100) / 100, Math.round(l * 100) / 100, Math.round(P.dir * 100) / 100]); return false;
+      }
+      return true;
     });
   }
   /** Run over: a tree falls the way the vehicle goes, the rest is crushed. */
   flatten(P, fx, fz) { if (P.gone || P.down) return null; this.fell.push(this.all.indexOf(P)); if (P.b) { P.b.on = false; this.field.stamp(P.b); } if (P.tree) { P.down = true; this.falling.push({ P, t: 0.5, dir: Math.atan2(fx, fz) }); } else { P.gone = true; this.set(P); } return this.kinds[P.name]; }
-  update(dt) { this.falling = this.falling.filter((f) => { f.t += dt; const u = Math.min(1, f.t / 1.5), lean = (Math.PI / 2 - 0.06) * u * u * u + (u >= 1 ? 0 : 0.06 * Math.sin(f.t * 9) * (1 - u)); this.set(f.P, lean, f.dir); return u < 1; }); }
-  reset() { this.fell = []; for (const P of this.all) if ((P.gone || P.down) && !P.wait) { P.gone = P.down = false; if (P.b) { P.b.on = true; this.field.stamp(P.b); } this.set(P); } this.falling.length = 0; }
+  update(dt) { if (this.sliding.length) this.slideAll(dt); this.falling = this.falling.filter((f) => { f.t += dt; const u = Math.min(1, f.t / 1.5), lean = (Math.PI / 2 - 0.06) * u * u * u + (u >= 1 ? 0 : 0.06 * Math.sin(f.t * 9) * (1 - u)); this.set(f.P, lean, f.dir); return u < 1; }); }
+  reset() {
+    for (const P of this.all) if ((P.car || P.push) && (P.home || P.burnt !== !!P.burnt0)) {      // cars back where they were, as they were
+      if (P.home) { P.x = P.home.x; P.z = P.home.z; P.yaw = P.home.yaw; P.y = P.home.y; P.home = null; if (P.b) { P.b.on = false; this.field.stamp(P.b); this.solids.move(P.b, P.x, P.z, P.yaw, P.y); } } P.lean = P.lift = 0; P.slide = null;
+      if (P.burnt !== !!P.burnt0) { P.burnt = !!P.burnt0; P.hp = P.burnt ? 8 : P.hp0; this.paint(P, P.burnt ? [0.5, 0.45, 0.42] : P.tint || [1, 1, 1]); }
+      if (P.b) { P.b.on = true; this.field.stamp(P.b); } this.set(P);
+    } this.sliding.length = 0;
+    this.fell = []; for (const P of this.all) if (P.wait) { if (!P.gone) { P.gone = true; this.set(P); if (P.b) { P.b.on = false; this.field.stamp(P.b); } } } else if (P.gone || P.down) { P.gone = P.down = false; if (P.b) { P.b.on = true; this.field.stamp(P.b); } this.set(P); } this.falling.length = 0; }
 }
-Props.q = new THREE.Quaternion(); Props.q2 = new THREE.Quaternion(); Props.up = V(0, 1, 0); Props.ax = V(); Props.o = new THREE.Matrix4(); Props.p = V(); Props.s = V();
+Props.c = new THREE.Color(); Props.q = new THREE.Quaternion(); Props.q2 = new THREE.Quaternion(); Props.up = V(0, 1, 0); Props.ax = V(); Props.o = new THREE.Matrix4(); Props.p = V(); Props.s = V();
 
 export class WarMap {
   constructor(scene, file, cars = null) {
@@ -128,9 +164,9 @@ export class WarMap {
     const W = HX * 2, H = HZ * 2, S = (this.splat = new Uint8Array(W * H * 4)); this.fields = [];
     const R = seeded(MAP.seeds.fields); for (let i = 0; i < 900 && this.fields.length < MAP.fields; i++) { const x = (R() - 0.5) * (HX * 2 - 140), z = (R() - 0.5) * (HZ * 2 - 120), w = 16 + R() * 26, d = 14 + R() * 20, yaw = noise(x / 300, z / 300, 8) * 1.6, wheat = R() < 0.55; if (this.road(x, z) < Math.max(w, d) * 0.8 || this.wetness(x, z) < 40 || this.grove(x, z) > 0.05 || [...PLACES, ...BASES].some((p) => Math.hypot(p.x - x, p.z - z) < p.r * 0.7 + w) || WASTE.some(([a, b, c, e]) => ((x - a) / (c + w)) ** 2 + ((z - b) / (e + w)) ** 2 < 1) || this.fields.some((f) => Math.hypot(f.x - x, f.z - z) < f.w + w + 2)) continue; this.fields.push({ x, z, w, d, c: Math.cos(yaw), s: Math.sin(yaw), yaw, wheat, crop: wheat ? ['wheat', 'wheat', 'wheat', 'corn', 'corn', 'sun'][this.fields.length % 6] : ['bare', 'cabbage', 'sheaves', 'vine'][this.fields.length % 4] }); }
     if (MAP.city) {                                           // a city: asphalt, pavements along it, squares, a park, and bare lots between the houses
-      const [px, pz, pw, pd] = MAP.city.park; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-        const x = i + 0.5 - HX, z = j + 0.5 - HZ, o = (j * W + i) * 4, d = this.roadD[j * W + i], on = smooth(1 - (d + 0.4) / 1.5), walk = d > -0.3 && d < 3.4, sq = MAP.squares.some(([a, b, e]) => Math.max(Math.abs(x - a), Math.abs(z - b)) < e), park = x > px && x < px + pw && z > pz && z < pz + pd;
-        S[o] = on * 255; S[o + 1] = walk || sq ? 255 : park ? 0 : 120; S[o + 2] = 0; let mud = 0; for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.2) mud = Math.max(mud, 0.7 * smooth((1.2 - q) / 0.9) * clamp01(noise(x / 9, z / 9, 41) + 0.4)); } S[o + 3] = mud * 255;
+      const box = (r, x, z) => x > r[0] && x < r[2] && z > r[1] && z < r[3]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const x = i + 0.5 - HX, z = j + 0.5 - HZ, o = (j * W + i) * 4, d = this.roadD[j * W + i], on = smooth(1 - (d + 0.4) / 1.5), walk = d > -0.3 && d < 3.4, sq = MAP.squares.some(([a, b, e]) => Math.max(Math.abs(x - a), Math.abs(z - b)) < e), park = MAP.city.parks.some((r) => box(r, x, z)), yard = MAP.city.yards.some((r) => box(r, x, z));
+        S[o] = on * 255; S[o + 1] = walk || sq ? 255 : park ? 0 : 120; S[o + 2] = 0; let mud = yard && !walk ? 0.45 + 0.3 * noise(x / 6, z / 6, 43) : 0; for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.2) mud = Math.max(mud, 0.7 * smooth((1.2 - q) / 0.9) * clamp01(noise(x / 9, z / 9, 41) + 0.4)); } S[o + 3] = mud * 255;
       } return;
     }
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -233,7 +269,7 @@ export class WarMap {
       s.vertexShader = s.vertexShader.replace('varying vec3 wPos;', `varying vec3 wPos; varying float vFt; ${instanced ? '' : 'attribute float foot;'}`).replace('wPos=(modelMatrix*vec4(position,1.)).xyz;', instanced ? 'wPos=(instanceMatrix*vec4(position,1.)).xyz; vFt=position.y*length(instanceMatrix[1].xyz);' : 'wPos=(modelMatrix*vec4(position,1.)).xyz; vFt=foot;');
       s.fragmentShader = s.fragmentShader.replaceAll('wPos.y', 'vFt').replace('varying vec3 wPos;', `varying vec3 wPos; varying float vFt; uniform vec4 foci[${FOCI}]; uniform vec3 camDir;`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float cut=0.; for(int i=0;i<${FOCI};i++){ vec3 r=wPos-foci[i].xyz; float t=dot(r,camDir), d=length(r-camDir*t); cut=max(cut,foci[i].w*smoothstep(.5,1.1,t)*(1.-smoothstep(1.5,2.2,d))); }
+        float cut=0.; for(int i=0;i<${FOCI};i++){ vec3 r=wPos-foci[i].xyz; float t=dot(r,camDir), d=length(r-camDir*t), rr=${MAP.city ? '2.6+.2*max(t,0.)' : '2.2'}; cut=max(cut,foci[i].w*smoothstep(.5,1.1,t)*(1.-smoothstep(rr-.7,rr,d))); }   // in a city the opening widens towards the camera: the walls are tall
         cut*=smoothstep(.45,.9,vFt); if(cut>.5) discard;`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb*=1.-.6*smoothstep(.28,.5,cut);');
     };
     mat.customProgramCacheKey = () => `war${instanced}`; return mat;

@@ -16,6 +16,11 @@ export class WarSolids extends Solids {
     const b = this.add(x, z, w, d, h, yaw, tag); b.y = y; b.m = 0; const ex = Math.abs(b.c) * b.hw + Math.abs(b.s) * b.hd, ez = Math.abs(b.s) * b.hw + Math.abs(b.c) * b.hd;
     for (let j = this.q(z - ez, HZ, QZ); j <= this.q(z + ez, HZ, QZ); j++) for (let i = this.q(x - ex, HX, QX); i <= this.q(x + ex, HX, QX); i++) (this.cells[j * QX + i] ||= []).push(b); return b;
   }
+  /** Moves a box somewhere else: out of the squares it was in, into the ones it is in now. */
+  move(b, x, z, yaw, y) {
+    const sq = (f) => { const ex = Math.abs(b.c) * b.hw + Math.abs(b.s) * b.hd, ez = Math.abs(b.s) * b.hw + Math.abs(b.c) * b.hd; for (let j = this.q(b.z - ez, HZ, QZ); j <= this.q(b.z + ez, HZ, QZ); j++) for (let i = this.q(b.x - ex, HX, QX); i <= this.q(b.x + ex, HX, QX); i++) f(j * QX + i); };
+    sq((k) => { const L = this.cells[k], n = L?.indexOf(b) ?? -1; if (n >= 0) L.splice(n, 1); }); b.x = x; b.z = z; b.y = y; b.c = Math.cos(yaw); b.s = Math.sin(yaw); sq((k) => (this.cells[k] ||= []).push(b));
+  }
   q(v, H, N) { return clamp(Math.floor((v + H) / Q), 0, N - 1); }
   near(x, z, r) {
     const out = [], m = ++this.mark;
