@@ -61,7 +61,7 @@ export class Visitor {
   post([kind, name, ...a]) {
     if (kind === 'audio') { this.audio[name]?.(...a); return; } if (name === 'ride' || name === 'weapon') return; if (name === 'killed') { const d = a[0]; if (!d || this.life === -1) return; this.war.death = d; this.war.lastBy = d.foe; this.war.lastGun = d.gun; this.war.gone = 6; this.war.dead = 0; this.hud.ride(null); } if (name === 'hurt') this.fx.shake = Math.min(0.9, this.fx.shake + a[1] / 60); this.hud[name]?.(...a);
   }
-  fell(list, still = false) { const P = this.map.props, T = this.map.towers; if (T) T.follow = true; for (const i of list) { if (Array.isArray(i)) { const p = P.all[i[0]]; if (p) { if (i.length > 2) P.rest(p, i[1], i[2], i[3], i[4] || 0, i[5] || 0); else if (i[1]) P.char(p, false); } continue; } if (i < 0) { T?.drop(-1 - i, still); continue; } const p = P.all[i]; if (!p || p.gone || p.down) continue; const K = P.flatten(p, Math.sin(i), Math.cos(i)); if (K && !p.tree && !still && Math.hypot(p.x - this.world.eyes[0].x, p.z - this.world.eyes[0].z) < 90) this.world.shatter(p, K, { x: p.x + 0.5, z: p.z }); } }
+  fell(list, still = false) { const P = this.map.props, T = this.map.towers; if (T) T.follow = true; for (const i of list) { if (Array.isArray(i)) { const p = P.all[i[0]]; if (p) { if (i.length > 2) P.place(p, i[1], i[2], i[3]); else if (i[1]) P.char(p, false); } continue; } if (i < 0) { T?.drop(-1 - i, still); continue; } const p = P.all[i]; if (!p || p.gone || p.down) continue; const K = P.flatten(p, Math.sin(i), Math.cos(i)); if (K && !p.tree && !still && Math.hypot(p.x - this.world.eyes[0].x, p.z - this.world.eyes[0].z) < 90) this.world.shatter(p, K, { x: p.x + 0.5, z: p.z }); } }
 
   /** Something happened over there. */
   happen(e, at = this.at) {

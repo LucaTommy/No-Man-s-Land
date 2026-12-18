@@ -112,6 +112,11 @@ export class WarWorld extends World {
     for (const s of this.soldiers) { if (s.hidden || (s.f && !s.ride) || s.state !== 'alive' || (o.by && o.by.team === s.team)) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < o.r) this.hooks.struck?.(s, o.dmg * clamp01(1.15 - d / o.r) * (s.ride ? 0.45 : 1), o.by, { id: o.id || 'frag', zone: 'blast' }); }
   }
   /** A tower falls: whoever stands under it or beside it is buried, whichever side they are on. The last to hit it is to blame. */
+  /** Something heavy sliding along the street: whoever it runs into is hit, harder the faster it goes. */
+  ran(P, sp) {
+    const b = P.b, by = P.by || null; for (const s2 of this.soldiers) { if (s2.hidden || s2.state !== 'alive' || s2.ride || performance.now() - (s2.ranT || -1e4) < 600) continue; const dx = s2.pos.x - b.x, dz = s2.pos.z - b.z; if (Math.abs(dx) > b.r + 0.6 || Math.abs(dz) > b.r + 0.6) continue;
+      if (Math.hypot(Math.max(0, Math.abs(dx * b.c - dz * b.s) - b.hw), Math.max(0, Math.abs(dx * b.s + dz * b.c) - b.hd)) < 0.55) { s2.ranT = performance.now(); this.hooks.struck?.(s2, sp * 7 * Math.min(1, P.mass), by, { id: 'collapse', zone: 'body' }); } }
+  }
   crush(T) {
     const c = Math.cos(T.yaw), s = Math.sin(T.yaw), off = (x, z) => { const dx = x - T.x, dz = z - T.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - T.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - T.d / 2)); }, by = T.by && this.who(T.by), info = { id: 'collapse', zone: 'blast' };
     for (const s2 of this.soldiers) { if (s2.hidden || s2.state !== 'alive') continue; const d = off(s2.pos.x, s2.pos.z); if (d < 7) this.hooks.struck?.(s2, d < 2 ? 900 : 900 * (1 - d / 7), T.by, info); }

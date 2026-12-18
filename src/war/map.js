@@ -40,8 +40,8 @@ class Props {
   }
   /** `solid`: [w, h, d], true for its own size, or nothing. `hp`: how much of a blast it takes. */
   add(name, x, z, yaw = 0, o = {}) {
-    const K = this.kind(name), s = o.s || 1, sx = s * (o.wide || 1), sy = s * (o.tall || 1), y = (o.at ?? terrain.at(x, z)) + (o.y || 0), P = { name, x, y, z, yaw, sx, sy, hp: o.hp ?? 1, tint: o.tint, tree: !!o.tree, dust: o.dust, car: !!o.car, push: !!o.push, mass: o.mass || 1, burnt: !!o.burnt, burnt0: !!o.burnt, hp0: o.hp ?? 1 };
-    if (o.solid) { const S = o.solid === true ? [K.w * sx * 0.92, K.h * sy, K.d * sx * 0.92] : o.solid; P.b = this.solids.put(x, z, S[0], S[2], S[1], yaw, y, o.tag || 'prop'); P.b.soft = true; P.b.prop = P; P.dims = S; P.b0 = P.b; }
+    const K = this.kind(name), s = o.s || 1, sx = s * (o.wide || 1), sy = s * (o.tall || 1), y = (o.at ?? terrain.at(x, z)) + (o.y || 0), P = { name, x, y, z, yaw, sx, sy, hp: o.hp ?? 1, tint: o.tint, tree: !!o.tree, dust: o.dust, car: !!o.car, burnt: !!o.burnt, burnt0: !!o.burnt, hp0: o.hp ?? 1 };
+    if (o.solid) { const S = o.solid === true ? [K.w * sx * 0.92, K.h * sy, K.d * sx * 0.92] : o.solid; P.b = this.solids.put(x, z, S[0], S[2], S[1], yaw, y, o.tag || 'prop'); P.b.soft = true; P.b.prop = P; const m = !o.y && !/Barricade/.test(name) && MASS.find(([re]) => re.test(name))?.[1]; if (m) Object.assign(P, { mob: true, mass: m, vx: 0, vz: 0, vy: 0, h: 0, w: 0 }); }
     this.all.push(P); const k = `${Math.floor(x / 64)},${Math.floor(z / 64)}`, g = `${k},${name}`; if (!this.groups.has(g)) this.groups.set(g, []); this.groups.get(g).push(P); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(P); return P;
   }
   build(scene, mat) {
@@ -50,7 +50,7 @@ class Props {
       m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 8; m.matrixAutoUpdate = false; const a = list[0], cx = Math.floor(a.x / 64), cz = Math.floor(a.z / 64), k = `${cx},${cz}`; let C = this.cells.get(k); if (!C) { C = { x: cx * 64 + 32, z: cz * 64 + 32, on: false, g: new THREE.Group() }; C.g.matrixAutoUpdate = false; this.cells.set(k, C); } C.g.add(m);
     }
     this.scene = scene;
-    this.still = this.all.length; this.falling = []; this.fell = []; this.sliding = [];              // fell: everything that came down this round, for whoever joins later
+    this.still = this.all.length; this.falling = []; this.fell = []; this.moving = []; this.on ||= {};              // fell: everything that came down this round, for whoever joins later
   }
   /** Only the squares around the camera are part of the scene; with thousands of pieces, even skipping the rest takes time. */
   around(p, reach) { const r = reach + 24; for (const C of this.cells.values()) { const on = Math.hypot(Math.max(0, Math.abs(p.x - C.x) - 32), Math.max(0, Math.abs(p.z - C.z) - 32)) < r; if (on !== C.on) { C.on = on; if (on) this.scene.add(C.g); else this.scene.remove(C.g); } } }
@@ -62,51 +62,63 @@ class Props {
   /** Trees topple away from a blast, everything else comes apart. */
   blast(x, z, r, power, shatter) {
     this.near(x, z, r + 2.5, (P) => {
-      const K = this.kinds[P.name], d = Math.max(0, Math.hypot(P.x - x, P.z - z) - (P.tree ? 0.3 : Math.max(K.w, K.d) * P.sx * 0.4)); if (P.down || d > r || P.hp > power * (1 - (d / r) * 0.6)) return;
-      if (P.car) { this.char(P); return; }                       // a car burns out where it stands
+      const K = this.kinds[P.name], d = Math.max(0, Math.hypot(P.x - x, P.z - z) - (P.tree ? 0.3 : Math.max(K.w, K.d) * P.sx * 0.4)); if (P.down || d > r) return; if (P.hp > power * (1 - (d / r) * 0.6)) { if (P.mob) { const l = Math.hypot(P.x - x, P.z - z) || 1, k = Math.min(10, (power / (P.mass * 40)) * (1 - d / r)); if (k > 0.5) this.kick(P, ((P.x - x) / l) * k, ((P.z - z) / l) * k); } return; }
+      const away = () => { const l = Math.hypot(P.x - x, P.z - z) || 1, k = Math.min(14, (power / (P.mass * 30)) * (1 - d / r)); this.kick(P, ((P.x - x) / l) * k, ((P.z - z) / l) * k, (Math.random() - 0.5) * k * 0.4); };
+      if (P.car) { this.char(P); away(); return; }                       // a car burns out and is thrown
       if (P.b) { P.b.on = false; this.field.stamp(P.b); P.b.on = false; } this.fell.push(this.all.indexOf(P)); if (P.tree) { P.down = true; this.falling.push({ P, t: 0, dir: Math.atan2(P.x - x, P.z - z) }); } else { P.gone = true; this.set(P); shatter?.(P, K); }
     });
   }
-  // Cars: burnt out where they stand, or knocked flying by whatever rams them: they hop, spin and roll onto a side or the roof.
-  // Friends online are told in the same list as what fell: [i, 1] burnt, [i, x, z, yaw, roll, dir] where it came to rest.
+  // Things that move when hit: cars, barriers, bins, benches, crates. They have a weight in tonnes; what hits them shares its
+  // momentum by weight, they slide to a stop on the ground, bounce off walls, knock into each other and hurt whoever is in the way.
+  // Friends online are told in the same list as what fell: [i, 1] a car burnt out, [i, x, z, yaw] where something came to rest.
   paint(P, c) { P.m.setColorAt(P.i, Props.c.setRGB(...c)); P.m.instanceColor.needsUpdate = true; }
   char(P, tell = true) { if (P.burnt || P.gone) return; P.burnt = true; P.hp = Math.max(P.hp, 8); this.paint(P, [0.2, 0.18, 0.17]); if (tell) this.fell.push([this.all.indexOf(P), 1]); }
-  shove(P, vx, vz, w, roll = 0) {
-    if (P.gone) return; P.home ||= { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; if (P.b) { P.b.on = false; this.field.stamp(P.b); }
-    const q = Math.hypot(vx, vz), s = P.slide; if (s) { s.vx += vx; s.vz += vz; s.w += w; s.vy = Math.max(s.vy, roll ? 0.8 + q * 0.06 : 0); s.want = Math.max(s.want, (P.lean || 0) + roll); return; }
-    P.slide = { vx, vz, w, t: 0, vy: roll ? 0.8 + q * 0.06 : 0, h: 0, want: (P.lean || 0) + roll, roll: P.lean || 0, rv: 0 }; P.dir = Math.atan2(vx, vz); this.sliding.push(P);
+  /** A push: a change of speed in m/s, a spin, a hop when it is hard. */
+  kick(P, dvx, dvz, w = 0, by = null) {
+    if (P.gone || !P.mob) return; P.home ||= { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; P.vx += dvx; P.vz += dvz; P.w = clamp(P.w + w, -5, 5); if (by) P.by = by;
+    const q = Math.hypot(dvx, dvz); if (q > 9) P.vy = Math.max(P.vy, Math.min(3.5, (q - 9) * 0.28)); if (!P.moving) { P.moving = true; P.m.frustumCulled = false; this.moving.push(P); }
   }
-  /** How high a car rolled over by `l` sits, so its side or roof is on the ground and not in it. */
-  lift(P, l) { const K = this.kinds[P.name]; return Math.abs(Math.sin(l)) * Math.min(K.w, K.d) * P.sx * 0.5 + (1 - Math.cos(l)) * 0.5 * K.h * P.sy; }
-  rest(P, x, z, yaw, roll = P.lean || 0, dir = P.dir || 0) {
-    P.home ||= { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; P.x = x; P.z = z; P.yaw = yaw; P.lean = roll; P.dir = dir; P.y = terrain.at(x, z); P.lift = this.lift(P, roll); this.set(P);
-    if (!P.b) return; P.b.on = false; this.field.stamp(P.b); this.solids.move(P.b, x, z, yaw, P.y); P.b.on = true; this.field.stamp(P.b);      // the same box, moved: nothing piles up
-  }
-  slideAll(dt) {
-    this.sliding = this.sliding.filter((P) => {
-      const s = P.slide; s.t += dt; const k = Math.exp(-(s.h > 0 ? 0.4 : 3.6) * dt); s.vx *= k; s.vz *= k; s.w *= Math.exp(-(s.h > 0 ? 0.5 : 3.5) * dt); const x = P.x + s.vx * dt, z = P.z + s.vz * dt;      // a ton of steel: it scrapes to a stop
-      const wall = this.solids.near(x, z, 1.8).some((b) => !b.soft && !b.vehicle && b.on && Math.hypot(Math.max(0, Math.abs((x - b.x) * b.c - (z - b.z) * b.s) - b.hw), Math.max(0, Math.abs((x - b.x) * b.s + (z - b.z) * b.c) - b.hd)) < 1.2);
-      if (wall) { s.vx *= -0.3; s.vz *= -0.3; } else { P.x = x; P.z = z; } P.yaw += s.w * dt;
-      s.vy -= 30 * dt; s.h = Math.max(0, s.h + s.vy * dt); if (s.h === 0 && s.vy < 0) s.vy = 0;
-      if (s.roll < s.want) { s.rv += 11 * dt; s.roll = Math.min(s.want, s.roll + s.rv * dt); if (s.roll === s.want) { s.rv = 0; s.vx *= 0.4; s.vz *= 0.4; } }      // tips slowly, then falls hard and stays P.lean = s.roll; P.y = terrain.at(P.x, P.z); P.lift = this.lift(P, s.roll) + s.h; this.set(P);
-      if (s.t > 0.3 && s.h === 0 && Math.hypot(s.vx, s.vz) < 0.4 && s.roll === s.want || s.t > 3.5) {
-        P.slide = null; const l = Math.round(s.want / (Math.PI / 2)) * (Math.PI / 2); this.rest(P, P.x, P.z, P.yaw, l, P.dir);       // comes to rest on its wheels, a side or the roof
-        this.fell.push([this.all.indexOf(P), Math.round(P.x * 10) / 10, Math.round(P.z * 10) / 10, Math.round(P.yaw * 100) / 100, Math.round(l * 100) / 100, Math.round(P.dir * 100) / 100]); return false;
+  /** Moved over by `dx, dz` right now, so whatever pushes it does not sink into it. */
+  nudge(P, dx, dz) { if (P.gone || !P.mob) return; P.home ||= { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; P.x += dx; P.z += dz; this.set(P); this.box(P); }
+  box(P) { const b = P.b; if (!b) return; b.on = false; this.field.stamp(b); this.solids.move(b, P.x, P.z, P.yaw, P.y); b.on = true; this.field.stamp(b); }
+  place(P, x, z, yaw) { P.home ||= { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; P.x = x; P.z = z; P.yaw = yaw; P.y = terrain.at(x, z); P.lean = P.lift = 0; this.set(P); this.box(P); }
+  step(dt) {
+    this.moving = this.moving.filter((P) => {
+      if (P.gone) return (P.moving = false);
+      let sp = Math.hypot(P.vx, P.vz);
+      if (P.h > 0 || P.vy > 0) { P.vy -= 22 * dt; P.h += P.vy * dt; if (P.h <= 0) { P.h = 0; P.vy = P.vy < -4 ? -P.vy * 0.2 : 0; } }
+      else if (sp > 0) { const k = Math.max(0, sp - (P.mass < 0.3 ? 5 : 7.5) * dt) / sp; P.vx *= k; P.vz *= k; sp *= k; }      // tyres and steel scraping on the street
+      P.w *= Math.exp(-(P.h > 0 ? 0.3 : 3.5) * dt); let x = P.x + P.vx * dt, z = P.z + P.vz * dt; const me = P.b, r = Math.min(me.hw, me.hd) * 1.05;
+      for (const b of this.solids.near(x, z, r + 1)) {
+        if (b === me || b.vehicle || P.h > b.y + b.h) continue; const rx = x - b.x, rz = z - b.z; if (rx * rx + rz * rz > (b.r + r) ** 2) continue;
+        const lx = rx * b.c - rz * b.s, lz = rx * b.s + rz * b.c, ex = lx - clamp(lx, -b.hw, b.hw), ez = lz - clamp(lz, -b.hd, b.hd), d = Math.hypot(ex, ez); if (d >= r) continue;
+        let nx, nz, deep; if (d > 1e-4) { nx = ex / d; nz = ez / d; deep = r - d; } else { const ax = b.hw - Math.abs(lx), az = b.hd - Math.abs(lz); if (ax < az) { nx = Math.sign(lx || 1); nz = 0; deep = ax + r; } else { nx = 0; nz = Math.sign(lz || 1); deep = az + r; } }
+        const gx = nx * b.c + nz * b.s, gz = -nx * b.s + nz * b.c, Q = b.prop;
+        if (Q?.mob && !Q.gone) {                                    // into another car: it takes some of the speed along
+          const u = -((P.vx - Q.vx) * gx + (P.vz - Q.vz) * gz); if (u > 0) { const J = (1.3 * u * P.mass * Q.mass) / (P.mass + Q.mass); P.vx += (gx * J) / P.mass; P.vz += (gz * J) / P.mass; this.kick(Q, (-gx * J) / Q.mass, (-gz * J) / Q.mass, 0, P.by); if (u > 3) this.on.bang?.(Q, u); }
+          const k = Q.mass / (P.mass + Q.mass); x += gx * deep * k; z += gz * deep * k; this.nudge(Q, -gx * deep * (1 - k), -gz * deep * (1 - k)); continue;
+        }
+        if (Q && !Q.tree && !Q.mob && Q.hp < 2 && sp > 6 && P.mass > 0.5) { const K = this.flatten(Q, P.vx, P.vz); if (K) this.on.smash?.(Q, K, P); P.vx *= 0.85; P.vz *= 0.85; continue; }      // a lamp post goes down with it
+        const into = P.vx * gx + P.vz * gz; if (into < 0) { P.vx -= 1.3 * into * gx; P.vz -= 1.3 * into * gz; P.vx *= 0.75; P.vz *= 0.75; P.w += into * 0.15; if (into < -3) this.on.bang?.(P, -into); } x += gx * deep; z += gz * deep;      // a wall: off it, slower
       }
+      P.x = x; P.z = z; P.yaw += P.w * dt; P.y = terrain.at(x, z); P.lift = P.h; P.lean = Math.min(0.22, P.h * 0.15); P.dir = Math.atan2(P.vz, -P.vx); this.set(P); this.box(P);
+      if (sp > 4 && P.mass > 0.3) this.on.hit?.(P, sp);
+      if (sp < 0.05 && P.h === 0 && P.vy === 0 && Math.abs(P.w) < 0.05) { P.vx = P.vz = P.w = 0; P.lean = P.lift = 0; P.moving = false; this.set(P); this.fell.push([this.all.indexOf(P), Math.round(P.x * 10) / 10, Math.round(P.z * 10) / 10, Math.round(P.yaw * 100) / 100]); return false; }
       return true;
     });
   }
   /** Run over: a tree falls the way the vehicle goes, the rest is crushed. */
   flatten(P, fx, fz) { if (P.gone || P.down) return null; this.fell.push(this.all.indexOf(P)); if (P.b) { P.b.on = false; this.field.stamp(P.b); } if (P.tree) { P.down = true; this.falling.push({ P, t: 0.5, dir: Math.atan2(fx, fz) }); } else { P.gone = true; this.set(P); } return this.kinds[P.name]; }
-  update(dt) { if (this.sliding.length) this.slideAll(dt); this.falling = this.falling.filter((f) => { f.t += dt; const u = Math.min(1, f.t / 1.5), lean = (Math.PI / 2 - 0.06) * u * u * u + (u >= 1 ? 0 : 0.06 * Math.sin(f.t * 9) * (1 - u)); this.set(f.P, lean, f.dir); return u < 1; }); }
+  update(dt) { if (this.moving.length) this.step(dt); this.falling = this.falling.filter((f) => { f.t += dt; const u = Math.min(1, f.t / 1.5), lean = (Math.PI / 2 - 0.06) * u * u * u + (u >= 1 ? 0 : 0.06 * Math.sin(f.t * 9) * (1 - u)); this.set(f.P, lean, f.dir); return u < 1; }); }
   reset() {
-    for (const P of this.all) if ((P.car || P.push) && (P.home || P.burnt !== !!P.burnt0)) {      // cars back where they were, as they were
-      if (P.home) { P.x = P.home.x; P.z = P.home.z; P.yaw = P.home.yaw; P.y = P.home.y; P.home = null; if (P.b) { P.b.on = false; this.field.stamp(P.b); this.solids.move(P.b, P.x, P.z, P.yaw, P.y); } } P.lean = P.lift = 0; P.slide = null;
-      if (P.burnt !== !!P.burnt0) { P.burnt = !!P.burnt0; P.hp = P.burnt ? 8 : P.hp0; this.paint(P, P.burnt ? [0.5, 0.45, 0.42] : P.tint || [1, 1, 1]); }
-      if (P.b) { P.b.on = true; this.field.stamp(P.b); } this.set(P);
-    } this.sliding.length = 0;
+    for (const P of this.all) if (P.mob && (P.home || P.burnt !== !!P.burnt0)) {      // back where they were, as they were
+      if (P.home) { P.x = P.home.x; P.z = P.home.z; P.yaw = P.home.yaw; P.y = P.home.y; P.home = null; } P.vx = P.vz = P.vy = P.h = P.w = 0; P.lean = P.lift = 0; P.moving = false;
+      if (P.burnt !== !!P.burnt0) { P.burnt = !!P.burnt0; P.hp = P.hp0; this.paint(P, P.burnt ? [0.5, 0.45, 0.42] : P.tint || [1, 1, 1]); } this.box(P); this.set(P);
+    } this.moving.length = 0;
     this.fell = []; for (const P of this.all) if (P.wait) { if (!P.gone) { P.gone = true; this.set(P); if (P.b) { P.b.on = false; this.field.stamp(P.b); } } } else if (P.gone || P.down) { P.gone = P.down = false; if (P.b) { P.b.on = true; this.field.stamp(P.b); } this.set(P); } this.falling.length = 0; }
 }
+/** What a thing weighs, in tonnes, if it can be pushed at all. */
+const MASS = [[/^Car_Truck_Tanker/, 12], [/^Car_Truck_Cargo|^Military_Truck/, 5], [/^Car_/, 1.3], [/^Bus_/, 11], [/^Firetruck/, 13], [/^Barrier_Concrete/, 2.4], [/^Barrier/, 0.15], [/^Trash_Can/, 0.05], [/^Bench/, 0.09], [/^Crate_Box/, 0.06], [/^Crate/, 0.14], [/^Barrel/, 0.12], [/^Hot_Dog/, 0.3]];
 Props.c = new THREE.Color(); Props.q = new THREE.Quaternion(); Props.q2 = new THREE.Quaternion(); Props.up = V(0, 1, 0); Props.ax = V(); Props.o = new THREE.Matrix4(); Props.p = V(); Props.s = V();
 
 export class WarMap {

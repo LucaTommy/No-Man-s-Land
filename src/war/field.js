@@ -54,6 +54,7 @@ export class WarSolids extends Solids {
     for (const b of this.near(p.x, p.z, r + 0.5)) {
       if (p.y > b.y + b.h - 0.1) continue; const rx = p.x - b.x, rz = p.z - b.z; if (rx * rx + rz * rz > (b.r + r) ** 2) continue;
       const lx = rx * b.c - rz * b.s, lz = rx * b.s + rz * b.c, cx = clamp(lx, -b.hw, b.hw), cz = clamp(lz, -b.hd, b.hd), ex = lx - cx, ez = lz - cz, d = Math.hypot(ex, ez); let nx = lx, nz = lz; if (d >= r) continue;
+      const P = b.prop; if (P?.mob && P.mass < 0.35 && this.kick && d > 1e-5) { const gx = (ex / d) * b.c + (ez / d) * b.s, gz = -(ex / d) * b.s + (ez / d) * b.c, have = -(P.vx * gx + P.vz * gz); if (have < 1.6) this.kick(P, -gx * (1.8 - Math.max(0, have)), -gz * (1.8 - Math.max(0, have))); }      // a bin or a bench gets kicked along
       if (d > 1e-5) { nx = cx + (ex / d) * r; nz = cz + (ez / d) * r; } else { const px = b.hw - Math.abs(lx), pz = b.hd - Math.abs(lz); if (px < pz) nx = Math.sign(lx || 1) * (b.hw + r); else nz = Math.sign(lz || 1) * (b.hd + r); }
       p.x = b.x + nx * b.c + nz * b.s; p.z = b.z - nx * b.s + nz * b.c;
     }

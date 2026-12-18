@@ -94,6 +94,9 @@ async function boot() {
       crush: (T) => world.crush(T),
     };
   }
+  // Pushed things: whoever stands where a car comes sliding gets hit, a lamp post it takes down breaks, metal on metal is heard.
+  map.solids.kick = (P, x, z) => map.props.kick(P, x, z);
+  Object.assign(map.props.on, { hit: (P, sp) => world.ran(P, sp), smash: (Q, K, P) => world.shatter(Q, K, V(P.x, P.y, P.z)), bang: (P, k) => audio.play('impact_metal', { at: P, vol: Math.min(1, 0.2 + k / 12) }) });
   for (const s of mood.spots) s.l.visible = s.l.castShadow = false; mood.flashlight.visible = mood.flashlight.castShadow = false;                     // nobody carries a torch here, and every lamp costs time
   const A = Air.uniforms; A.land.value.set(HX, HZ); A.eye.value.w = 0; for (const l of A.lit.value) l.w = 0; mood.go('field', 0);
   const body = (skin) => { const c = new Character(men); c.setSkin(skin); scene.add(c.root); warm(c.root); return c; };

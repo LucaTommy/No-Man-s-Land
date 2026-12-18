@@ -151,8 +151,8 @@ export class Motor {
       if (b.vehicle === this || b === b.vehicle?.lid) continue; if (p.y + 0.3 > b.y + b.h && !b.vehicle) continue;
       for (const o of this.discs) {
         const x = p.x - fx * o, z = p.z - fz * o, rx = x - b.x, rz = z - b.z; if (rx * rx + rz * rz > (b.r + this.r) ** 2) continue; const lx = rx * b.c - rz * b.s, lz = rx * b.s + rz * b.c, cx = clamp(lx, -b.hw, b.hw), cz = clamp(lz, -b.hd, b.hd), ex = lx - cx, ez = lz - cz, d = Math.hypot(ex, ez); if (d >= this.r) continue;
-        if (b.prop && (b.prop.hp < limit || b.prop.car && (K.tank || quick > 3) || b.prop.push && K.tank) && !/Barricade/.test(b.prop.name)) { this.crush(b.prop); break; } let nx, nz, deep; if (d > 1e-4) { nx = ex / d; nz = ez / d; deep = this.r - d; } else { const ax = b.hw - Math.abs(lx), az = b.hd - Math.abs(lz); if (ax < az) { nx = Math.sign(lx || 1); nz = 0; deep = ax + this.r; } else { nx = 0; nz = Math.sign(lz || 1); deep = az + this.r; } }
-        let gx = nx * b.c + nz * b.s, gz = -nx * b.s + nz * b.c; const V2 = b.vehicle; let share = 1; if (V2) { share = V2.live ? V2.K.weight / (V2.K.weight + K.weight) : 0.8; if (V2.live) { const k = (1 - share) * deep * 7; V2.slip.x -= gx * k; V2.slip.z -= gz * k; } }
+        const Pp = b.prop; if (Pp && Pp.hp < limit && (!Pp.mob || (K.tank && Pp.mass < 0.3)) && !/Barricade/.test(Pp.name)) { this.crush(Pp); break; } let nx, nz, deep; if (d > 1e-4) { nx = ex / d; nz = ez / d; deep = this.r - d; } else { const ax = b.hw - Math.abs(lx), az = b.hd - Math.abs(lz); if (ax < az) { nx = Math.sign(lx || 1); nz = 0; deep = ax + this.r; } else { nx = 0; nz = Math.sign(lz || 1); deep = az + this.r; } }
+        let gx = nx * b.c + nz * b.s, gz = -nx * b.s + nz * b.c; if (Pp?.mob) { this.ram(Pp, gx, gz, deep, x - gx * this.r, z - gz * this.r); continue; } const V2 = b.vehicle; let share = 1; if (V2) { share = V2.live ? V2.K.weight / (V2.K.weight + K.weight) : 0.8; if (V2.live) { const k = (1 - share) * deep * 7; V2.slip.x -= gx * k; V2.slip.z -= gz * k; } }
         gx *= deep * share; gz *= deep * share; px += gx; pz += gz; tq += (-fx * o * gz + fz * o * gx); n++;
         const into = -(this.vel.x * nx * b.c + this.vel.z * nz * b.c + this.vel.x * nz * b.s - this.vel.z * nx * b.s); if (into > 6 && !K.tank && !V2) { this.hurt((into - 5) * 9, null, { id: K.id }); this.fleet.on.knock?.(this, into); } if (V2?.live && K.tank && !V2.K.tank && quick > 3) V2.hurt(quick * 60 * dt, this.driver, { id: K.id });
       }
@@ -160,16 +160,17 @@ export class Motor {
     if (n) { p.x += (px / n) * 0.9; p.z += (pz / n) * 0.9; this.yaw = wrap(this.yaw - clamp((tq / n) * 0.16, -0.05, 0.05)); const l = Math.hypot(px, pz) || 1, head = Math.abs((px * fx + pz * fz) / l); this.v *= 1 - clamp01(head * 10 * dt); }
     if ((this.mow = (this.mow || 0) - dt) < 0 && quick > 1) { this.mow = 0.12; this.map.props.near(p.x, p.z, K.long, (P) => { if (!P.b && P.hp < limit && /Wire|Bush|Wood$/.test(P.name) && (K.tank || /Bush/.test(P.name)) && this.inside(P.x, P.z, 0.5)) this.crush(P); }); this.trample(); }
   }
-  /** Into a car: it goes flying, the harder the hit the further, and it rolls; a tank barely notices. A hard enough hit sets it off.
-   *  Concrete barriers and big wrecks only a tank moves: it shoves them along, the heavier the less. */
-  ram(P) {
-    const F = this.map.props, heavy = !!this.K.tank, q = Math.max(Math.abs(this.v), heavy ? 7 : 0), g = Math.sign(this.v || 1), fx = -Math.sin(this.yaw) * g, fz = -Math.cos(this.yaw) * g, K = F.kinds[P.name];
-    const again = this.M.now - (P.hitT ?? -9) < 0.8; P.hitT = this.M.now;      // still pushing the same car: no new crash, no new slowdown
-    const boom = P.car && !again && !heavy && q > 15 && !P.burnt, push = (q * (heavy ? 1.3 : 1.15)) / P.mass, roll = !P.car || again ? 0 : boom ? (Math.random() < 0.5 ? Math.PI : Math.PI / 2) : (heavy ? Math.random() < 0.5 : q > 11) ? Math.PI / 2 : 0;
-    if (boom) F.char(P); F.shove(P, fx * push + rand(-0.4, 0.4), fz * push + rand(-0.4, 0.4), rand(-1, 1) * q * 0.12, roll);
-    if (again) return; this.v *= heavy ? 1 - 0.03 * P.mass : P.burnt ? 0.72 : 0.82; this.rock.v += heavy ? rand(0.1, 0.25) : rand(0.15, 0.3); this.fleet.on.crush?.(this, P, K, boom ? 'boom' : 'ram');
+  /** Into something that can be pushed: the two share the blow by weight, so a jeep nudges a car along, slams it away at full
+   *  speed and bounces off a bus, while a tank hardly feels any of it. A car hit hard enough goes up. */
+  ram(P, gx, gz, deep, cx, cz) {
+    const F = this.map.props, mv = this.K.weight, mp = P.mass, k = mp / (mv + mp); F.nudge(P, -gx * deep * (1 - k), -gz * deep * (1 - k)); this.pos.x += gx * deep * k; this.pos.z += gz * deep * k;
+    const u = -(this.vel.x * gx + this.vel.z * gz) + (P.vx * gx + P.vz * gz); if (u <= 0.02) return;
+    const J = (1.25 * u * mv * mp) / (mv + mp), dp = J / mp, dv = J / mv, rx = cx - P.x, rz = cz - P.z, w = clamp((rx * gz - rz * gx) * dp * 0.2, -3.5, 3.5), boom = P.car && !P.burnt && dp > 18.5;
+    if (boom) F.char(P); F.kick(P, -gx * dp, -gz * dp, w, this.driver); this.v += (gx * -Math.sin(this.yaw) + gz * -Math.cos(this.yaw)) * dv; this.rock.v += Math.min(0.5, dv * 0.06);
+    if (dp > 2.5 && this.M.now - (P.hitT ?? -9) > 0.35) { P.hitT = this.M.now; this.fleet.on.crush?.(this, P, F.kinds[P.name], boom ? 'boom' : 'ram', dp); }
+    const into = u * k; if (into > 6 && !this.K.tank) { this.hurt((into - 5) * 9, null, { id: this.K.id }); this.fleet.on.knock?.(this, into); }
   }
-  crush(P) { if (P.car || P.push) return this.ram(P); const fx = -Math.sin(this.yaw) * Math.sign(this.v || 1), fz = -Math.cos(this.yaw) * Math.sign(this.v || 1), K = this.map.props.flatten(P, fx, fz); if (!K) return; this.v *= P.tree ? 0.82 : P.hp > 1 ? 0.85 : 0.95; this.rock.v += P.b ? rand(0.1, 0.3) : 0; this.fleet.on.crush?.(this, P, K); }
+  crush(P) { const fx = -Math.sin(this.yaw) * Math.sign(this.v || 1), fz = -Math.cos(this.yaw) * Math.sign(this.v || 1), K = this.map.props.flatten(P, fx, fz); if (!K) return; this.v *= P.tree ? 0.82 : P.hp > 1 ? 0.85 : 0.95; this.rock.v += P.b ? rand(0.1, 0.3) : 0; this.fleet.on.crush?.(this, P, K); }
   /** Whoever stands in the way. Friends are pushed aside. */
   trample() {
     const K = this.K, quick = Math.abs(this.v), T = this.side; for (const s of this.M.all) {
