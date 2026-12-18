@@ -63,10 +63,15 @@ class Torps {
   }
 }
 
+/** The nearest points of two segments, each a centre, a unit direction and a half-length: [s, t] along each. */
+function near2(ax, az, ux, uz, A, bx, bz, vx, vz, B) {
+  const rx = ax - bx, rz = az - bz, c = ux * vx + uz * vz, d = ux * rx + uz * rz, e = vx * rx + vz * rz, den = 1 - c * c; let s = den > 1e-6 ? clamp((c * e - d) / den, -A, A) : 0, t = clamp(e + c * s, -B, B); s = clamp(c * t - d, -A, A); return [s, t];
+}
+
 export class Boat extends Motor {
   constructor(fleet, K, i) {
     super(fleet, K, i); this.brain = new Helm(this); this.torps = K.torps ? new Arm({ id: 'torpedo', mag: K.torps.n, carry: K.torps.n * 3, load: K.torps.load, rpm: 90 }) : null; this.depth = 0; this.ramp = 0; this.drift = 0; this.heave = { y: 0, v: 0, p: 0, pv: 0, r: 0, rv: 0 };
-    fleet.torps ||= new Torps(fleet); this.discs = [-K.long * 0.62, -K.long * 0.2, K.long * 0.2, K.long * 0.62]; this.r = K.wide;
+    fleet.torps ||= new Torps(fleet); this.r = K.wide; const n = Math.max(4, Math.ceil((K.long * 1.7) / (K.wide * 1.4))); this.discs = [...Array(n)].map((_, i) => (i / (n - 1) - 0.5) * K.long * 1.7);      // circles all along the hull, so no pier slips between them
   }
   get dived() { return this.depth > 1.2; }
   get hidden() { return this.dived; }
@@ -95,7 +100,7 @@ export class Boat extends Motor {
     const want = I.stop ? 0 : gas > 0 ? top * gas : gas < 0 ? -K.back : this.v * 0.97, rate = gas ? K.gain * (1 - 0.5 * clamp01(Math.abs(this.v) / top)) : I.stop ? K.gain * 1.4 : K.glide || 0.6;
     this.v += clamp(want - this.v, -rate * dt, rate * dt);
     // A rudder needs water running past it. Fast, a boat answers less sharply; it also slides sideways out of a hard turn.
-    const q = Math.abs(this.v), bite = clamp01(q / (K.road * 0.3)) * (1 - 0.35 * clamp01(q / K.road)) + 0.08, turn = this.helm * K.turn * bite * Math.sign(this.v || 1);
+    const q = Math.abs(this.v), bite = clamp01(q / (K.road * 0.3)) * (1 - 0.35 * clamp01(q / K.road)) + 0.08 + 0.3 * Math.abs(gas), turn = this.helm * K.turn * bite * Math.sign(this.v || 1);
     const oyaw = this.yaw; this.spin = damp(this.spin, turn, K.yawLag || 2.2, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.drift = damp(this.drift, -this.spin * q * 0.55, 1.6, dt);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = -fz, rz = fx, ox = p.x, oz = p.z;
     p.x += (fx * this.v + rx * this.drift + this.slip.x) * dt; p.z += (fz * this.v + rz * this.drift + this.slip.z) * dt; this.slip.multiplyScalar(Math.exp(-1.2 * dt));
@@ -107,9 +112,24 @@ export class Boat extends Motor {
       else { p.x = ox; p.z = oz; if (q > 2) { this.yaw = oyaw; this.spin *= 0.3; } const e = this.v >= 0 ? 1 : -1, lx = p.x + e * fx * K.long * 0.8 - fz * K.wide * 2, lz = p.z + e * fz * K.long * 0.8 + fx * K.wide * 2, gx = p.x + e * fx * K.long * 0.8 + fz * K.wide * 2, gz = p.z + e * fz * K.long * 0.8 - fx * K.wide * 2, k = Math.sign(this.under(gx, gz) - this.under(lx, lz)); p.x += fz * k * 1.8 * dt; p.z -= fx * k * 1.8 * dt; if (q > 6 && !this.knocked) { this.knocked = true; this.hurt((q - 5) * 22, null, { id: K.id }); this.fleet.on.knock?.(this, q); this.heave.pv += 0.6 * Math.sign(this.v); } this.v *= -0.25; this.drift *= 0.3; }
     } else this.knocked = false;
     this.vel.set(fx * this.v + rx * this.drift + this.slip.x, 0, fz * this.v + rz * this.drift + this.slip.z); this.went += q * dt;
-    this.bump(dt); p.x = clamp(p.x, 8 - HX, HX - 8); p.z = clamp(p.z, 8 - HZ, HZ - 8);
+    this.hulls(dt); this.bump(dt); p.x = clamp(p.x, 8 - HX, HX - 8); p.z = clamp(p.z, 8 - HZ, HZ - 8);
     if (K.beach) this.ramp = damp(this.ramp, this.beached && q < 1.5 ? 1 : 0, 2.2, dt);
     if (this.torps) { this.torps.update(dt); if (I.fire && on && this.torps.ready && !(sub && this.depth > K.dive + 0.5)) this.launch(); }
+  }
+  /** Hull against hull: each boat is a long capsule. Two that touch are pushed apart by weight, the way into the other is taken off,
+   *  and a ram at speed hurts both. Never more than a nudge a frame, so two ships cannot lock together. */
+  hulls(dt) {
+    const K = this.K, p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), L = K.long * 0.85 - K.wide;
+    for (const o of this.fleet.list) {
+      if (o === this || !o.K.boat || o.state === 'gone' || Math.abs(o.pos.x - p.x) > K.long + o.K.long || Math.abs(o.pos.z - p.z) > K.long + o.K.long) continue;
+      const gx = -Math.sin(o.yaw), gz = -Math.cos(o.yaw), M = o.K.long * 0.85 - o.K.wide, [s, t] = near2(p.x, p.z, fx, fz, L, o.pos.x, o.pos.z, gx, gz, M);
+      const ax = p.x + fx * s, az = p.z + fz * s, bx = o.pos.x + gx * t, bz = o.pos.z + gz * t, R = K.wide + o.K.wide; let nx = ax - bx, nz = az - bz; const d = Math.hypot(nx, nz); if (d >= R) continue;
+      if (d > 1e-3) { nx /= d; nz /= d; } else { nx = -fz; nz = fx; } const deep = Math.min(R - d, 1.5), share = o.live ? o.K.weight / (o.K.weight + K.weight) : 0.2;
+      p.x += nx * deep * share; p.z += nz * deep * share; o.pos.x -= nx * deep * (1 - share); o.pos.z -= nz * deep * (1 - share);
+      const into = -((fx * this.v - gx * o.v) * nx + (fz * this.v - gz * o.v) * nz); if (into > 0) { const f = Math.abs(fx * nx + fz * nz); this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), into * f * share); this.spin += (fx * nz - fz * nx) * into * 0.004; }
+      if (into > 5 && !this.rammed) { this.rammed = 1.5; const n = (into - 4) * 18 * K.weight / 30; o.hurt(n * (1 - share) * 2, this.driver, { id: 'ram' }); this.hurt(n * share, o.driver, { id: 'ram' }); this.fleet.on.knock?.(this, into); }
+    }
+    if (this.rammed > 0) this.rammed -= dt;
   }
   /** One torpedo out of the next tube, along the hull. */
   launch() {
@@ -133,7 +153,10 @@ export class Boat extends Motor {
   }
   /** The deck gun of a submarine is under water when it dives. */
   shoot(dt) {
-    if (this.K.dive && this.depth > 0.6) for (const m of this.mounts) m.fire = false; const was = this.mounts.map((m) => m.kick || 0); super.shoot(dt);
+    const D0 = this.driver, cap = D0?.human && D0.alive && Number.isFinite(this.aim.x + this.aim.y + this.aim.z) ? this.K.seats.map((S, i) => i > 0 && S.role === 'gun' && (ARMS[S.arm]?.heavy || !this.crew[i]) ? this.crew[i] || null : undefined) : [], lent = [];
+    // A human captain commands the main battery: every heavy gun, and any empty one, trains on the pointer and fires on the left button.
+    cap.forEach((g, i) => { if (g === undefined) return; const m = this.mounts[i]; m.at.copy(this.aim); m.fire = !!this.I.guns; lent.push([i, g]); this.crew[i] = D0; });
+    if (this.K.dive && this.depth > 0.6) for (const m of this.mounts) m.fire = false; const was = this.mounts.map((m) => m.kick || 0); super.shoot(dt); for (const [i, g] of lent) this.crew[i] = g;
     // A turret firing heels the whole ship away from the guns, a little, and the water round her shivers.
     this.mounts.forEach((m, i) => { if ((m.kick || 0) > was[i] + 0.3 && this.arms[i]?.D.heavy) { const h = c.copy(m.d).applyQuaternion(q.copy(this.q).invert()); this.heave.rv -= h.x * 0.09; this.heave.pv += h.z * 0.03; this.heave.v -= 0.12; } });
   }
@@ -166,12 +189,12 @@ export class Helm extends Crew {
       const g = this.goal; if (!g) return; to = { x: g.shore[0], z: g.shore[1] }; const l = Math.hypot(to.x - p.x, to.z - p.z); near = l < 70; gas = l < 30 ? 0.55 : 1;
       if (m.ramp > 0.8 || (l < 14 && Math.abs(m.v) < 0.6)) { this.ashore = (this.ashore || 0) + dt; I.gas = 0.15; if (this.ashore > 0.6) for (const s of m.people) if (!s.human && s !== d) m.out(s); if (this.ashore > 3 && m.people.every((s) => s === d || s.human)) m.out(d); return; } this.ashore = 0;
     } else {
-      const f = this.prey; if (f) { const l = Math.hypot(f.pos.x - p.x, f.pos.z - p.z), lead = l / (K.torps?.speed || 25); to = { x: f.pos.x + f.vel.x * lead, z: f.pos.z + f.vel.z * lead }; const off = Math.abs(wrap(Math.atan2(-(to.x - p.x), -(to.z - p.z)) - m.yaw)); if (l < K.torps.range * 0.55 && off < 0.07 && m.torps.ready && this.now - (this.shot || -9) > 2.5) { I.fire = true; this.shot = this.now; } if (l < 60) gas = 0.4; if (K.dive) I.dive = l < 260 && l > 90; }
+      const f = this.prey; if (f) { const l = Math.hypot(f.pos.x - p.x, f.pos.z - p.z), lead = l / (K.torps?.speed || 25); to = { x: f.pos.x + f.vel.x * lead, z: f.pos.z + f.vel.z * lead }; const off = Math.abs(wrap(Math.atan2(-(to.x - p.x), -(to.z - p.z)) - m.yaw)); if (l < K.torps.range * 0.55 && off < 0.07 && m.torps.ready && this.now - (this.shot || -9) > 2.5) { I.fire = true; this.shot = this.now; } if (l < 230 && !(m.torps?.ready && l < K.torps.range * 0.5 && off < 0.5)) { const sx = p.x - f.pos.x, sz = p.z - f.pos.z, k = (m.i % 2 ? 1 : -1) / (Math.hypot(sx, sz) || 1); to = { x: f.pos.x + (sx * 0.6 - sz * k * 160) * (sx ? 1 : 1) * (150 / Math.max(1, Math.hypot(sx * 0.6 - sz * k * 160, sz * 0.6 + sx * k * 160))), z: f.pos.z + (sz * 0.6 + sx * k * 160) * (150 / Math.max(1, Math.hypot(sx * 0.6 - sz * k * 160, sz * 0.6 + sx * k * 160))) }; } if (K.dive) I.dive = l < 260 && l > 90; }      // in gun range: circle the enemy at 150 m, guns on the beam
       else { const g = this.goal; if (!g) return; const r = 55 + (m.i % 2) * 30, a2 = this.now * (8 / r) + m.i * 2; to = { x: g.shore[0] + Math.cos(a2) * r, z: g.shore[1] + 85 + Math.sin(a2) * r * 0.4 }; gas = 0.6; if (K.dive) I.dive = false; }
     }
     const keel = K.draft + (K.dive ? m.depth : 0) + 0.5; if ((this.wayT = (this.wayT || 0) - dt) < 0) { this.wayT = 0.3; this.way = this.steer(to, keel, near); } const off = wrap(this.way - m.yaw);
     // Stuck on something: back off, turned the other way.
-    if (Math.abs(m.v) < 0.7 && !m.beached) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt); if (this.stuck > 3) { this.back = 2.6; this.stuck = 0; } if (this.back > 0) { this.back -= dt; I.gas = -1; I.wheel = -Math.sign(off || 1); return; }
-    I.wheel = clamp(off * 2.2, -1, 1); I.gas = gas * (Math.abs(off) > 1.6 ? 0.35 : 1);
+    if (Math.abs(m.v) < 0.7 && !m.beached) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt); if (this.stuck > 3 + K.weight * 0.12) { this.back = 3 + K.weight * 0.15; this.stuck = 0; } if (this.back > 0) { this.back -= dt; I.gas = -1; I.wheel = -Math.sign(off || 1); return; }
+    I.wheel = clamp(off * 2.2, -1, 1); I.gas = gas * (Math.abs(off) > 1.6 && K.weight < 20 ? 0.35 : 1);      // a big ship turns under way, not by slowing down
   }
 }

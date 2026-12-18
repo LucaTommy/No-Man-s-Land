@@ -151,7 +151,7 @@ export class Motor {
   bump(dt) {
     const K = this.K, S = this.map.solids, p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), quick = Math.abs(this.v), limit = K.tank ? 2.6 : quick > 4 ? 0.75 : 0.3; let px = 0, pz = 0, tq = 0, n = 0;
     for (const b of S.near(p.x, p.z, K.long + 1.5)) {
-      if (b.vehicle === this || b === b.vehicle?.lid) continue; if (p.y + 0.3 > b.y + b.h && !b.vehicle) continue;
+      if (b.vehicle === this || b === b.vehicle?.lid || (K.boat && b.vehicle?.K.boat)) continue;      // boats meet boats hull to hull, in boat.js if (p.y + 0.3 > b.y + b.h && !b.vehicle) continue;
       for (const o of this.discs) {
         const x = p.x - fx * o, z = p.z - fz * o, rx = x - b.x, rz = z - b.z; if (rx * rx + rz * rz > (b.r + this.r) ** 2) continue; const lx = rx * b.c - rz * b.s, lz = rx * b.s + rz * b.c, cx = clamp(lx, -b.hw, b.hw), cz = clamp(lz, -b.hd, b.hd), ex = lx - cx, ez = lz - cz, d = Math.hypot(ex, ez); if (d >= this.r) continue;
         const Pp = b.prop; if (Pp && Pp.hp < limit && (!Pp.mob || (K.tank && Pp.mass < 0.3)) && !/Barricade/.test(Pp.name)) { this.crush(Pp); break; } let nx, nz, deep; if (d > 1e-4) { nx = ex / d; nz = ez / d; deep = this.r - d; } else { const ax = b.hw - Math.abs(lx), az = b.hd - Math.abs(lz); if (ax < az) { nx = Math.sign(lx || 1); nz = 0; deep = ax + this.r; } else { nx = 0; nz = Math.sign(lz || 1); deep = az + this.r; } }

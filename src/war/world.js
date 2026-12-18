@@ -53,7 +53,7 @@ export class WarWorld extends World {
     // What you see: a burning core with a faint line behind it that hangs in the air for a moment.
     const P = this.fx.P, c = b.col, p = head.clone().addScaledVector(d, -tail), s = b.far < 0.01 ? b.from.clone() : b.p.clone(), l1 = b.far < 0.01 ? b.from.distanceTo(head) : go;
     P.add({ p, once: true, life: 1, size: [0.075 * b.w, 0.075 * b.w], col: [c[0] * 0.8 + 1.2, c[1] * 0.8 + 1.2, c[2] * 0.8 + 1], alpha: 1, add: 2, axis: d, len: tail }); P.add({ p: p.clone(), once: true, life: 1, size: [0.24 * b.w, 0.24 * b.w], col: c, alpha: 0.07, add: 2, axis: d, len: tail });
-    if (l1 > 0.05) P.add({ p: s, life: 0.32, size: [0.06 * b.w, 0.13 * b.w], col: c, alpha: 0.07, add: 3, axis: d, len: l1 });
+    if (l1 > 0.05 && !b.D.arc) P.add({ p: s, life: 0.32, size: [0.06 * b.w, 0.13 * b.w], col: c, alpha: 0.07, add: 3, axis: d, len: l1 });
     for (const f of this.fighters) {                              // rounds snapping past make people duck
       if (f.dead || f.team === b.by.team || hit.fighter === f) continue; const cx = f.chest.x - b.p.x, cz = f.chest.z - b.p.z, k = cx * d.x + cz * d.z; if (k < 0 || k > go + 0.8 || b.far + k < 1 || Math.abs(cx * d.z - cz * d.x) > 1.3 || Math.abs(b.p.y + d.y * k - f.chest.y) > 1.6) continue;
       f.suppress = Math.min(1.5, f.suppress + (b.D.heavy ? 0.22 : 0.15)); f.onNear?.(b.by); if (f.isPlayer) this.audio.play('bullet_whiz', { at: a.copy(b.p).addScaledVector(d, k), near: 0.5 });
