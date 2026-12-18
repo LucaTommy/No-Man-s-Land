@@ -1,6 +1,6 @@
 import { clamp, clamp01, lerp, smooth } from '../math.js';
 import { PITCH } from '../player.js';
-import { HX, HZ, hash, noise } from './land.js';
+import { HX, HZ, WATER, hash, noise } from './land.js';
 
 // The battle map as a staff officer would have it: one sheet of paper, inked from the real ground. Hills, woods, fields, roads, every
 // house and every trench stand where they really are. It lies the way you look at the world, so up on the paper is up on the screen.
@@ -34,7 +34,8 @@ export function atlas(map, s = 2, flat = false) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const k = j * W + i, q = k * 4, px = i - HX, pz = j - HZ, y = hh[k], dx = hh[j * W + Math.min(W - 1, i + 2)] - hh[j * W + Math.max(0, i - 2)], dz = hh[Math.min(H - 1, j + 2) * W + i] - hh[Math.max(0, j - 2) * W + i], lit = clamp((dx * 0.35 + dz) * 0.3, -0.24, 0.2), u = clamp01(y / 13), soft = (noise(px / 26, pz / 26, 41) * 0.5 + noise(px / 7, pz / 7, 42) * 0.25) * 5, grain = (R(i, j) - 0.5) * 7;
     let r = lerp(192, 232, u), g = lerp(194, 214, u), b = lerp(142, 168, u); const a = map.splat[q + 2], mud = map.splat[q + 3] / 255, wood = a ? 0 : map.grove(px, pz) * (1 - mud); if (a === 255) { r = 226; g = 190; b = 106; } else if (a === 253) { r = 178; g = 180; b = 102; } else if (a === 252) { r = 222; g = 186; b = 74; } else if (a === 251) { r = 168; g = 184; b = 122; } else if (a) { r = 201; g = 170; b = 126; } r = lerp(r, 148, wood * 0.75); g = lerp(g, 164, wood * 0.75); b = lerp(b, 108, wood * 0.75); r = lerp(r, 186, mud * 0.75); g = lerp(g, 162, mud * 0.75); b = lerp(b, 124, mud * 0.75);
-    const m = 1 - lit; D[q] = r * m + soft + grain; D[q + 1] = g * m + soft + grain; D[q + 2] = b * m + soft * 0.6 + grain; D[q + 3] = 255;
+    if (y < WATER + 0.1) { const d = clamp01((WATER - y) / 3.6), e = clamp01((WATER + 0.1 - y) / 0.5); r = lerp(r, lerp(150, 92, d), e); g = lerp(g, lerp(184, 136, d), e); b = lerp(b, lerp(178, 150, d), e); }      // the sea, darker where deep
+    const m = 1 - (y < WATER ? lit * 0.2 : lit); D[q] = r * m + soft + grain; D[q + 1] = g * m + soft + grain; D[q + 2] = b * m + soft * 0.6 + grain; D[q + 3] = 255;
   }
   X.putImageData(im, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(t, -HX, -HZ); x.save(); x.beginPath(); x.rect(-HX, -HZ, W, H); x.clip();
 
@@ -42,7 +43,9 @@ export function atlas(map, s = 2, flat = false) {
   for (const f of map.fields) { x.save(); x.transform(f.c, -f.s, f.s, f.c, f.x, f.z); x.strokeStyle = f.wheat ? 'rgba(150,104,32,.5)' : 'rgba(112,78,48,.55)'; x.lineWidth = 0.55; x.beginPath(); for (let v = -f.d + 1.5; v < f.d; v += f.wheat ? 3.2 : 2.6) { x.moveTo(-f.w, v); x.lineTo(f.w, v); } if (f.wheat) x.setLineDash([2.2, 1.6]); x.stroke(); x.setLineDash([]); x.strokeStyle = 'rgba(78,84,44,.85)'; x.lineWidth = 1.1; x.strokeRect(-f.w, -f.d, f.w * 2, f.d * 2); x.restore(); }
   x.lineCap = 'round'; x.lineJoin = 'round'; for (const l of map.hedges) { path(x, l); x.strokeStyle = 'rgba(70,76,42,.75)'; x.lineWidth = 2.6; x.stroke(); x.strokeStyle = '#7d8c54'; x.lineWidth = 1.5; x.stroke(); } x.lineCap = 'butt'; x.lineJoin = 'miter';
   // Height lines every 2 m, every fifth one stronger.
-  const st = 4, gw = W / st + 1, gh = H / st + 1, G = new Float32Array(gw * gh); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) G[j * gw + i] = L.base(i * st - HX, j * st - HZ); for (let v = 2; v < 22; v += 2) { x.beginPath(); for (const [a, b, e, d] of crossings(G, gw, gh, st, -HX, -HZ, v + 0.01)) { x.moveTo(a, b); x.lineTo(e, d); } x.strokeStyle = v % 10 ? 'rgba(128,84,44,.36)' : 'rgba(128,84,44,.72)'; x.lineWidth = v % 10 ? 0.7 : 1.1; x.stroke(); }
+  const st = 4, gw = W / st + 1, gh = H / st + 1, G = new Float32Array(gw * gh); for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) G[j * gw + i] = L.base(i * st - HX, j * st - HZ); for (const v of [WATER - 2.4, WATER - 0.9]) { x.beginPath(); for (const [a, b, e, d] of crossings(G, gw, gh, st, -HX, -HZ, v)) { x.moveTo(a, b); x.lineTo(e, d); } x.strokeStyle = 'rgba(60,96,110,.35)'; x.lineWidth = 0.7; x.stroke(); }
+  { x.beginPath(); for (const [a, b, e, d] of crossings(G, gw, gh, st, -HX, -HZ, WATER)) { x.moveTo(a, b); x.lineTo(e, d); } x.strokeStyle = 'rgba(52,70,72,.8)'; x.lineWidth = 1.2; x.stroke(); }      // the shore, inked
+  for (let v = 2; v < 22; v += 2) { x.beginPath(); for (const [a, b, e, d] of crossings(G, gw, gh, st, -HX, -HZ, v + 0.01)) { x.moveTo(a, b); x.lineTo(e, d); } x.strokeStyle = v % 10 ? 'rgba(128,84,44,.36)' : 'rgba(128,84,44,.72)'; x.lineWidth = v % 10 ? 0.7 : 1.1; x.stroke(); }
   // The river, with darker banks and a few lines of current.
   const C = map.course, side = (k) => C.map(([a, b, r, nx, nz]) => [a + nx * r * k, b + nz * r * k]); path(x, [...side(1), ...side(-1).reverse()]); x.closePath(); x.fillStyle = '#86a7ab'; x.fill(); x.strokeStyle = '#4c6a70'; x.lineWidth = 1.5; x.stroke(); x.lineWidth = 0.7; x.strokeStyle = 'rgba(236,240,226,.6)'; for (const [k, d] of [[-0.45, 9], [0.1, 14], [0.5, 7]]) { path(x, side(k)); x.setLineDash([d, d * 1.5]); x.stroke(); } x.setLineDash([]);
   // Craters and trenches.

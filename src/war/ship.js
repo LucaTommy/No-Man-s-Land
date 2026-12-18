@@ -15,6 +15,8 @@ const WALK = 4.7, DECKY = 3.3;                         // over the water line: h
 /** The army's paint: grey-blue for the first, warmer grey for the second, plain grey for the battleship nobody owns. */
 const TINT = [[0.74, 0.8, 0.86], [0.92, 0.88, 0.78], [0.82, 0.83, 0.82]];
 export const ships = (files) => Object.assign(SHIPS, files);
+/** A boat as the game holds it (bow ahead, along -z), for pictures. */
+export function boatModel(K) { const o = copyRig(SHIPS[K.model].scene), g = new THREE.Group(); o.rotation.y = Math.PI / 2; o.scale.set(...K.size); repaint(o, TINT[K.team]); g.add(o); return g; }
 
 /** Paler and greyer than the pack's paint, in one of the armies' tints; burns black. */
 function repaint(root, tint) {

@@ -49,7 +49,7 @@ import { host as openDoor, join as knock, windows, ticker } from '../net/rtc.js'
 import { Invite, invited, enter } from '../net/invite.js';
 import { MODERN } from './era.js';
 import './boat.js';
-import { ships, Moored, piers } from './ship.js';
+import { ships, Moored, piers, boatModel } from './ship.js';
 import { Lasers, HeatPass, Thermal, warm, BATTERY } from './optics.js';
 
 const $ = (s) => document.querySelector(s), status = $('#status'), BODIES = 22, MORE = 12, VIEW = 64;      // bodies for the soldiers around you, and how many more for every guest
@@ -80,6 +80,7 @@ async function boot() {
   const fleet0 = Object.values(KINDS).filter((k) => k.air || k.still); for (const [id, ...n] of (MODERN ? [['kodiak', 'Kodiak_Hull', 'Kodiak_Turret', 'Kodiak_Gun'], ['bastion', 'Bastion_Hull', 'Bastion_Turret', 'Bastion_Gun'], ['lancer', 'Lancer_Hull', 'Lancer_Turret', 'Lancer_Gun'], ['ranger', 'Ranger_Hull', 'Ranger_Top'], ['hmg50', 'Willys_Gun']] : [['tiger', 'Tiger_Hull', 'Tiger_Turret', 'Tiger_Gun'], ['sherman', 'Sherman_Hull', 'Sherman_Turret', 'Sherman_Gun'], ['kubel', 'Kubel_Hull'], ['willys', 'Willys_Hull'], ['mg34', 'Kubel_Gun'], ['browning_50', 'Willys_Gun']])) {
     const g = { group: new THREE.Group() }, small = n[0].endsWith('_Gun'); for (const k of small ? n : [...n, ...[...cars.scene.children, ...(MODERN ? today.scene.children : [])].map((o) => o.name).filter((k) => k.startsWith(n[0].replace('Hull', 'W')))]) { const o = part(k); if (small) o.position.set(0, 0, 0); g.group.add(o); } icon(g); url[id] = g.icon.toDataURL();
   } for (const v of fleet0) { const g = { group: new THREE.Group() }, take1 = (n, p) => { const o = (air.scene.getObjectByName(n) || today.scene.getObjectByName(n))?.clone(); if (!o) return; o.position.copy(p); g.group.add(o); }; take1(`${v.model}_Hull`, V()); if (v.still) { take1(`${v.model}_Turret`, v.ring); take1(`${v.model}_Gun`, V(0, 1.3, 0)); } else { for (const p of v.jet || v.heli ? [] : v.engines) take1(`${v.model}_Prop`, p); if (v.rotor) take1(`${v.model}_Rotor`, v.rotor); } icon(g); url[v.id] = g.icon.toDataURL(); if (v.guns) url[v.guns] = url[v.id]; else url[v.seats[0].arm] = url[v.id]; }
+  for (const K of Object.values(KINDS)) if (K.boat && MAP.naval) { const g = { group: boatModel(K) }; icon(g); url[K.id] = g.icon.toDataURL(); url.torpedo ||= url[K.id]; }
   if (MODERN) { for (const t of [0, 1]) for (const k of ['kodiak', 'lancer', 'ranger', 'bastion']) url[`${k}_${t}`] = url[k]; Object.assign(url, { kodiak120: url.kodiak, ac30: url.lancer, twin35: url.bastion, coax762: url.hmg50, mini: url.wasp_0, chin30: url.hornet_0, gau25: url.viper }); }
   Object.assign(url, { bk37: url.stuka, hvar: url.thunderbolt, mg81: url.heinkel, kwk36: url.tiger, m3: url.sherman, browning_30: url.browning_50 });
   const { round, makeProps } = makeRounds(shells, items), fx = new FX(scene, atlas, { brass: round('ShellBrass', true), shotgun: round('ShellShotgun', true) }, audio), world = new WarWorld(scene, map, fx, audio, items, makeProps), mood = new Mood(scene, renderer, world.arena, fx, audio);
