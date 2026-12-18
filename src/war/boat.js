@@ -55,10 +55,10 @@ class Torps {
   launch(v, from, d) { const T = v.K.torps; this.list.push({ p: from.clone().setY(WATER - 0.2), d: d.clone().setY(0).normalize(), v: T.speed, left: T.range, by: v.driver, team: v.side, boat: v, t: 0, foam: 0 }); this.fleet.on.launch?.(v, from, d); }
   update(dt) {
     const F = this.fleet, L = F.map.land; for (let i = this.list.length - 1; i >= 0; i--) {
-      const o = this.list[i], step = o.v * dt; o.t += dt; o.p.addScaledVector(o.d, step); o.left -= step; o.p.y = WATER - 0.2 + swell(o.p.x, o.p.z) * 0.6; let hit = null, end = o.left < 0 || Math.abs(o.p.x) > HX - 2 || Math.abs(o.p.z) > HZ - 2;
+      const o = this.list[i], step = o.v * dt; o.t += dt; o.p.addScaledVector(o.d, step); o.left -= step; o.p.y = WATER - 0.2 + swell(o.p.x, o.p.z, clock()) * 0.6; let hit = null, end = o.left < 0 || Math.abs(o.p.x) > HX - 2 || Math.abs(o.p.z) > HZ - 2;
       if (!end && L.at(o.p.x, o.p.z) > WATER - 0.6) end = true;                     // the shore, a pier or the side of the battleship
       if (!end && o.t > 0.8) for (const v of F.list) { if (!v.K.boat || !v.live || v === o.boat || (v.K.dive && v.depth > 1.8) || v.reach(o.p) > 0.6) continue; hit = v; end = true; break; }
-      F.on.wake?.(o, dt); if (!end) continue; this.list.splice(i, 1); if (hit) hit.hurt(TUBE.dmg * rand(0.85, 1.1), o.by, { id: 'torpedo' }); F.on.torpedo?.(o, hit);
+      if (!Number.isFinite(o.p.x + o.p.y + o.p.z)) { console.warn('torpedo lost', o); this.list.splice(i, 1); continue; } F.on.wake?.(o, dt); if (!end) continue; this.list.splice(i, 1); if (hit) hit.hurt(TUBE.dmg * rand(0.85, 1.1), o.by, { id: 'torpedo' }); F.on.torpedo?.(o, hit);
     }
   }
 }

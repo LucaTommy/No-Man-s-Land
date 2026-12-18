@@ -219,7 +219,7 @@ export class Fighter {
   }
   /** A blast wave: thrown back, gun knocked aside, and a while before your head is clear. `k` 0..1. */
   knock(dir, k) {
-    if (k < 0.05) return; this.shove.addScaledVector(V(dir.x, 0, dir.z).normalize(), 10 * k); if (this.shove.length() > 12) this.shove.setLength(12); this.up.v += 5 * k; this.side.v += rand(-6, 6) * k; this.rollS.v += rand(-5, 5) * k;
+    if (!(k >= 0.05) || !Number.isFinite(dir.x + dir.z)) return; this.shove.addScaledVector(V(dir.x, 0, dir.z).normalize(), 10 * k); if (this.shove.length() > 12) this.shove.setLength(12); this.up.v += 5 * k; this.side.v += rand(-6, 6) * k; this.rollS.v += rand(-5, 5) * k;
     if (k > 0.18) { this.stun = Math.max(this.stun, this.person ? 0.2 + 0.8 * k : 0.7 + 1.9 * k); this.action = this.cycle = null; if (!this.person) this.onStun?.(); }
   }
   die(dir, at, n, by, blast) {
@@ -260,7 +260,9 @@ export class Fighter {
     this.pos.addScaledVector(this.vel, dt).addScaledVector(this.shove, dt); this.world.contain(this); this.pos.y = damp(this.pos.y, terrain.at(this.pos.x, this.pos.z), 22, dt); const foot = this.pos.y, pit = clamp01((terrain.base(this.pos.x, this.pos.z) - foot - 0.25) / 0.35);
 
     // Running turns the whole body to where it is going; anything else faces the aim. The turn has a top speed and eases in.
-    this.aimPoint.copy(I.at); if (this.sprinting) this.aimPoint.set(this.pos.x - Math.sin(this.heading) * 8, foot + 1.3, this.pos.z - Math.cos(this.heading) * 8);
+    if (Number.isFinite(I.at.x + I.at.y + I.at.z)) this.aimPoint.copy(I.at); else if (!Number.isFinite(this.aimPoint.x + this.aimPoint.y + this.aimPoint.z)) this.aimPoint.set(this.pos.x - Math.sin(this.yaw) * 6, foot + 1.3, this.pos.z - Math.cos(this.yaw) * 6);      // one bad frame of aim must not poison the eased values for good
+    for (const k of ['gunPitch', 'fineP', 'fineY', 'push']) if (!Number.isFinite(this[k])) this[k] = 0;
+    if (this.sprinting) this.aimPoint.set(this.pos.x - Math.sin(this.heading) * 8, foot + 1.3, this.pos.z - Math.cos(this.heading) * 8);
     const ax = this.aimPoint.x - this.pos.x, az = this.aimPoint.z - this.pos.z, far = Math.hypot(ax, az);
     this.off = far > 0.25 ? wrap(Math.atan2(-ax, -az) - this.yaw) : 0; const max = this.prone ? 3.6 : this.turnMax || 17, w = this.sprinting ? 21 : this.turn * 1.1 * (1 - 0.45 * this.sprintW);
     for (let i = 0; i < n; i++) { this.spin = clamp(this.spin + (this.off * w * w - this.spin * 2 * w) * h, -max, max); this.off -= this.spin * h; this.yaw += this.spin * h; }

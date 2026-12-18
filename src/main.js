@@ -211,3 +211,12 @@ async function boot() {
   $('#load').hidden = true; document.body.classList.add('loaded');
 }
 boot().catch((e) => { console.error(e); status.textContent = `Could not start: ${e.message}`; });
+
+// The War button opens a choice of era and battlefield; the last era picked is remembered.
+{ const btn = document.getElementById('war'), pick = document.getElementById('pick');
+  if (btn && pick) {
+    const era = (e) => { for (const b of pick.querySelectorAll('.eras button')) b.setAttribute('aria-selected', String(b.dataset.era === e)); for (const m of pick.querySelectorAll('.maps')) m.hidden = m.dataset.era !== e; try { localStorage.setItem('nml-era', e); } catch { /* private mode */ } };
+    btn.addEventListener('click', () => { pick.hidden = !pick.hidden; btn.setAttribute('aria-expanded', String(!pick.hidden)); });
+    for (const b of pick.querySelectorAll('.eras button')) b.addEventListener('click', () => era(b.dataset.era));
+    let last = null; try { last = localStorage.getItem('nml-era'); } catch { /* private mode */ } era(last === 'modern' ? 'modern' : 'old');
+  } }

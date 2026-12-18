@@ -26,7 +26,7 @@ def toward(cx, cz, tx, tz, d):
 
 CENTRAL = blob(0, -20, 190, 128, 1.0)
 ISLANDS = [
-    blob(-540, -10, 82, 125, 2.1), blob(540, -10, 82, 125, 4.4),                 # the two headquarters
+    blob(-492, -10, 68, 125, 2.1, 36, 0.07), blob(492, -10, 68, 125, 4.4, 36, 0.07),   # the two headquarters, with open sea behind them for the ships
     blob(0, -345, 118, 58, 3.3),                                                    # A, the north battery
     blob(-285, 225, 108, 70, 5.2), blob(285, 225, 108, 70, 6.1),                    # D the beach, E the ridge
     blob(-190, -250, 26, 18, 7, 16, 0.25), blob(200, -240, 30, 20, 8, 16, 0.25), blob(-120, 300, 22, 16, 9, 14, 0.3), blob(130, 330, 24, 15, 10, 14, 0.3),
@@ -48,7 +48,7 @@ PIERS = [-90, -20, 25]            # three harbour piers on each headquarters isl
 
 def harbour(e):
     """Moorings, in the order of the fleet's boats: two destroyers, two submarines, two landing boats, each alongside a pier, bows out."""
-    yaw = PI / 2 if e > 0 else -PI / 2; x = e * 426
+    yaw = PI / 2 if e > 0 else -PI / 2; x = e * 370
     return [[x, PIERS[0] - 5.4, yaw], [x, PIERS[1] - 5.4, yaw], [x, PIERS[0] + 5.9, yaw], [x, PIERS[1] + 5.9, yaw], [x - e * 8, PIERS[2] - 5.3, yaw], [x - e * 8, PIERS[2] + 5.3, yaw]]
 
 M = {
@@ -60,8 +60,8 @@ M = {
     'seeds': {'craters': 17, 'fields': 23, 'places': 41, 'country': 1943},
     'hills': {'base': 2.4, 'waves': [[150, 3.2, 3, 7, 4], [64, 1.8, 0, 0, 5], [28, 0.7, 0, 0, 6]]},
     'coast': CENTRAL, 'islands': ISLANDS, 'ship': SHIP,
-    'shoals': [[-470, 62, -150, 48, 13], [470, 62, 150, 48, 13], [0, -140, 0, -296, 12], [-120, 70, -240, 180, 12], [120, 70, 240, 180, 12]],
-    'rise': [[-55, -75, 70, 55, 9], [285, 215, 60, 40, 9], [0, -350, 50, 30, 5], [-560, -40, 40, 60, 6], [560, -40, 40, 60, 6]],
+    'shoals': [[-445, 62, -150, 48, 14], [445, 62, 150, 48, 14], [0, -140, 0, -296, 13], [-120, 70, -240, 180, 13], [120, 70, 240, 180, 13]],
+    'rise': [[-55, -75, 70, 55, 9], [285, 215, 60, 40, 9], [0, -350, 50, 30, 5], [-505, -40, 36, 60, 6], [505, -40, 36, 60, 6]],
     'stage': {'x': 0, 'z': 124, 'a': 0},
     'places': [
         {'id': 'A', 'name': 'North Battery', 'x': 0, 'z': -350, 'r': 34, 'up': 2.5, 'kind': 'bunker', 'bare': True, 'shore': toward(0, -350, 0, 0, 52)},
@@ -71,14 +71,15 @@ M = {
         {'id': 'E', 'name': 'The Ridge', 'x': 285, 'z': 218, 'r': 36, 'up': 7, 'kind': 'bunker', 'bare': True, 'shore': toward(285, 218, 0, 0, 66)},
         {'id': 'F', 'name': 'The Battleship', 'x': SHIP['x'], 'z': SHIP['z'], 'r': 46, 'up': 0, 'kind': 'ship', 'bare': True, 'afloat': True, 'stand': [8, 0], 'shore': [0, 170]},
     ],
-    'bases': [{'x': -548, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'German headquarters'}, {'x': 548, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'American headquarters'}],
+    'bases': [{'x': -505, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'German headquarters'}, {'x': 505, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'American headquarters'}],
     'fleet': [['tiger'] + [k + '_0' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')], ['sherman'] + [k + '_1' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')]],
     'squadron': [['bf109', 'stuka'], ['mustang', 'thunderbolt']],
     'harbours': [harbour(-1), harbour(1)],
-    'piers': [pier_x(e * 482, e * 392, z) for e in (-1, 1) for z in PIERS] + [ pier_z(0, 104, 138), pier_z(0, 138, 146, 0.5, 2.45, 2.6, True)],
+    'piers': [pier_x(e * 442, e * 330, z) for e in (-1, 1) for z in PIERS] + [ pier_z(0, 104, 138), pier_z(0, 138, 146, 0.5, 2.45, 2.6, True)],
     'roads': [
-        {'w': 3, 'p': [[-600, -100], [-560, -60], [-548, -14], [-540, 40], [-560, 90]]}, {'w': 3, 'p': [[600, -100], [560, -60], [548, -14], [540, 40], [560, 90]]},
-        *[{'w': 3, 'p': [[e * 548, -14], [e * 480, z]]} for e in (-1, 1) for z in PIERS],
+        {'w': 3, 'p': [[-520, -100], [-510, -60], [-505, -14], [-500, 40], [-490, 62], [-445, 62], [-150, 48]]}, {'w': 3, 'p': [[520, -100], [510, -60], [505, -14], [500, 40], [490, 62], [445, 62], [150, 48]]},
+        {'w': 2.8, 'p': [[0, -140], [0, -296]]}, {'w': 2.8, 'p': [[-120, 70], [-240, 180]]}, {'w': 2.8, 'p': [[120, 70], [240, 180]]},
+        *[{'w': 3, 'p': [[e * 505, -14], [e * 442, z]]} for e in (-1, 1) for z in PIERS],
         {'w': 3, 'p': [[-180, -30], [-110, -10], [-20, 20], [70, 10], [150, 0], [180, -20]]},
         {'w': 2.6, 'p': [[70, 10], [30, 60], [0, 104]], 'paved': True},
         {'w': 2.4, 'p': [[-20, 20], [-40, -40], [-60, -72]]},
@@ -125,10 +126,10 @@ M = {
     ],
     'fires': [[-50, -66], [72, 2], [0, -340], [-280, 210], [285, 210], [20, 90]],
     'fields': 8, 'hedges': 26,
-    'orchards': [[120, -60, 5, 4], [-130, 40, 4, 5], [-540, 70, 4, 4], [540, 70, 4, 4]],
+    'orchards': [[120, -60, 5, 4], [-130, 40, 4, 5], [-500, 80, 3, 3], [500, 80, 3, 3]],
     'ruins': [[-130, -60], [130, 50], [-300, 250], [300, 250]],
     'wrecks': [['Sherman', -250, 200, 1], ['Tiger', 260, 190], ['Sherman', 100, -40], ['Tiger', -100, 30, 1]],
-    'cars': [[40, 40], [-540, 60], [540, 60]],
+    'cars': [[40, 40], [-505, 40], [505, 40]],
 }
 out = os.path.join(os.path.dirname(__file__), '..', 'src', 'war', 'maps', 'cape-anvil.json')
 json.dump(M, open(out, 'w'), indent=None, separators=(',', ':'))

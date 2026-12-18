@@ -2,6 +2,7 @@ import { V, clamp, clamp01, rand, pick } from '../math.js';
 import { terrain } from '../ground.js';
 import { RIGHT, UPWARD } from '../player.js';
 import { ROCKET } from './motor.js';
+import { WATER } from './land.js';
 
 // What you see, hear and feel of vehicles: flashes, dust, shake, engines. The rules are in motor.js, the looks in garage.js.
 
@@ -82,6 +83,8 @@ export function engines(fleet, audio, at) {
   audio.sweep();
 }
 
+/** The pointer over open water lies on the surface, not on the sea floor the ray reaches under it. */
+function onSea(p, cam) { if (p.y >= WATER) return; const c = cam.position, k = (WATER - c.y) / (p.y - c.y || -1); if (k > 0 && k < 1) p.set(c.x + (p.x - c.x) * k, WATER, c.z + (p.z - c.z) * k); }
 const held = (input, a, b) => (input.held(a) || input.held(b) ? 1 : 0);
 /** Nobody falls out of a plane by accident: the first press only asks. */
 function leave(v, s, war, p) { const now = war.match.now; if (v.K.chute) return true; if (v.K.air && v.live && !(now - (p.jumpT ?? -9) < 2)) { p.jumpT = now; war.of(s)?.hud.note('Press E again to jump', '', 1.6); return true; } p.jumpT = -9; v.out(s); return true; }
@@ -106,10 +109,10 @@ export function steer(player, input, war, calling = false) {
   if (K.boat && S.role === 'drive') {
     // W ahead, S astern, A and D the rudder, Space stops her. Left button: the main guns at the pointer. Right button or F: a torpedo. C dives.
     const r = held(input, 'KeyD', 'ArrowRight') - held(input, 'KeyA', 'ArrowLeft'); I.hand = true; I.gas = held(input, 'KeyW', 'ArrowUp') - held(input, 'KeyS', 'ArrowDown'); I.wheel = -r; I.stop = input.held('Space') && !input.pad; I.guns = input.fire || (input.tap && input.button === 0); I.fire = (input.aim && !input.pad) || input.held('KeyF') || (input.tap && input.button === 2);
-    if (K.dive && input.hit('KeyC')) { I.dive = !I.dive; war.hud?.note(I.dive ? 'Diving' : 'Surfacing', I.dive ? 'Guns and planes cannot see you. Torpedoes still fire' : 'The deck gun works again', 2.2); } v.aim.copy(player.cursor); return;
+    if (K.dive && input.hit('KeyC')) { I.dive = !I.dive; war.hud?.note(I.dive ? 'Diving' : 'Surfacing', I.dive ? 'Guns and planes cannot see you. Torpedoes still fire' : 'The deck gun works again', 2.2); } v.aim.copy(player.cursor); onSea(v.aim, player.camera); return;
   }
   if (S.role === 'drive') {
     const r = (input.held('KeyD') || input.held('ArrowRight') ? 1 : 0) - (input.held('KeyA') || input.held('ArrowLeft') ? 1 : 0), u = (input.held('KeyW') || input.held('ArrowUp') ? 1 : 0) - (input.held('KeyS') || input.held('ArrowDown') ? 1 : 0); I.hand = true; I.gas = u; I.wheel = -r; I.stop = input.held('Space') && !input.pad; I.fwd = false; I.face = null; I.fix = input.held('KeyR'); if (I.fix) I.gas = I.wheel = 0; I.mx = -Math.sin(v.yaw) * I.gas; I.mz = -Math.cos(v.yaw) * I.gas;
     if (K.tank) { if (input.hit('KeyG')) v.veil(); I.mg = (input.aim && !input.pad) || input.held('KeyF'); I.fire = input.fire || (input.tap && input.button === 0); v.aim.copy(player.cursor); if (!player.target && !player.mark && !I.mg) v.aim.y = player.ground.y + 0.3; }
-  } else { const D = v.arms[s.seat]?.D; w.at.copy(player.cursor); if (D?.mode === 'semi') { if (input.tap && input.button === 0) w.fire = true; } else w.fire = player.shoot; if (input.hit('KeyR')) v.arms[s.seat]?.reload(); }
+  } else { const D = v.arms[s.seat]?.D; w.at.copy(player.cursor); if (K.boat) onSea(w.at, player.camera); if (D?.mode === 'semi') { if (input.tap && input.button === 0) w.fire = true; } else w.fire = player.shoot; if (input.hit('KeyR')) v.arms[s.seat]?.reload(); }
 }

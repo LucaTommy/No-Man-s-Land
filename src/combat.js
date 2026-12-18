@@ -137,6 +137,7 @@ export class World {
   detonate(by) { let n = 0; for (const g of this.live) if (g.type === 'charge' && g.by === by && g.t > 0.12) { g.t = 0.12; n++; } if (n) this.audio.play('charge_click', { at: by.ear }); return n; }
 
   explode(p, { r, dmg, by, id = 'frag', from = null }) {
+    if (!Number.isFinite(p.x + p.y + p.z + r + dmg)) { console.warn('explosion with no place', id, p, r, dmg); return; }
     const W = WRECK[id]; if (W && !this.walls.blast(p, ...W)) this.audio.play('wall_crack', { at: p, vol: 0.7 });
     for (const g of this.live) if (g.type === 'charge' && g.t > 0.2 && g.p.distanceTo(p) < r * 0.5) g.t = rand(0.08, 0.2);
     const size = r / 6.5, pl = this.fighters.find((f) => f.isPlayer); this.fx.explode(p, size); this.boom(p, size); const dust = { x: p.x, y: terrain.at(p.x, p.z) + 0.9, z: p.z, r: 1.5 * size }; this.solids.smokes.push(dust); this.fx.after(1.5, () => { const i = this.solids.smokes.indexOf(dust); if (i >= 0) this.solids.smokes.splice(i, 1); });             // nobody sees through the dirt it throws up
