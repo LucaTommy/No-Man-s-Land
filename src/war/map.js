@@ -159,7 +159,7 @@ export class WarMap {
         const e = Math.min(HX - Math.abs(x), HZ - Math.abs(z)); if (e < 70 && O[k] > 30) h += 11 * smooth(1 - e / 70) * smooth((O[k] - 30) / 40) * (0.7 + 0.6 * noise(x / 40, z / 40, 19)); }
       for (const p of P) { if (p.afloat) continue; const d = Math.hypot(x - p.x, z - p.z), flat = p.r * 1.05; if (d < flat + 62) h = lerp(h, p.h + 0.25 * noise(x / 22, z / 22, 5), 1 - smooth((d - flat * 0.8) / (flat * 0.2 + 60))); }
       for (const [a, b, r] of MAP.marsh || []) { const d = Math.hypot(x - a, z - b); if (d < r) h = lerp(h, WATER + 0.1 + 0.6 * (noise(x / 9, z / 9, 17) - 0.5), smooth(1.2 - (d / r) * 1.2)); }      // flats at the river mouth, half water
-      const w = D[k]; if (w < 60) { h = lerp(Math.min(h, 0.5), h, smooth((w - 5) / 50)); h = lerp(-1.3, h, smooth((w + 4.5) / 7.5)); } if (O && O[k] < -6) h = Math.min(h, lerp(-1.3, -4.6, smooth((-O[k] - 6) / 36)));
+      const w = D[k]; if (w < 60) { h = lerp(Math.min(h, 0.5), h, smooth((w - 5) / 50)); h = lerp(-1.3, h, smooth((w + 4.5) / 7.5)); } if (O && O[k] < -6) h = Math.min(h, lerp(-1.3, MAP.naval ? -8.5 : -4.6, smooth((-O[k] - 6) / (MAP.naval ? 60 : 36))));
       for (const [a0, b0, a1, b1, sw] of MAP.shoals || []) { const dx = a1 - a0, dz = b1 - b0, t = clamp(((x - a0) * dx + (z - b0) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(x - a0 - dx * t, z - b0 - dz * t); if (d < sw) h = Math.max(h, lerp(-1.02 + 0.12 * noise(x / 14, z / 14, 23), h, smooth((d - sw * 0.45) / (sw * 0.55)))); }      // reefs: wade across, boats go round
       M[k] = h;
     }

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { V, clamp, clamp01, damp, rand, wrap } from '../math.js';
 import { Motor, KINDS, MAKERS, Arm } from './motor.js';
 import { Crew } from './crew.js';
@@ -11,35 +12,39 @@ import { swell, calm, clock } from './waves.js';
 // Fast boats lift their bow, lean into a turn and slide out of it; they stop dead on a beach or a rock, and a landing boat runs up onto
 // the sand on purpose and drops its ramp. Torpedoes run straight along the surface and sink what they hit.
 
-const a = V(), b = V(), TUBE = { id: 'torpedo', name: 'Torpedo', dmg: 1500 };
+const a = V(), b = V(), c = V(), q = new THREE.Quaternion(), TUBE = { id: 'torpedo', name: 'Torpedo', dmg: 1500 };
 
-/** The torpedo boat: fast, light, two torpedoes, a 20 mm gun at each end. Built on the pack's destroyer, at a quarter of its size. */
+/** The destroyer: fifty metres of steel. Two 10.5 cm turrets fore and aft, two flak guns amidships, two torpedoes. Slow to answer the
+ *  helm, slow to stop: it carries its way like a ship and not like a car. Built on the pack's destroyer at 0.42 of its size. */
 const torpedo = (t) => ({
-  id: `torpedo_${t}`, make: 'boat', boat: true, model: 'destroyer', size: [0.22, 0.22, 0.22], name: 'Torpedo boat', team: t, tank: false, hp: 950, wide: 1.35, long: 12.6, tall: 1.7, road: 21, off: 21, back: 4, turn: 0.52, gain: 3.4, weight: 7, face: [0.55, 0.55, 0.55], back_in: 45,
-  draft: 0.9, bob: [7, 2.6], lift: 0.1, lean: 0.16, torps: { n: 2, load: 11, speed: 27, range: 480, from: [[-0.9, 0.4, -1.3], [0.9, 0.4, 5.7]] }, smoke: ['Smoke_01', 'Smoke_02'],
+  id: `torpedo_${t}`, make: 'boat', boat: true, model: 'destroyer', size: [0.42, 0.42, 0.42], name: 'Destroyer', team: t, tank: false, hp: 2600, wide: 2.6, long: 24, tall: 3.2, road: 15, off: 15, back: 3.5, turn: 0.2, gain: 0.75, weight: 40, face: [0.4, 0.4, 0.4], back_in: 60,
+  draft: 1.7, bob: [2.4, 1.7], lift: 0.025, lean: 0.05, yawLag: 0.7, glide: 0.22, torps: { n: 2, load: 14, speed: 27, range: 520, from: [[-1.7, 0.8, -2.5], [1.7, 0.8, 10.9]] }, smoke: ['Smoke_01', 'Smoke_02'],
   seats: [
-    { name: 'Helm', role: 'drive', shut: true, at: V(0, 1.4, 0.4) },
-    { name: 'Bow gun', role: 'gun', shut: true, at: V(0, 1.45, -9.7), mount: V(0, 1.62, -9.94), arm: 'flak38', bone: ['Turret_A_Yaw', 'Guns_A_Pitch'], tilt: [-0.25, 1.25], reach: 1.3 },
-    { name: 'Stern gun', role: 'gun', shut: true, at: V(0, 1.4, 9.3), mount: V(0, 1.56, 9.5), arm: 'flak38', bone: ['Turret_Y_Yaw', 'Guns_Y_Pitch'], face: Math.PI, tilt: [-0.25, 1.25], reach: 1.3 },
+    { name: 'Bridge', role: 'drive', shut: true, at: V(0, 2.67, 0.76) },
+    { name: 'Fore turret', role: 'gun', shut: true, at: V(0, 2.77, -18.5), mount: V(0, 3.09, -18.98), arm: 'navy105', bone: ['Turret_A_Yaw', 'Guns_A_Pitch'], tilt: [-0.12, 0.5], reach: 3.4, range: 420 },
+    { name: 'Aft turret', role: 'gun', shut: true, at: V(0, 2.67, 17.75), mount: V(0, 2.98, 18.14), arm: 'navy105', bone: ['Turret_Y_Yaw', 'Guns_Y_Pitch'], face: Math.PI, tilt: [-0.12, 0.5], reach: 3.4, range: 420 },
+    { name: 'Flak, port', role: 'gun', at: V(-2.1, 2.6, 4), mount: V(-2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
+    { name: 'Flak, starboard', role: 'gun', at: V(2.1, 2.6, 4), mount: V(2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
   ],
 });
-/** The submarine: slow, four torpedoes, dives out of sight (C). The deck gun only works on the surface. */
+/** The submarine: forty-five metres, slow, four torpedoes, dives out of sight (C). The 8.8 cm deck gun only works on the surface. */
 const submarine = (t) => ({
-  id: `sub_${t}`, make: 'boat', boat: true, model: 'submarine', size: [0.33, 0.33, 0.33], name: 'Submarine', team: t, tank: false, hp: 1150, wide: 1.7, long: 12.6, tall: 1.4, road: 10.5, off: 10.5, back: 3, turn: 0.36, gain: 1.6, weight: 11, face: [0.5, 0.5, 0.5], back_in: 60,
-  draft: 1.6, bob: [4, 2], lift: 0.03, lean: 0.05, dive: 3.4, under: 7.5, torps: { n: 4, load: 14, speed: 24, range: 560, from: [[-0.33, -0.25, -12.4], [0.33, -0.25, -12.4]] },
+  id: `sub_${t}`, make: 'boat', boat: true, model: 'submarine', size: [0.55, 0.55, 0.55], name: 'Submarine', team: t, tank: false, hp: 2000, wide: 2.8, long: 21, tall: 2.3, road: 9, off: 9, back: 2.5, turn: 0.16, gain: 0.5, weight: 45, face: [0.4, 0.4, 0.4], back_in: 70,
+  draft: 2, bob: [2, 1.6], lift: 0.01, lean: 0.03, yawLag: 0.55, glide: 0.18, dive: 3.6, under: 6.5, torps: { n: 4, load: 16, speed: 24, range: 600, from: [[-0.55, -0.42, -20.7], [0.55, -0.42, -20.7]] },
   seats: [
-    { name: 'Captain', role: 'drive', shut: true, at: V(0, 1.6, 0) },
-    { name: 'Deck gun', role: 'gun', shut: true, at: V(0, 0.8, -4.3), mount: V(0, 0.81, -4.51), arm: 'flak38', bone: ['DeckGun_Yaw', 'DeckGun_Pitch'], tilt: [-0.2, 1.1], reach: 1.1, dry: true },
+    { name: 'Captain', role: 'drive', shut: true, at: V(0, 2.67, 0) },
+    { name: 'Deck gun', role: 'gun', shut: true, at: V(0, 1.33, -7.17), mount: V(0, 1.35, -7.52), arm: 'navy88', bone: ['DeckGun_Yaw', 'DeckGun_Pitch'], tilt: [-0.12, 0.6], reach: 2.4, range: 380, dry: true },
   ],
 });
-/** The landing boat: a machine gun on the bow, room for six who jump out when the ramp goes down on a beach. */
+/** The landing boat: twenty-three metres of flat-bottomed steel, a machine gun on the bow, room for six who jump out when the ramp
+ *  goes down on a beach. */
 const lander = (t) => ({
-  id: `lander_${t}`, make: 'boat', boat: true, model: 'landing_transport', size: [0.12, 0.2, 0.2], name: 'Landing boat', team: t, tank: false, hp: 700, wide: 1.85, long: 8.1, tall: 1.4, road: 9.5, off: 9.5, back: 3.5, turn: 0.62, gain: 2.6, weight: 4, face: [0.7, 0.7, 0.7], back_in: 30,
-  draft: 0.55, bob: [9, 3], lift: 0.05, lean: 0.08, beach: true, smoke: ['Funnel_01_Smoke'],
+  id: `lander_${t}`, make: 'boat', boat: true, model: 'landing_transport', size: [0.17, 0.27, 0.27], name: 'Landing boat', team: t, tank: false, hp: 1300, wide: 2.5, long: 11.5, tall: 1.9, road: 8, off: 8, back: 2.5, turn: 0.26, gain: 0.9, weight: 18, face: [0.55, 0.55, 0.55], back_in: 40,
+  draft: 0.8, bob: [3.2, 1.9], lift: 0.02, lean: 0.04, yawLag: 1, glide: 0.3, beach: true, smoke: ['Funnel_01_Smoke'],
   seats: [
-    { name: 'Coxswain', role: 'drive', shut: true, at: V(0, 1.2, 6.2) },
-    { name: 'Bow gun', role: 'gun', at: V(0, 0.93, -5.6), mount: V(0, 2.0, -5.0), arm: t ? 'browning_30' : 'mg34', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.45, 0.85] },
-    ...[[-0.8, -3.4], [0.8, -3.4], [-0.8, -1.6], [0.8, -1.6], [-0.8, 0.2], [0.8, 0.2]].map(([x, z], i) => ({ name: `Squad ${i + 1}`, role: 'ride', at: V(x, 0.93, z) })),
+    { name: 'Coxswain', role: 'drive', shut: true, at: V(0, 1.62, 8.79) },
+    { name: 'Bow gun', role: 'gun', at: V(0, 1.26, -7.94), mount: V(0, 2.33, -7.1), arm: t ? 'browning_50' : 'mg34', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.45, 0.85] },
+    ...[[-1.08, -4.8], [1.08, -4.8], [-1.08, -2.3], [1.08, -2.3], [-1.08, 0.3], [1.08, 0.3]].map(([x, z], i) => ({ name: `Squad ${i + 1}`, role: 'ride', at: V(x, 1.26, z) })),
   ],
 });
 for (const t of [0, 1]) for (const K of [torpedo(t), submarine(t), lander(t)]) KINDS[K.id] = K;
@@ -86,12 +91,12 @@ export class Boat extends Motor {
   drive(dt) {
     const K = this.K, I = this.I, p = this.pos, on = !!this.driver?.alive, hurt = this.health < 0.3 ? 0.7 : 1, sub = !!K.dive;
     if (sub) { this.depth = damp(this.depth, I.dive && on ? K.dive : 0, 0.45, dt); }
-    const top = (sub && this.dived ? K.under : K.road) * hurt, gas = on ? I.gas || 0 : 0; this.helm = damp(this.helm || 0, on ? I.wheel || 0 : 0, 3, dt);
-    const want = I.stop ? 0 : gas > 0 ? top * gas : gas < 0 ? -K.back : this.v * 0.97, rate = gas ? K.gain * (1 - 0.5 * clamp01(Math.abs(this.v) / top)) : I.stop ? K.gain * 1.4 : 0.6;
+    const top = (sub && this.dived ? K.under : K.road) * hurt, gas = on ? I.gas || 0 : 0; this.helm = damp(this.helm || 0, on ? I.wheel || 0 : 0, 1.4, dt);      // the rudder takes its time to come over
+    const want = I.stop ? 0 : gas > 0 ? top * gas : gas < 0 ? -K.back : this.v * 0.97, rate = gas ? K.gain * (1 - 0.5 * clamp01(Math.abs(this.v) / top)) : I.stop ? K.gain * 1.4 : K.glide || 0.6;
     this.v += clamp(want - this.v, -rate * dt, rate * dt);
     // A rudder needs water running past it. Fast, a boat answers less sharply; it also slides sideways out of a hard turn.
     const q = Math.abs(this.v), bite = clamp01(q / (K.road * 0.3)) * (1 - 0.35 * clamp01(q / K.road)) + 0.08, turn = this.helm * K.turn * bite * Math.sign(this.v || 1);
-    const oyaw = this.yaw; this.spin = damp(this.spin, turn, 2.2, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.drift = damp(this.drift, -this.spin * q * 0.55, 1.6, dt);
+    const oyaw = this.yaw; this.spin = damp(this.spin, turn, K.yawLag || 2.2, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.drift = damp(this.drift, -this.spin * q * 0.55, 1.6, dt);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = -fz, rz = fx, ox = p.x, oz = p.z;
     p.x += (fx * this.v + rx * this.drift + this.slip.x) * dt; p.z += (fz * this.v + rz * this.drift + this.slip.z) * dt; this.slip.multiplyScalar(Math.exp(-1.2 * dt));
     // The shore: the bow touches bottom. A landing boat slides up the sand and stays; anything else bounces off, hurt if it was fast.
@@ -127,7 +132,11 @@ export class Boat extends Motor {
     super.update(dt); if (!this.live) return; const P = this.pad; if (P && this.hp < this.K.hp && Math.abs(this.v) < 1 && Math.hypot(this.pos.x - P.x, this.pos.z - P.z) < 30) this.mend(40 * dt);
   }
   /** The deck gun of a submarine is under water when it dives. */
-  shoot(dt) { if (this.K.dive && this.depth > 0.6) for (const m of this.mounts) m.fire = false; super.shoot(dt); }
+  shoot(dt) {
+    if (this.K.dive && this.depth > 0.6) for (const m of this.mounts) m.fire = false; const was = this.mounts.map((m) => m.kick || 0); super.shoot(dt);
+    // A turret firing heels the whole ship away from the guns, a little, and the water round her shivers.
+    this.mounts.forEach((m, i) => { if ((m.kick || 0) > was[i] + 0.3 && this.arms[i]?.D.heavy) { const h = c.copy(m.d).applyQuaternion(q.copy(this.q).invert()); this.heave.rv -= h.x * 0.09; this.heave.pv += h.z * 0.03; this.heave.v -= 0.12; } });
+  }
 }
 MAKERS.boat = Boat;
 

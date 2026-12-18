@@ -54,7 +54,7 @@ import { Lasers, HeatPass, Thermal, warm, BATTERY } from './optics.js';
 
 const $ = (s) => document.querySelector(s), status = $('#status'), BODIES = 22, MORE = 12, VIEW = 64;      // bodies for the soldiers around you, and how many more for every guest
 // A hazy summer afternoon, for the war only. The Depot keeps its own four.
-MOODS.field = { label: 'Afternoon', az: 300, el: 44, sun: ['#ffe2b4', 5.2], sky: ['#9fb6dc', 1.75], ground: '#80704f', env: ['#8aa3c6', '#f5d9a8', 0.75], fog: ['#c9b48f', 0.012, 2.2, 0.8], lamps: 0, wet: 0, rain: 0, dust: 0.5, dustCol: '#ffe0b0', cloud: 0.3, wind: [1.1, 0.4], sat: 1.05, con: 1.05, vig: 0.36, lift: '#dfe6f4', gain: '#fff4e0', smoke: 0.9, rim: 0.4, sky2: ['#5f86bd', '#ffd9a0', 0, 1.1], key: 8 }; SKIES.push('field');
+MOODS.field = { label: 'Afternoon', az: 300, el: 44, sun: ['#ffe2b4', 5.2], sky: ['#9fb6dc', 1.75], ground: '#80704f', env: ['#8aa3c6', '#f5d9a8', 0.75], fog: ['#c9b48f', 0.012, 2.2, 0.8], lamps: 0, wet: 0, rain: 0, dust: 0.5, dustCol: '#ffe0b0', cloud: 0.3, wind: [1.1, 0.4], sat: 1.05, con: 1.05, vig: 0.36, lift: '#dfe6f4', gain: '#fff4e0', smoke: 0.9, rim: 0.4, sky2: ['#5f86bd', '#ffd9a0', 0, 1.1], key: 8 }; SKIES.push('field'); if (MAP.mood) Object.assign(MOODS.field, MAP.mood);
 const ROUNDS = ['field', 'dusk', 'storm', 'dawn'];
 
 async function boot() {

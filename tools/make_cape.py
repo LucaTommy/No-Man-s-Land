@@ -44,13 +44,19 @@ def pier_z(x, z0, z1, y0=0.5, y1=None, w=3.2, rail=False):
     lo, hi = (y0, y1) if z0 > z1 else (y1, y0)
     return {'x': x, 'z': (z0 + z1) / 2, 'len': abs(z1 - z0), 'w': w, 'yaw': PI / 2, 'y0': lo, 'y1': hi, **({'rail': True} if rail else {})}
 
+PIERS = [-90, -20, 25]            # three harbour piers on each headquarters island, running out to sea
+
 def harbour(e):
-    """Boats along a pier running from the island towards the middle of the map, bows pointing out."""
-    x = e * 520 - e * 64; yaw = PI / 2 if e > 0 else -PI / 2; o = 1.6 + 0.9
-    return [[x - e * 26, -20 - (o + 1.35), yaw], [x - e * 26, -20 + o + 1.7, yaw], [x - e * 58, -20 - (o + 1.85), yaw], [x - e * 58, -20 + o + 1.85, yaw]]
+    """Moorings, in the order of the fleet's boats: two destroyers, two submarines, two landing boats, each alongside a pier, bows out."""
+    yaw = PI / 2 if e > 0 else -PI / 2; x = e * 426
+    return [[x, PIERS[0] - 5.4, yaw], [x, PIERS[1] - 5.4, yaw], [x, PIERS[0] + 5.9, yaw], [x, PIERS[1] + 5.9, yaw], [x - e * 8, PIERS[2] - 5.3, yaw], [x - e * 8, PIERS[2] + 5.3, yaw]]
 
 M = {
     'id': 'cape-anvil', 'name': 'Cape Anvil', 'size': [1280, 960], 'naval': True, 'swell': True,
+    # A cold North Sea morning: low pale sun through a grey sky, blue-grey haze over the water, colours washed out by salt.
+    'mood': {'label': 'North Sea morning', 'az': 128, 'el': 40, 'sun': ['#f4f1ea', 5.0], 'sky': ['#a9bfd6', 1.95], 'ground': '#7c8478', 'env': ['#7d8fa3', '#d9dfe4', 0.7],
+             'fog': ['#a7b6c2', 0.009, 2.1, 0.85], 'dust': 0.2, 'dustCol': '#dfe8f0', 'cloud': 0.6, 'wind': [1.7, 0.7], 'sat': 0.92, 'con': 1.06, 'vig': 0.4,
+             'lift': '#cfdcea', 'gain': '#f2f5f8', 'smoke': 0.75, 'rim': 0.8, 'sky2': ['#5b6f86', '#e2e6ea', 0, 1.3]},
     'seeds': {'craters': 17, 'fields': 23, 'places': 41, 'country': 1943},
     'hills': {'base': 2.4, 'waves': [[150, 3.2, 3, 7, 4], [64, 1.8, 0, 0, 5], [28, 0.7, 0, 0, 6]]},
     'coast': CENTRAL, 'islands': ISLANDS, 'ship': SHIP,
@@ -66,13 +72,13 @@ M = {
         {'id': 'F', 'name': 'The Battleship', 'x': SHIP['x'], 'z': SHIP['z'], 'r': 46, 'up': 0, 'kind': 'ship', 'bare': True, 'afloat': True, 'stand': [8, 0], 'shore': [0, 170]},
     ],
     'bases': [{'x': -548, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'German headquarters'}, {'x': 548, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'American headquarters'}],
-    'fleet': [['tiger', 'torpedo_0', 'sub_0', 'lander_0', 'lander_0'], ['sherman', 'torpedo_1', 'sub_1', 'lander_1', 'lander_1']],
+    'fleet': [['tiger'] + [k + '_0' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')], ['sherman'] + [k + '_1' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')]],
     'squadron': [['bf109', 'stuka'], ['mustang', 'thunderbolt']],
     'harbours': [harbour(-1), harbour(1)],
-    'piers': [pier_x(-470, -390, -20), pier_x(470, 390, -20), pier_z(0, 104, 138), pier_z(0, 138, 146, 0.5, 2.45, 2.6, True)],
+    'piers': [pier_x(e * 482, e * 392, z) for e in (-1, 1) for z in PIERS] + [ pier_z(0, 104, 138), pier_z(0, 138, 146, 0.5, 2.45, 2.6, True)],
     'roads': [
         {'w': 3, 'p': [[-600, -100], [-560, -60], [-548, -14], [-540, 40], [-560, 90]]}, {'w': 3, 'p': [[600, -100], [560, -60], [548, -14], [540, 40], [560, 90]]},
-        {'w': 3, 'p': [[-548, -14], [-470, -20]]}, {'w': 3, 'p': [[548, -14], [470, -20]]},
+        *[{'w': 3, 'p': [[e * 548, -14], [e * 480, z]]} for e in (-1, 1) for z in PIERS],
         {'w': 3, 'p': [[-180, -30], [-110, -10], [-20, 20], [70, 10], [150, 0], [180, -20]]},
         {'w': 2.6, 'p': [[70, 10], [30, 60], [0, 104]], 'paved': True},
         {'w': 2.4, 'p': [[-20, 20], [-40, -40], [-60, -72]]},
