@@ -38,16 +38,17 @@ Size 1280 x 960 again, the sea on three sides, reusing the coast code written fo
   - **The battleship:** one, owned by the team that holds F or by the losing team (see below). Main guns, secondary guns, flak. Staged damage: guns, engines, hull.
 - **Water in the engine:** boats read the sea level and shore from the existing coast data. They float on it, turn with the same arcade feel as the tank, and cannot leave the water.
 
-## The ship, in rules
-- Starts **neutral and anchored**; its flag F is captured like any other (by standing on the deck or by a torpedo boat staying near).
-- Whoever **holds it** can crew it: captain steers slowly, gunners fire. It never leaves its anchorage in the first version: it is a fortress that shoots, not a vehicle you race.
-- **Comeback rule:** if one team trails by about 50 points, its gunners get a faster reload on the ship's guns and the other team is told ("The battleship is in action").
-- **Damage:** three sections (guns, engines, hull). Planes' bombs, torpedoes and tank shells hurt; rifles do nothing. Sinking it: the flag turns neutral, big points, the wreck stays in shallow water as cover.
-- **Bots:** crews take the ship when they hold it; torpedo boats go for the ship if it is the enemy's, otherwise for boats and the beach.
+## The ship, in rules (decided)
+- **Anchored for good, and not a vehicle.** The battleship (from the WW2 Ships pack) is a huge set piece that is the flag F: soldiers and bots stand on its deck and fight there, with cover on deck, ladders or a gangway from the water and from the dock, and walkable solids built from its decks and superstructure. Its turrets may turn and fire as scenery (aimed at the shore), but nobody drives it.
+- **Capturing:** by boarding. Climb aboard from a boat or the gangway and hold the deck; the flag radius covers the deck.
+- **Comeback rule (kept, simple):** the trailing team gets a faster respawn on board and the other team is told.
+- **Bots:** bots board it from boats and the gangway and fight on deck.
+- The animated ships are the small ones: the destroyer (torpedo boat, scaled down) and the landing transport (landing boat, scaled down).
 
 ## Models
 - In the asset library: `Ship_Colonial` (large sailing ship, too old), `Ship_Cargo`, `Submarine`, `Boat_Speed`, `Boat_Fishing`, `Cannon_Naval`, `Lighthouse`, `Pier_*`, `Dock_Wood`, `Crane_Docks`, `Bunker_*`, `Trenches_*`.
-- **Missing:** a 1944 warship and a landing craft. Needs a model from you (like the Flakpanzer), or I can build a low-poly one from pieces (hull, deck, turrets).
+- **Added by you:** `Assets/WW2 Ships` (CC BY 4.0, by winyunq, AI-generated, credit and note changes): battleship, battlecruiser, cruiser, destroyer, frigate, carrier, landing transport, submarine. Rigged versions have separate yaw and pitch nodes per turret and muzzle, wake and smoke points, so guns can really aim. Bow along +X, metres, the battleship is 250 m long: scale it to about 100 m.
+- Credit them in the game and the repo.
 - No ship sounds: I will list what to record (ship engine, big naval gun, torpedo launch, water splash, horn, sinking).
 
 ## Order of work
@@ -61,7 +62,3 @@ Size 1280 x 960 again, the sea on three sides, reusing the coast code written fo
 - **APC:** six seats (driver, gunner, four riders who can fire from the sides), a cannon or heavy machine gun, armour between jeep and tank. It carries a squad to a flag. Lives in the same vehicle list; models to pick from the modern vehicle sheets in `docs/modern-vehicles`.
 - Still open from before: modern anti-air at the headquarters, a shoulder-fired missile, the thermal battery in the HUD, L and K in the controls list.
 
-## Questions for you
-1. Do you have a warship model for the old war, or shall I build a low-poly one?
-2. Boarding to capture the ship's flag: climb up from a boat, or just stand close to it?
-3. Should the ship be able to sail, or stay at anchor for now?
