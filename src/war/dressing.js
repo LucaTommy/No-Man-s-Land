@@ -4,6 +4,7 @@ import { terrain } from '../ground.js';
 import { grassLook } from '../look.js';
 import { HX, HZ, WATER, hash, noise, seeded } from './land.js';
 import { MAP as FIELD } from './maps/index.js';
+import { oasis } from './desert.js';
 
 // What makes the land look lived in: crops in rows, hedges, orchards, avenues with telegraph wires, ruins, wrecks, boats.
 // Nothing here changes where the roads, flags and trenches are.
@@ -141,6 +142,11 @@ export class Green {
     }
     for (let k = 0; k < 84; k++) {
       const h1 = hash(I * 3.1 + k, J * 1.7, 1), h2 = hash(I * 2.3 + k, J * 4.9, 2), h3 = hash(I + k * 1.3, J, 3), h4 = hash(I * 1.9, J + k * 2.1, 4), x = (I + h1) * size, z = (J + h2) * size, g = at(x, z); if (!g || g.crop || g.raw > 60 || g.pave > 60 || g.road > 90 || g.y < WATER - 0.5) continue; const wet = M.wetness(x, z), thick = (noise(x / 15, z / 15, 31) * 0.5 + 0.5 - g.mud / 330) * (FIELD.snow ? 0.34 : 1), lush = noise(x / 60, z / 60, 32) * 0.5 + 0.5;
+      if (FIELD.desert) {                                      // a lawn round the water, elsewhere a dry tuft here and there
+        const o2 = oasis(x, z); if (wet < 3.2) { if (o2 > 0.6 && g.y < WATER + 0.6 && h3 < 0.8) { c.setHSL(0.2 + 0.04 * h4, 0.42, 0.17 + 0.08 * h3); put(5, x, g.y - 0.1, z, 0.8 + h4 * 0.5, 0.8 + h3 * 0.5, h1 * 40); } continue; }
+        if (o2 > 0.15) { if (h3 > o2 * 1.1 || !bare(x, z)) continue; c.setHSL(0.19 + 0.05 * h1, 0.45, 0.15 + 0.08 * h4); put(h4 > 0.9 ? 2 : h4 > 0.4 ? 1 : 0, x, g.y - 0.02, z, 0.8 + 0.4 * h2, 0.8 + h4 * 0.4, h3 * 40); continue; }
+        if (g.y < WATER + 1.6 || noise(x / 17, z / 17, 31) + noise(x / 60, z / 60, 32) * 0.6 < 0.34 || h3 > 0.3 || !bare(x, z)) continue; c.setHSL(0.115 + 0.02 * h1, 0.42, 0.26 + 0.1 * h4); put(h4 > 0.7 ? 2 : 1, x, g.y - 0.03, z, 0.75 + 0.5 * h2, 0.8 + h4 * 0.5, h3 * 40); continue;
+      }
       if (wet < 3.2) { if (g.y < WATER + 0.55 && M.road(x, z) > 2.5 && noise(x / 11, z / 11, 35) > -0.12 && h3 < 0.8) { c.setHSL(FIELD.snow ? 0.12 : 0.19 + 0.04 * h4, 0.36, 0.16 + 0.07 * h3); put(5, x, g.y - 0.1, z, 0.8 + h4 * 0.5, 0.75 + h3 * 0.5, h1 * 40); } continue; }
       if (g.y < WATER + 0.12 || h3 > thick * 1.25 + 0.05 || !bare(x, z)) continue; if (FIELD.snow) { if (thick < 0.17 || h1 + h4 > 1.05) continue; c.setHSL(0.115 + 0.02 * h1, 0.3, 0.2 + 0.1 * h4); put(h4 > 0.8 ? 2 : 1, x, g.y - 0.04, z, 0.7 + 0.4 * h2, 0.75 + h4 * 0.4, h3 * 40); continue; }      // dry stalks that stick out of the snow
       const deep = Math.min(1, thick * 1.3); c.setHSL(0.145 + 0.09 * lush + 0.018 * h1, 0.34 + 0.14 * h2, 0.15 + 0.085 * h4 + 0.04 * (1 - lush)); const tall = noise(x / 9, z / 9, 33), q = h4 > 0.94 ? 2 : tall > 0.12 ? 1 : 0; put(q, x, g.y - 0.02, z, (q === 1 ? 0.85 : 0.95) * (0.75 + 0.5 * deep) * (0.85 + 0.35 * h2), 0.85 + h4 * 0.4, h3 * 40);
@@ -157,6 +163,6 @@ export class Green {
 
 /** Water that has gathered in the bigger holes of the old shelling. */
 export function pools(map, scene, mat) {
-  const list = map.holes.filter((h, i) => h.r > 2 && hash(i, 7) < 0.62); if (!list.length) return null; const g = new THREE.CircleGeometry(1, 18); g.rotateX(-HALF); g.deleteAttribute('uv'); g.setAttribute('bank', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).map((_, i) => (i ? 1 : 0)), 1)); const m = new THREE.InstancedMesh(g, mat.clone(), list.length), o = new THREE.Object3D();
+  if (FIELD.desert) return null; const list = map.holes.filter((h, i) => h.r > 2 && hash(i, 7) < 0.62); if (!list.length) return null; const g = new THREE.CircleGeometry(1, 18); g.rotateX(-HALF); g.deleteAttribute('uv'); g.setAttribute('bank', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).map((_, i) => (i ? 1 : 0)), 1)); const m = new THREE.InstancedMesh(g, mat.clone(), list.length), o = new THREE.Object3D();
   list.forEach((h, i) => { const y = map.land.at(h.x, h.z), s = h.r * 0.92; o.position.set(h.x, y + h.r * 0.17, h.z); o.scale.set(s, 1, s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); return { m, list, o };
 }

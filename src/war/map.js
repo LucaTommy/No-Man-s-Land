@@ -8,8 +8,9 @@ import { terrain } from '../ground.js';
 import { weld } from '../weld.js';
 import { MAP, check } from './maps/index.js';
 import { buildCity } from './city.js';
-import { decks } from './ship.js';
+import { decks, hulkModel } from './ship.js';
 import { Beacon, coat, topping, twin } from './winter.js';
+import { Desert, bodies, cover as sandCover, dressDesert, dunes, grounded } from './desert.js';
 import { Land, floors, river, sea, noise, hash, seeded, HX, HZ, WATER, GRID } from './land.js';
 import { WarSolids, Field } from './field.js';
 
@@ -142,7 +143,7 @@ function shore(MX, MZ, STEP) {
 export class WarMap {
   constructor(scene, file, cars = null) {
     this.scene = scene; this.src = {}; file.scene.traverse((o) => { if (o.name.startsWith('P_')) this.src[o.name.slice(2)] = o; }); if (cars) for (const n of ['Tiger', 'Sherman']) { const g = new THREE.Group(); cars.scene.traverse((o) => { if (!o.name.startsWith(n) || /_Link|Track/.test(o.name) || !o.isMesh && !o.children.some((c) => c.isMesh)) return; const c = o.clone(); g.add(c); if (/Turret|Gun/.test(o.name)) { c.rotation.y += 0.5; c.position.y -= 0.1; } }); this.src[`Wreck_${n}`] = g; }
-    check(MAP, this.src); this.solids = new WarSolids(); this.field = new Field(this.solids); this.land = new Land(); if (MAP.ship || MAP.piers) this.land.floors = floors(decks(this)); this.barrels = []; this.lamps = []; this.shadow = 108; this.geo = []; this.houses = []; this.spin = [];
+    check(MAP, this.src); this.solids = new WarSolids(); this.field = new Field(this.solids); this.land = new Land(); if (MAP.ship || MAP.piers || MAP.hulks) this.land.floors = floors(decks(this)); this.barrels = []; this.lamps = []; this.shadow = 108; this.geo = []; this.houses = []; this.spin = [];
     this.roads = ROADS.map((r) => ({ ...r, c: curve(r.p) })); this.course = curve(COURSE, 5).map(([x, z], i, a) => { const p = a[Math.max(0, i - 1)], q = a[Math.min(a.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), u = i / (a.length - 1) * (COURSE.length - 1), k = Math.min(COURSE.length - 2, u | 0); return [x, z, lerp(COURSE[k][2], COURSE[k + 1][2], u - k), -(q[1] - p[1]) / l, (q[0] - p[0]) / l]; });
     this.foci = { value: [...Array(FOCI)].map(() => new THREE.Vector4(0, -99, 0, 0)) }; this.props = new Props(this.src, this.solids, this.field);
     this.shape(); this.land.rule(); this.cut(); this.paint(); this.fill(); this.land.settle(); this.cover();
@@ -156,7 +157,7 @@ export class WarMap {
     near(this.course, 64, (k, d, t) => { const w = this.course[Math.round(t)][2]; D[k] = Math.min(D[k], d - w); });
     this.riverD = D.slice(); let O = null; if (MAP.coast) { const [S2, O2] = shore(MX, MZ, STEP); this.sea = S2; O = O2; for (let k = 0; k < D.length; k++) D[k] = Math.min(D[k], S2[k]); }   // the sea, the lagoon and the ponds
     for (let j = 0; j < MZ; j++) for (let i = 0; i < MX; i++) {
-      const x = i * STEP - HX, z = j * STEP - HZ, k = j * MX + i; let h = Math.max(wild(x, z), 0.4 + 0.12 * wild(x, z));
+      const x = i * STEP - HX, z = j * STEP - HZ, k = j * MX + i; let h = Math.max(wild(x, z), 0.4 + 0.12 * wild(x, z)); if (MAP.desert) h += dunes(x, z);
       if (O) { for (const [a, b, rx, rz, q] of MAP.rise || []) { const t = ((x - a) / rx) ** 2 + ((z - b) / rz) ** 2; if (t < 1) h += q * smooth(1 - t) * (0.75 + 0.5 * noise(x / 34, z / 34, 9)); }      // hills, and a ridge where the land runs off the map
         const e = Math.min(HX - Math.abs(x), HZ - Math.abs(z)); if (e < 70 && O[k] > 30) h += 11 * smooth(1 - e / 70) * smooth((O[k] - 30) / 40) * (0.7 + 0.6 * noise(x / 40, z / 40, 19)); }
       for (const p of P) { if (p.afloat) continue; const d = Math.hypot(x - p.x, z - p.z), flat = p.r * 1.05; if (d < flat + 62) h = lerp(h, p.h + 0.25 * noise(x / 22, z / 22, 5), 1 - smooth((d - flat * 0.8) / (flat * 0.2 + 60))); }
@@ -207,6 +208,7 @@ export class WarMap {
         S[o] = on * 255; S[o + 1] = walk || sq ? 255 : park ? 0 : !MAP.city.paved || MAP.city.paved.some((r) => box(r, x, z)) || noise(x / 14, z / 14, 47) > 0.72 ? 120 : 0;      // outside downtown, the port and the plant the lots are grass S[o + 2] = 0; let mud = yard && !walk ? 0.45 + 0.3 * noise(x / 6, z / 6, 43) : 0; for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.2) mud = Math.max(mud, 0.7 * smooth((1.2 - q) / 0.9) * clamp01(noise(x / 9, z / 9, 41) + 0.4)); } S[o + 3] = mud * 255;
       } return;
     }
+    if (MAP.desert) { for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) { const c = sandCover(i + 0.5 - HX, j + 0.5 - HZ, this.roadD[k], this.pave[k]); for (let n = 0; n < 4; n++) S[k * 4 + n] = Math.min(n === 2 ? 245 : 255, c[n] * 255); } return; }
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const x = i + 0.5 - HX, z = j + 0.5 - HZ, o = (j * W + i) * 4, d = this.roadD[j * W + i], on = smooth(1 - (d + 0.4) / 1.5), p = MAP.squares.reduce((m, [a, b, e]) => Math.max(m, smooth((e - Math.max(Math.abs(x - a), Math.abs(z - b))) / 1.5)), this.pave[j * W + i] ? on : 0); S[o + 1] = p * 255; S[o] = this.pave[j * W + i] ? 0 : on * 255; let mud = 0;
       for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.4) mud = Math.max(mud, smooth((1.4 - q) / 0.9)); } for (const b of BASES) mud = Math.max(mud, 0.75 * smooth(1 - Math.hypot(x - b.x, z - b.z) / 40)); for (const b of PLACES) if (b.kind !== 'town') mud = Math.max(mud, 0.62 * smooth(1 - Math.hypot(x - b.x, z - b.z) / 24)); S[o + 3] = mud * 255;
@@ -245,7 +247,7 @@ export class WarMap {
       const c = Math.cos(b.yaw), s = Math.sin(b.yaw), box = (u, v, w, h, d, y, col, solid) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const n = g.attributes.position.count, a = new Uint8Array(n * 3), f = new Float32Array(n).fill(1.4), x = b.x + u * c + v * s, z = b.z - u * s + v * c; for (let i = 0; i < n; i++) a.set(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); g.setAttribute('foot', new THREE.BufferAttribute(f, 1)); g.applyMatrix4(new THREE.Matrix4().compose(V(x, y + h / 2, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), b.yaw), V(1, 1, 1))); this.geo.push(g); if (solid) this.solids.put(x, z, w, d, y + h - b.y, b.yaw, b.y, 'house'); };
       const L = b.l + 2; box(0, 0, L * 2, 0.12, b.w * 2 + 0.5, b.y - 0.07, [78, 70, 60]); for (const e of [-1, 1]) { box(0, e * (b.w + 0.4), L * 2 + 0.5, 3.4, 0.5, b.y - 3.4, [80, 73, 64]); for (let i = -3; i <= 3; i++) box((i * L) / 3.2, e * (b.w + 0.4), L / 3.6, 0.95, 0.46, b.y - 0.05, i % 2 ? [100, 92, 80] : [88, 80, 70], true); for (const i of [-1, 0, 1]) box(i * L * 0.42, e * (b.w + 0.66), L * 0.27, 1.5, 0.06, WATER - 0.9, [24, 24, 24]); }
     }
-    if (MAP.city) { buildCity(this, MAP); return; }
+    if (MAP.city) { buildCity(this, MAP); return; } if (MAP.hulks) { grounded(this); bodies(this, hulkModel); } if (MAP.desert) Desert.solids(this);
     // The places, in the order the map file lists them.
     const street = (p, names, { reach, gap, skip, clear }) => {
       for (const road of this.roads) for (const side of [-1, 1]) for (let i = 1, wait = 0; i < road.c.length; i++) {
@@ -268,13 +270,14 @@ export class WarMap {
       }
     }
     // The headquarters.
-    BASES.forEach((b, i) => { const s = i ? -1 : 1; for (const [dx, dz, yaw, n] of [[-14, -16, 0.1, 'Military_Tent'], [-6, -19, 0, 'Military_Tent'], [4, -20, -0.1, 'Tent_War'], [-18, 14, H, 'Military_Tent'], [-16, 22, H, 'Tent_War'], [-24, -4, 0.5, 'Tent_War']]) thing(n, b.x + dx * s, b.z + dz, yaw * s, { hp: 2, gap: 0.6 }); for (let k = 0; k < 26; k++) thing(of(['Crate_Supply', 'Crate_Box', 'Crate_Army_A', 'Barrel_Old', 'Wagon_Base', 'Cannon_Wagon', 'Sandbags_Straight', 'Sandbags_Straight']), b.x + r(-30, 30), b.z + r(-28, 28), r(0, 6.28), { hp: 1.2, gap: 1.4 }); this.fire(b.x + 4 * s, b.z + 4); });
+    BASES.forEach((b, i) => { const s = i ? -1 : 1; for (const [dx, dz, yaw, n] of [[-14, -16, 0.1, 'Military_Tent'], [-6, -19, 0, 'Military_Tent'], [4, -20, -0.1, 'Tent_War'], [-18, 14, H, 'Military_Tent'], [-16, 22, H, 'Tent_War'], [-24, -4, 0.5, 'Tent_War']]) thing(n, b.x + dx * s, b.z + dz, yaw * s, { hp: 2, gap: 0.6 }); for (let k = 0; k < 26; k++) thing(of(['Crate_Supply', 'Crate_Box', 'Crate_Army_A', 'Barrel_Old', ...(MAP.desert ? ['Barrier_Concrete', 'Cargo_Shipping_white'] : ['Wagon_Base', 'Cannon_Wagon']), 'Sandbags_Straight', 'Sandbags_Straight']), b.x + r(-30, 30), b.z + r(-28, 28), r(0, 6.28), { hp: 1.2, gap: 1.4 }); this.fire(b.x + 4 * s, b.z + 4); });
     for (const [x, z] of MAP.fires) this.fire(x, z);
 
     // The trenches get wooden walls, a few crates, and wire in front.
     for (const L of this.lines) for (let i = 2; i < L.length - 2; i += 2) { const [x, z] = L[i], [a, b] = L[i - 1], [c, e] = L[i + 1], l = Math.hypot(c - a, e - b), nx = -(e - b) / l, nz = (c - a) / l, yaw = Math.atan2(-(e - b), c - a); if (this.near(x, z) > 0.3 || this.road(x, z) < 3.5) continue; for (const s of [-1, 1]) if (R() < 0.8) A('Trenches_Wood', x + nx * s * 1.2, z + nz * s * 1.2, yaw + (s > 0 ? Math.PI : 0), { at: terrain.base(x, z) - DEPTH - 0.1, s: 0.8, tall: 0.98, hp: 1.6 }); const w = r(9, 13) * (i % 4 ? 1 : -1); const X = x + nx * w, Z = z + nz * w; if (this.road(X, Z) > 3 && this.free(X, Z, 1.4) && this.near(X, Z) > 5 && R() < 0.8) A('Trenches_Wire', X, Z, yaw + r(-0.2, 0.2), { hp: 0.5 }); if (R() < 0.07) A('Crate_Army_A', x + nx * 0.5, z + nz * 0.5, r(0, 6), { hp: 0.5 }); }
-    for (const [cx, cz, rx, rz, n] of WASTE) for (let i = 0; i < n * 0.8; i++) { const a = r(0, 6.28), q = Math.sqrt(R()), x = cx + Math.cos(a) * q * rx, z = cz + Math.sin(a) * q * rz, k = of(['Tree_Dead_Torn_A', 'Tree_Dead_Torn_B', 'Tree_Torn_A', 'Stump_Torn', 'Barricade_Tank', 'Barricade_Tank', 'Trenches_Wire', 'Sandbags_Straight', 'Rock_Large', 'Tree_Dead_Broken']); if (this.road(x, z) < 2 || !this.free(x, z, 1.6) || this.near(x, z) < 3.6 || PLACES.some((p) => Math.hypot(p.x - x, p.z - z) < 10)) continue; const tree = /^Tree_(?!Dead_Broken)/.test(k); A(k, x, z, r(0, 6.28), { solid: tree ? [0.6, 3.2, 0.6] : k === 'Trenches_Wire' ? null : k === 'Tree_Dead_Broken' ? [0.6, 0.6, 5] : true, hp: 1, tree, tag: tree ? 'tree' : 'prop' }); }
+    for (const [cx, cz, rx, rz, n] of WASTE) for (let i = 0; i < n * 0.8; i++) { const a = r(0, 6.28), q = Math.sqrt(R()), x = cx + Math.cos(a) * q * rx, z = cz + Math.sin(a) * q * rz, k = of(MAP.desert ? ['Barricade_Tank', 'Barricade_Tank', 'Trenches_Wire', 'Sandbags_Straight', 'Sandbags_Straight', 'Rock_Large', 'Barrier_Concrete', 'Barrier_Concrete_Demaged'] : ['Tree_Dead_Torn_A', 'Tree_Dead_Torn_B', 'Tree_Torn_A', 'Stump_Torn', 'Barricade_Tank', 'Barricade_Tank', 'Trenches_Wire', 'Sandbags_Straight', 'Rock_Large', 'Tree_Dead_Broken']); if (this.road(x, z) < 2 || !this.free(x, z, 1.6) || this.near(x, z) < 3.6 || PLACES.some((p) => Math.hypot(p.x - x, p.z - z) < 10)) continue; const tree = /^Tree_(?!Dead_Broken)/.test(k); A(k, x, z, r(0, 6.28), { solid: tree ? [0.6, 3.2, 0.6] : k === 'Trenches_Wire' ? null : k === 'Tree_Dead_Broken' ? [0.6, 0.6, 5] : true, hp: 1, tree, tag: tree ? 'tree' : 'prop' }); }
 
+    if (MAP.desert) { dressDesert(this); return; }
     // Fences round the fields, walls along the roads.
     for (const f of this.fields) { const stone = R() < 0.35, n = stone ? 'Fence_Stone' : R() < 0.5 ? 'Fence' : 'Fence_Shrub', K = this.props.kind(n); for (const [u, v, l, a] of [[0, -f.d - 1, f.w, 0], [0, f.d + 1, f.w, 0], [-f.w - 1, 0, f.d, H], [f.w + 1, 0, f.d, H]]) for (let t = -l + K.w / 2; t < l; t += K.w * 1.02) { if (R() < 0.16) continue; const lu = u + (a ? 0 : t), lv = v + (a ? t : 0), x = f.x + lu * f.c + lv * f.s, z = f.z - lu * f.s + lv * f.c; if (Math.abs(x) > HX - 8 || Math.abs(z) > HZ - 8 || this.road(x, z) < 1 || !this.free(x, z, 0.5) || this.near(x, z) < 3) continue; A(n, x, z, f.yaw + a, { solid: [K.w, stone ? 1.15 : K.h * 0.9, Math.max(0.3, K.d)], tall: stone ? 0.78 : 1, hp: stone ? 1.5 : 0.35, tint: stone ? [0.62, 0.57, 0.5] : null }); } }
 
@@ -325,9 +328,9 @@ export class WarMap {
     const tex = (d) => { const t = new THREE.DataTexture(d, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }; this.land.start(this.scene, tex(this.splat), tex(shade));
     const blocks = new Map(); for (const g of this.geo) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), k = `${Math.round(c.x / 48)},${Math.round(c.z / 48)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(g); } this.geo.length = 0; const mat = this.look(false);
     for (const list of blocks.values()) { const m = new THREE.Mesh(weld(mergeGeometries(list)), mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); } for (const m of this.spin) { m.material = mat; m.castShadow = true; this.scene.add(m); }
-    this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this); if (MAP.beacon) this.beacon = new Beacon(this.scene, this);
+    this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this); if (MAP.desert) this.desert = new Desert(this, this.scene); if (MAP.beacon) this.beacon = new Beacon(this.scene, this);
   }
-  update(dt, focus, reach) { this.beacon?.update(dt, focus); this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }
+  update(dt, focus, reach) { this.beacon?.update(dt, focus); this.desert?.update(dt, focus, reach); this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }
   mow(c) { this.grass.mow(c); }
-  reset() { this.props.reset(); this.towers?.reset(); this.snow?.clear(); }
+  reset() { this.props.reset(); this.towers?.reset(); this.desert?.clear(); this.snow?.clear(); }
 }

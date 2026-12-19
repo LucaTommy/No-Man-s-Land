@@ -13,8 +13,8 @@ export class Pilot extends Crew {
   update(dt) {
     const m = this.m; for (let i = 1; i < m.crew.length; i++) { const s = m.crew[i]; if (s?.alive && !s.human) this.gun(s, i, dt); }
     const d = m.driver, I = m.I; if (!d) { I.way = m.yaw + 0.5; I.gas = I.wheel = 0; I.fire = I.mg = I.drop = I.low = false; for (const s of m.people) if (!s.human && Math.random() < dt * 0.4) m.swap(s, 0); return; } if (d.human || !d.alive) return;
-    I.fire = I.mg = I.drop = I.low = false; I.wheel = I.gas = 0; I.mx = I.mz = 0; if (m.M.over) { I.way = m.yaw + 0.4; return; } if ((this.next -= dt) < 0) { this.next = rand(0.3, 0.5); this.decide(d); } this.t += dt; this.calm -= dt; this[this.mode](d, dt); this.apart();
-    if (m.flare?.ready && this.now - (m.threat ?? -9) > 0.4 && this.now - m.threat < 2.5 && this.now - (this.flared ?? -9) > 3) { this.flared = this.now; if (Math.random() < 0.45 + 0.45 * d.skill) I.drop = true; }      // a missile is coming
+    I.fire = I.mg = I.drop = I.flare = I.low = false; I.wheel = I.gas = 0; I.mx = I.mz = 0; if (m.M.over) { I.way = m.yaw + 0.4; return; } if ((this.next -= dt) < 0) { this.next = rand(0.3, 0.5); this.decide(d); } this.t += dt; this.calm -= dt; this[this.mode](d, dt); this.apart();
+    if (m.flare?.ready && this.now - (m.threat ?? -9) > 0.4 && this.now - m.threat < 2.5 && this.now - (this.flared ?? -9) > 3) { this.flared = this.now; if (Math.random() < 0.45 + 0.45 * d.skill) I.flare = true; }      // a missile is coming
   }
   head(p) { this.m.I.way = Math.atan2(-(p.x - this.m.pos.x), -(p.z - this.m.pos.z)); }
   set(mode) { if (this.mode !== mode) { this.mode = mode; this.t = 0; } }
@@ -55,11 +55,11 @@ export class Pilot extends Crew {
     if ((l < 34 && off < 1) || (l < 60 && off > 1.1)) { this.away(rand(2.6, 4.2)); return; } m.aim.copy(e.pos).addScaledVector(e.vel || u.set(0, 0, 0), l / 260).add(this.error(d, l, e)); m.aim.y = e.pos.y + 0.8; if (K.siren && I.low) I.gas = 1;
     if (off < 0.2 && l < 135 && this.calm < 0 && this.burst(dt) && !e.K?.tank) this.fire(d, e, dt); const D = K.load;
     if (!D.roll && !D.bomb && off < 0.07 && l < 125 && l > 45 && R.ready && (e.K || D.rocket) && (this.beat -= dt) < 0) { this.beat = rand(0, 0.5); I.mg = true; if (m.far && e.K && Math.random() < 0.3 + 0.3 * d.skill) e.struck(u.copy(e.pos).sub(m.pos).normalize(), D, d); }
-    if (m.bay?.ready && flat(m.sight, e.pos) < 7 + 4 * (1 - d.skill)) I.drop = true;
+    if (m.bay?.ready && (e.K?.boat ? e.reach(m.sight) < 3 : flat(m.sight, e.pos) < 7 + 4 * (1 - d.skill))) I.drop = true;
   }
   bomb(d) {
     const m = this.m, I = m.I, g = this.spot; if (!g) return this.patrol(d); const l = flat(g, m.pos); this.head(g); const off = Math.abs(wrap(I.way - m.yaw)); if (l < 60 && off > 1.2) { this.away(6); return; }
-    if (this.going || (flat(m.sight, g) < 24 && off < 0.5)) { this.going = true; I.way = m.yaw; I.mg = true; if (!m.rack.left || m.rack.left === m.rack.D.n - 8) { this.going = false; this.away(8); } }
+    if (this.going || (flat(m.sight, g) < 24 && off < 0.5)) { this.going = true; I.way = m.yaw; I.mg = true; if (!m.rack.left || m.rack.left <= m.rack.D.n - 8) { this.going = false; this.away(8); } }
   }
 }
 

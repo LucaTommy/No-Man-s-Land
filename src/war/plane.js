@@ -51,7 +51,12 @@ Object.assign(KINDS, {
     seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, -1.2) }, { name: 'Passenger', role: 'ride', shut: true, at: V(-0.4, 0.2, 0) }, { name: 'Passenger', role: 'ride', shut: true, at: V(0.4, 0.2, 0) }] },
 });
 Object.assign(KINDS, { wasp_1: { ...KINDS.wasp_0, id: 'wasp_1', team: 1 } });
-Object.assign(KINDS, {
+// Amber Coast: the jets there carry bombs under the wings (G, flares go to V), a stealth bomber that cannot be locked on from afar, and the
+// Reaper, a heavy helicopter whose missiles find tanks and ships by themselves.
+if (MAP.desert) for (const k of ['krait', 'viper']) Object.assign(KINDS[k], { bomb: RACKS.gbu, about: 'Jet with bombs' });
+for (const t of [0, 1]) Object.assign(KINDS, {
+  [`shade_${t}`]: { ...JET, id: `shade_${t}`, model: 'Shade', name: 'Shade', about: 'Stealth bomber', job: 'bomber', stealth: true, team: t, hp: 620, wide: 2, long: 3, span: 7.7, cruise: 40, fast: 54, slow: 28, turn: 1, agile: 3.4, bank: 0.8, high: 33, low: 18, climb: 12, dive: 18, back_in: 70, nozzle: 0.4, muzzles: [V(-1, -0.3, -2.6), V(1, -0.3, -2.6)], load: RACKS.carpet, engines: [V(-1.5, 0.15, 1.6), V(1.5, 0.15, 1.6)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, -1.5) }] },
+  [`reaper_${t}`]: { ...HELI, id: `reaper_${t}`, model: 'Reaper', name: 'Reaper', about: 'Heavy attack helicopter', team: t, dye: t ? null : [0.1, 0.1, 0.095], hp: 620, long: 7.6, span: 2.6, fast: 23, cruise: 23, turn: 1.35, agile: 3, high: 18, muzzles: [V(0, -1.5, -6.2)], load: RACKS.pike, racks: [V(-2, -0.5, -0.8), V(2, -0.5, -0.8)], engines: [V(-0.8, 0.7, 0.6), V(0.8, 0.7, 0.6)], rotor: V(0.08, 0.8, -1.47), blade: 6.4, seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, -3) }, { name: 'Gunner', role: 'ride', shut: true, at: V(0, 0.1, -4.6) }] },
 });
 const SQUADRON = MAP.squadron || (MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 'falcon', 'hornet_1', 'wasp_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']]);
 const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
@@ -92,7 +97,7 @@ export class Plane extends Motor {
     const B = BASES[this.home]; this.state = 'ready'; this.up = false; this.hp = this.K.hp; this.stuck = false; this.pos.set(B.x, 400, B.z); this.yaw = this.v = this.spin = this.pitch = this.roll = this.ty = this.tp = this.vy = this.trick = this.idle = this.went = this.store = 0; this.vel.set(0, 0, 0); this.by = this.killer = null; this.fired = this.hot = -9; for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
     this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); for (const m of this.mounts) { m.yaw = m.pitch = 0; m.fire = false; } this.reset(0); this.brain.start(); this.place(); this.fleet.on.arrive?.(this);
   }
-  reset(i) { super.reset(i); if (i === 0) { const I = this.I; I.way = null; I.low = I.drop = false; } }
+  reset(i) { super.reset(i); if (i === 0) { const I = this.I; I.way = null; I.low = I.drop = I.flare = false; } }
   /** Only your own army flies it, and people may take the stick from a bot. */
   room(s) { return this.live && s.team === this.home && this.crew.some((o) => !o || (s.human && !o.human)); }
   board(s, seat = -1) { if (!this.room(s) || s.ride || !s.alive) return false; if (s.human && !this.crew.some((o) => o?.human)) { this.hp = this.K.hp; this.by = null; this.stock(); this.up = false; } if (!this.up) this.launch(); this.trade = true; const ok = super.board(s, seat); this.trade = false; return ok; }
@@ -137,7 +142,7 @@ export class Plane extends Motor {
     this.off = off; this.front.set(-Math.sin(q) * Math.cos(up), Math.sin(up), -Math.cos(q) * Math.cos(up)); this.nose.copy(this.pos).addScaledVector(this.front, far); const G = this.gun; G.update(dt); if (this.flare?.update(dt)) on.ready?.(this, RACKS.flares); if (this.rack.update(dt)) on.ready?.(this, K.load); if (this.bay?.update(dt)) on.ready?.(this, K.bomb); if (!s?.alive) return; this.fallAt((K.bomb || K.load).fall ? K.bomb || K.load : RACKS.bomb);
     const from = (L) => b.copy(L[this.n++ % L.length]).applyMatrix4(this.hull), ground = up < -0.12;
     for (let n = 0; n < 3 && I.fire && G.ready; n++) { const late = Math.min(0, G.cool); G.shot(); G.cool += Math.max(-dt, late); this.fired = s.fired = this.M.now; if (ground) this.dip = 0.35; const f = from(K.muzzles), d = c.copy(this.nose).sub(f).normalize(); on.round?.(this, s, f.clone(), d.clone(), G.D, this.nose); }
-    if (I.drop && this.flare?.ready) { this.flare.shot(); this.flareT = this.M.now + 2.6; on.flares?.(this); }
+    if ((I.flare || (I.drop && !this.bay && !K.load.bomb)) && this.flare?.ready) { this.flare.shot(); this.flareT = this.M.now + 2.6; on.flares?.(this); }
     const R = this.rack, D = K.load; if (I.mg && R.ready) { if (D.roll) { this.trick = 1; this.side_ = Math.sign(this.spin || rand(-1, 1)); on.roll?.(this); R.shot(); } else this.release(R, D, s); } if (I.drop && this.bay?.ready) this.release(this.bay, K.bomb, s); else if (I.drop && !this.bay && D.bomb && R.ready) this.release(R, D, s);
   }
   release(R, D, s) {
@@ -145,8 +150,8 @@ export class Plane extends Motor {
   }
   /** What a missile would go for: the enemy aircraft closest to straight ahead. */
   find() {
-    const T = this.driver?.team ?? this.home; let best = null, bs = 0.6; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o === this || o.side !== 1 - T) continue; a.copy(o.pos).sub(this.pos); const l = a.length(); if (l > 330 || l < 12) continue; const k = Math.acos(clamp(a.dot(this.front) / l, -1, 1)); if (k < bs) { bs = k; best = o; } } if (best) return best;
-    bs = 26; for (const o of this.fleet.list) { if (o.K.air || !o.live || o.side !== 1 - T) continue; const d = Math.hypot(o.pos.x - this.aim.x, o.pos.z - this.aim.z); if (d < bs) { bs = d; best = o; } } return best;      // else the enemy vehicle nearest the cross
+    const T = this.driver?.team ?? this.home; let best = null, bs = 0.6; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o === this || o.side !== 1 - T) continue; a.copy(o.pos).sub(this.pos); const l = a.length(); if (l > 330 || l < 12) continue; const k = Math.acos(clamp(a.dot(this.front) / l, -1, 1)); if (o.K.stealth && l > 130) continue; if (k < bs) { bs = k; best = o; } } if (best) return best;
+    bs = 26; for (const o of this.fleet.list) { if (o.K.air || !o.live || o.side !== 1 - T || o.hidden) continue; const d = o.K.boat ? o.reach(this.aim) * 1.5 : Math.hypot(o.pos.x - this.aim.x, o.pos.z - this.aim.z); if (d < bs) { bs = d; best = o; } } return best;      // else the enemy vehicle nearest the cross
   }
   stock() { this.flare?.fill(); this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); }
 
@@ -242,7 +247,7 @@ export class Chute extends Motor {
 
 /** What the sky adds to the fleet: the squadrons, the guns on the ground, and parachutes for everyone. */
 export function sky(fleet) {
-  const F = fleet.map.field, M0 = fleet.match, list = SQUADRON.flatMap((row) => row.map((k, i) => new (KINDS[k].heli ? Heli : Plane)(fleet, KINDS[k], i))), spots = [], put = (id, x, z, team, n) => { const o = F.roomy(x, z, F.wide.tank); let best = null, bs = 1e9; for (let d = 0; d < 26 && !best; d += 2) for (let q = 0; q < 6.28; q += 0.7) { const X = o.x + Math.cos(q) * d, Z = o.z + Math.sin(q) * d, r = fleet.map.road(X, Z); if (r < 2.6 || !F.walkable(X, Z) || !fleet.clearing(X, Z, 2.1) || spots.some((s) => Math.hypot(s.x - X, s.z - Z) < 14)) continue; const s = d + r * 0.2; if (s < bs) { bs = s; best = { x: X, z: Z }; } } best ||= o; spots.push(best); list.push(new Nest(fleet, KINDS[id], n, { ...best, yaw: Math.atan2(best.x, best.z) }, team)); };
+  const F = fleet.map.field, M0 = fleet.match, list = SQUADRON.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (KINDS[k].heli ? Heli : Plane)(fleet, KINDS[k], i))), spots = [], put = (id, x, z, team, n) => { const o = F.roomy(x, z, F.wide.tank); let best = null, bs = 1e9; for (let d = 0; d < 26 && !best; d += 2) for (let q = 0; q < 6.28; q += 0.7) { const X = o.x + Math.cos(q) * d, Z = o.z + Math.sin(q) * d, r = fleet.map.road(X, Z); if (r < 2.6 || !F.walkable(X, Z) || !fleet.clearing(X, Z, 2.1) || spots.some((s) => Math.hypot(s.x - X, s.z - Z) < 14)) continue; const s = d + r * 0.2; if (s < bs) { bs = s; best = { x: X, z: Z }; } } best ||= o; spots.push(best); list.push(new Nest(fleet, KINDS[id], n, { ...best, yaw: Math.atan2(best.x, best.z) }, team)); };
   for (const t of [0, 1]) { const B = BASES[t], e = -Math.sign(B.x), id = t ? 'bofors' : 'flak'; put(id, B.x + e * 46, B.z - 34, t, 0); put(id, B.x + e * 40, B.z + 40, t, 1); } M0.flags.forEach((f, i) => !f.afloat && put(i % 2 ? 'bofors' : 'flak', f.x + (i % 2 ? 19 : -19), f.z + (i % 3 ? 15 : -15), -1, 2 + i)); if (MAP.ship) { const S = MAP.ship; put('flak', S.x - 30, S.z, -1, 9); put('bofors', S.x + 26, S.z, -1, 10); }      // two guns on the battleship's deck against the planes
   fleet.chutes = [...Array(12)].map((_, i) => new Chute(fleet, i)); return list;
 }

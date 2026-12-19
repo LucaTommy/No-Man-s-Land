@@ -4,6 +4,7 @@ import { RIGHT, UPWARD } from '../player.js';
 import { ROCKET } from './motor.js';
 import { WATER } from './land.js';
 import { charge } from './arms.js';
+import { guided } from './missile.js';
 
 // What you see, hear and feel of vehicles: flashes, dust, shake, engines. The rules are in motor.js, the looks in garage.js.
 
@@ -17,7 +18,7 @@ const FLY = { keys: (() => { try { return localStorage.getItem('nml-fly') === 'k
 export function events(G) {
   const { match, world, fx, audio, hud, me } = G, near = (v) => !v.far, mine = (v) => !!hud.me && hud.me.ride === v, as = (s) => (s?.human ? G.of(s)?.f : null) || s, ours = (v, fn) => { for (const s of v.crew) if (s?.human) { const p = G.of(s); if (p) fn(p, s); } }, quake = (p, k) => { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); if (!Number.isFinite(d) || !Number.isFinite(k)) return; fx.shake = Math.min(1.3, fx.shake + (k * 9) / (d + 8)); };
   return {
-    ...sky(G, { near, mine, as, quake, ours }),
+    ...sky(G, { near, mine, as, quake, ours }), ...guided(G, { mine, as, quake, ours }),
     arrive: (v) => G.garage?.of(v).clean(),
     ride: (s, v, on) => { G.mount(s, v, on); if (near(v)) audio.play(on ? 'vehicle_in' : 'vehicle_out', { at: s === hud.me ? null : v.pos }); },
     cannon: (v, s, from, d, D, aim) => {
@@ -52,7 +53,7 @@ export function events(G) {
 function sky(G, { near, mine, as, quake, ours }) {
   const { world, fx, audio } = G;
   return {
-    heavy: (v, s, from, d, D, aim) => { const T = D.seek && v.lock; if (D.seek) ours(v, (p) => p.hud.note(T ? `Locked on ${T.K.name}` : 'No lock', T ? 'The missile follows it' : 'Aim at a vehicle or fly at a plane', 1.4)); if (T) { T.threat = v.M.now; ours(T, (p) => { p.hud.note('Missile coming', T.K.air ? 'Press G for flares' : T.K.tank ? 'Press G for smoke' : 'Get out of the way', 2.2); p.audio.play('missle_locked_on'); }); } if (!near(v)) return; if (T) { world.fly(as(s), from, from, d, D, aim, v); world.bullets[world.bullets.length - 1].seek = T; fx.muzzle(from, d, D, v.vel); fx.backblast(from.clone().addScaledVector(d, -1.6), d.clone().negate()); audio.play(rocketOf(v, D), { at: mine(v) ? null : from }); return; } spread(d, D.rocket ? 0.7 : 0.25); world.fly(as(s), from, from, d, D, aim, v); fx.muzzle(from, d, D, v.vel); if (D.rocket) fx.backblast(from.clone().addScaledVector(d, -1.6), d.clone().negate()); audio.play(D.rocket ? rocketOf(v, D) : 'bk37_shot', { at: mine(v) ? null : from }); if (mine(v)) fx.shake = Math.min(0.7, fx.shake + (D.rocket ? 0.12 : 0.3)); },
+    heavy: (v, s, from, d, D, aim) => { const T = D.seek && v.lock; if (D.seek) ours(v, (p) => p.hud.note(T ? `Locked on ${T.K.name}` : 'No lock', T ? 'The missile follows it' : 'Aim at a vehicle or fly at a plane', 1.4)); if (T) { T.threat = v.M.now; ours(T, (p) => { p.hud.note('Missile coming', T.K.air ? `Press ${T.K.bomb || T.K.load?.bomb ? 'V' : 'G'} for flares` : T.K.tank ? 'Press G for smoke' : 'Get out of the way', 2.2); p.audio.play('missle_locked_on'); }); } if (!near(v)) return; if (T) { world.fly(as(s), from, from, d, D, aim, v); world.bullets[world.bullets.length - 1].seek = T; fx.muzzle(from, d, D, v.vel); fx.backblast(from.clone().addScaledVector(d, -1.6), d.clone().negate()); audio.play(rocketOf(v, D), { at: mine(v) ? null : from }); return; } spread(d, D.rocket ? 0.7 : 0.25); world.fly(as(s), from, from, d, D, aim, v); fx.muzzle(from, d, D, v.vel); if (D.rocket) fx.backblast(from.clone().addScaledVector(d, -1.6), d.clone().negate()); audio.play(D.rocket ? rocketOf(v, D) : 'bk37_shot', { at: mine(v) ? null : from }); if (mine(v)) fx.shake = Math.min(0.7, fx.shake + (D.rocket ? 0.12 : 0.3)); },
     bomb: (v, s, p, D) => { world.drop(as(s), p, v.vel, D); if (near(v)) audio.play('bomb_whistle', { at: mine(v) ? null : p, near: 0.4 }); },
     roll: (v) => { if (mine(v)) audio.play('plane_roll'); },
     flares: (v) => { if (!near(v)) return; for (let i = 0; i < 10; i++) fx.P.add({ p: v.pos.clone().add(V(rand(-1, 1), -1, rand(-1, 1))), v: v.vel.clone().multiplyScalar(0.3).add(V(rand(-10, 10), rand(-6, 2), rand(-10, 10))), life: rand(1.6, 2.6), size: [0.7, 0.35], col: [7, 3.4, 1.1], alpha: 1, add: 1, drag: 0.8, spr: 18 }); audio.play('latch', { at: mine(v) ? null : v.pos }); },
@@ -76,6 +77,8 @@ const BURST = { gau25: 'jet_cannon', chin30: 'hornet_cannon', mini: 'wasp_minigu
 const engineOf = (K) => (K.jet ? 'jet_engine' : /hornet/.test(K.id) ? 'hornet_engine' : /wasp/.test(K.id) ? 'buzzard_engine' : K.job === 'bomber' ? 'bomber_engine' : 'plane_engine');
 const flybyOf = (K) => (K.jet ? 'jet_flyby' : /hornet/.test(K.id) ? 'hornet_flyby' : /wasp/.test(K.id) ? 'wasp_fly_by' : null);
 export function engines(fleet, audio, at) {
+  // The automatic guns of a warship are one long roar while they fire.
+  for (const v of fleet.list) if (v.guards) for (const C of v.guards) if (fleet.match.now - C.hot < 0.12) { const d = Math.hypot(C.at.x - at.x, C.at.z - at.z); if (d < 320) audio.loop(C, audio.mine.ciws?.length ? 'ciws' : 'wasp_minigun', { at: C.at, d: d * 0.4, vol: 1, rate: 1.15 }); }
   const list = fleet.list.filter((v) => (v.K.air ? v.shown || v.state === 'fall' : v.live && !v.K.still) && v.driver).map((v) => [v, Math.hypot(v.pos.x - at.x, v.pos.z - at.z)]).filter((q) => q[1] < (q[0].K.air ? 190 : 95)).sort((a, b) => a[1] - b[1]).slice(0, 5);
   for (const [v, d] of list) { const K = v.K; if (K.air) { const on = v.I.gas > 0 ? 1 : v.I.gas < 0 ? -0.4 : 0, me_ = d < 2; v.rev_ = (v.rev_ ?? 0) + (on + Math.max(0, -v.vy) * 0.03 - (v.rev_ ?? 0)) * 0.06; audio.loop(v, engineOf(K), { at: v.pos, d: me_ ? 9 : d * 0.42, vol: 0.85 + 0.2 * v.rev_, rate: (K.job === 'fighter' ? 1.06 : 0.95) + 0.13 * v.rev_ }); const now = v.M.now, B = BURST[K.guns]; if (B && now - (v.fired ?? -9) < 0.16) audio.loop((v.snd ||= { gun: {}, lock: {} }).gun, B, { at: v.pos, d: me_ ? 4 : d * 0.4, vol: 1, rate: 1 });
       const by = flybyOf(K); if (by && !me_ && d < 46 && now > (v.byT ?? 0)) { v.byT = now + 7; audio.play(by, { at: v.pos }); }
@@ -92,12 +95,12 @@ function leave(v, s, war, p) { const now = war.match.now; if (v.K.chute) return 
 
 /** Your hands on a vehicle: called by the player in place of walking. */
 export function steer(player, input, war, calling = false) {
-  const s = player.s, v = s.ride, K = v.K, S = K.seats[s.seat], I = v.I, w = v.mounts[s.seat]; if (input.hit('KeyE') && leave(v, s, war, player)) return; if (!calling && input.slot >= 0) v.swap(s, input.slot); if (s.ride !== v) return;
+  const s = player.s, v = s.ride, K = v.K, S = K.seats[s.seat], I = v.I, w = v.mounts[s.seat]; if (input.hit('KeyE') && leave(v, s, war, player)) return; if (!calling && input.slot >= 0 && !player.spy?.modes) v.swap(s, input.slot); if (s.ride !== v) return;
   if (K.chute) { const r = held(input, 'KeyD', 'ArrowRight') - held(input, 'KeyA', 'ArrowLeft'), u = held(input, 'KeyW', 'ArrowUp') - held(input, 'KeyS', 'ArrowDown'), l = Math.hypot(r, u) || 1; I.mx = (RIGHT.x * r + UPWARD.x * u) / l; I.mz = (RIGHT.z * r + UPWARD.z * u) / l; }
   if (K.heli && S.role === 'drive') {
     // W, A, S, D move it across the screen, it turns to the pointer. Shift is faster, Space or C goes low, G throws flares.
     const r = held(input, 'KeyD', 'ArrowRight') - held(input, 'KeyA', 'ArrowLeft'), u = held(input, 'KeyW', 'ArrowUp') - held(input, 'KeyS', 'ArrowDown'), p = player.sky, dx = p.x - v.pos.x, dz = p.z - v.pos.z; I.mx = RIGHT.x * r + UPWARD.x * u; I.mz = RIGHT.z * r + UPWARD.z * u; I.way = Math.hypot(dx, dz) > 3 ? Math.atan2(-dx, -dz) : v.yaw; I.wheel = 0;
-    I.gas = held(input, 'ShiftLeft', 'ShiftRight'); I.low = input.held('KeyC') || (input.held('Space') && !input.pad); I.fire = player.shoot || (input.tap && input.button === 0); I.mg = (input.aim && !input.pad) || (input.tap && input.button === 2) || input.held('KeyF'); I.drop = input.held('KeyG'); v.aim.copy(player.cursor); if (input.hit('KeyR')) v.gun.reload(); return;
+    I.gas = held(input, 'ShiftLeft', 'ShiftRight'); I.low = input.held('KeyC') || (input.held('Space') && !input.pad); I.fire = player.shoot || (input.tap && input.button === 0); I.mg = (input.aim && !input.pad) || (input.tap && input.button === 2) || input.held('KeyF'); I.drop = input.held('KeyG'); I.flare = input.held('KeyV'); v.aim.copy(player.cursor); if (input.hit('KeyR')) v.gun.reload(); return;
   }
   if (K.air && S.role === 'drive') {
     // One way to fly at a time. Mouse (the first): the plane flies to the pointer. Keys: A and D turn, the pointer only aims the guns. B swaps.
@@ -105,15 +108,16 @@ export function steer(player, input, war, calling = false) {
     if (input.hit('KeyB')) { FLY.keys = !FLY.keys; try { localStorage.setItem('nml-fly', FLY.keys ? 'keys' : 'mouse'); } catch { /* private window: for this game only */ } FLY.told = null; }
     if (FLY.told !== v) { FLY.told = v; war.hud?.note(FLY.keys ? 'Flying with the keys' : 'Flying with the mouse', FLY.keys ? 'A and D turn, the mouse aims the guns. B: fly with the mouse' : 'The plane follows the pointer. B: fly with A and D', 3.5); }
     const p = player.sky, dx = p.x - v.pos.x, dz = p.z - v.pos.z; if (FLY.keys) { I.way = v.yaw; I.wheel = held(input, 'KeyA', 'ArrowLeft') - held(input, 'KeyD', 'ArrowRight'); } else { I.way = Math.hypot(dx, dz) > 11 ? Math.atan2(-dx, -dz) : v.yaw; I.wheel = 0; } I.gas = held(input, 'ShiftLeft', 'ShiftRight') || held(input, 'KeyW', 'ArrowUp') ? 1 : held(input, 'KeyS', 'ArrowDown') ? -1 : 0;
-    I.low = input.held('KeyC') || (input.held('Space') && !input.pad); I.fire = player.shoot || (input.tap && input.button === 0); I.mg = (input.aim && !input.pad) || (input.tap && input.button === 2) || input.held('KeyF'); I.drop = input.held('KeyG'); v.aim.copy(player.cursor); if (input.hit('KeyR')) v.gun.reload(); return;
+    I.low = input.held('KeyC') || (input.held('Space') && !input.pad); I.fire = player.shoot || (input.tap && input.button === 0); I.mg = (input.aim && !input.pad) || (input.tap && input.button === 2) || input.held('KeyF'); I.drop = input.held('KeyG'); I.flare = input.held('KeyV'); v.aim.copy(player.cursor); if (input.hit('KeyR')) v.gun.reload(); return;
   }
   if (K.boat && S.role === 'drive') {
     // W ahead, S astern, A and D the rudder, Space stops her. Left button: the main guns at the pointer. Right button or F: a torpedo. C dives.
-    const r = held(input, 'KeyD', 'ArrowRight') - held(input, 'KeyA', 'ArrowLeft'); I.hand = true; I.gas = held(input, 'KeyW', 'ArrowUp') - held(input, 'KeyS', 'ArrowDown'); I.wheel = -r; I.stop = input.held('Space') && !input.pad; I.guns = input.fire || (input.tap && input.button === 0); I.fire = (input.aim && !input.pad) || input.held('KeyF') || (input.tap && input.button === 2);
-    if (K.dive && input.hit('KeyC')) { I.dive = !I.dive; war.hud?.note(I.dive ? 'Diving' : 'Surfacing', I.dive ? 'Guns and planes cannot see you. Torpedoes still fire' : 'The deck gun works again', 2.2); } v.aim.copy(player.cursor); onSea(v.aim, player.camera); if (player.spy) I.guns = I.fire = false; return;
+    const r = held(input, 'KeyD', 'ArrowRight') - held(input, 'KeyA', 'ArrowLeft'); I.hand = true; I.gas = held(input, 'KeyW', 'ArrowUp') - held(input, 'KeyS', 'ArrowDown'); I.wheel = -r; I.stop = input.held('Space') && !input.pad; I.guns = input.fire || (input.tap && input.button === 0); I.fire = (input.aim && !input.pad) || input.held('KeyF') || (input.tap && input.button === 2); I.fix = input.held('KeyR'); if (I.fix) { I.gas = I.wheel = 0; I.stop = true; }      // the hands are busy with the hole: she stops and is repaired
+    if (K.dive && input.hit('KeyC')) { I.dive = !I.dive; war.hud?.note(I.dive ? 'Diving' : 'Surfacing', I.dive ? 'Guns and planes cannot see you. Torpedoes still fire' : 'The deck gun works again', 2.2); } v.aim.copy(player.cursor); onSea(v.aim, player.camera);
+    if (v.vls) { const t = (input.aim && !input.pad) || (input.tap && input.button === 2); I.missile = t; I.fire = !!v.torps && input.held('KeyF'); if (!v.torps && input.held('KeyF')) I.missile = true; I.mark = v.fleet.missiles.find(s.team, v.aim, v.pos, v.vls.D, 34, player.mark); } if (player.spy) I.guns = I.fire = I.missile = false; return;      // in the target view mortar.js has the trigger
   }
   if (S.role === 'drive') {
     const r = (input.held('KeyD') || input.held('ArrowRight') ? 1 : 0) - (input.held('KeyA') || input.held('ArrowLeft') ? 1 : 0), u = (input.held('KeyW') || input.held('ArrowUp') ? 1 : 0) - (input.held('KeyS') || input.held('ArrowDown') ? 1 : 0); I.hand = true; I.gas = u; I.wheel = -r; I.stop = input.held('Space') && !input.pad; I.fwd = false; I.face = null; I.fix = input.held('KeyR'); if (I.fix) I.gas = I.wheel = 0; I.mx = -Math.sin(v.yaw) * I.gas; I.mz = -Math.cos(v.yaw) * I.gas;
-    if (K.tank) { if (input.hit('KeyG')) v.veil(); I.mg = (input.aim && !input.pad) || input.held('KeyF'); I.fire = input.fire || (input.tap && input.button === 0); v.aim.copy(player.cursor); if (!player.target && !player.mark && !I.mg) v.aim.y = player.ground.y + 0.3; }
+    if (K.tank) { if (input.hit('KeyG')) v.veil(); I.mg = (input.aim && !input.pad) || input.held('KeyF'); I.fire = input.fire || (input.tap && input.button === 0); v.aim.copy(player.cursor); if (K.swim) onSea(v.aim, player.camera); if (!player.target && !player.mark && !I.mg && v.aim.y > WATER) v.aim.y = player.ground.y + 0.3; if (v.coax?.D.guided) I.mark = v.fleet.missiles.find(s.team, v.aim, v.pos, v.coax.D, 20, player.mark); }
   } else { const D = v.arms[s.seat]?.D; w.at.copy(player.cursor); if (K.boat) onSea(w.at, player.camera); if (D?.mode === 'semi') { if (input.tap && input.button === 0) w.fire = true; } else w.fire = player.shoot; if (input.hit('KeyR')) v.arms[s.seat]?.reload(); }
 }

@@ -25,5 +25,8 @@ One file is one battlefield. Add the new file to `index.js`; `war.html?map=<id>`
 | `snow` | true: snow lies everywhere, marks stay in it (`snow.js`) and plants become their winter twins (`winter.js`). A mood's `snow` 0..1 is how hard it falls |
 | `paint` | colours for wooden walls, `[r, g, b]` in linear light; each house takes one |
 | `beacon` | the lamp of a lighthouse `{x, z, y}`, `y` above the ground |
+| `desert` | desert country (`desert.js`): dunes, sand, dry plants, flat roofs. `gate` is the old town gate, `stacks` rocks in the surf `[x, z, scale]` |
+| `hulks` | big wrecks and platforms from `models/ships/gulf.glb`: `data` names its walls and decks in `hulks.json` |
+| `offing` | how far off the beach ships wait, from the shore point of a flag (negative: north) |
 
 `build` steps belong to a place (`by`) and count from its middle: `house` and `piece` (one thing `at` a spot; `sure` skips the check for free ground), `mill`, `street` (houses along the roads within `reach`), `blocks` (houses behind the streets), `scatter` (`n` small things in a `ring` or `box`), `ring` (a circle of one piece).

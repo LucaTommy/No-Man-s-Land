@@ -7,6 +7,8 @@ import { Crew } from './crew.js';
 import { ARMS, ROCKET, rackName } from './arms.js';
 import { MODERN } from './era.js';
 import { MAP } from './maps/index.js';
+import { Missiles } from './missile.js';
+import { calm, clock, swell } from './waves.js';
 export { ARMS, ROCKET };
 
 // Tanks and jeeps: how they drive, aim, shoot, break and come back. Nothing in this file draws anything (see garage.js), so it runs
@@ -55,7 +57,13 @@ const BASTION = {
   ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 1.17, -0.74), barrel: 2.8, coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'sam', track: [1.6, 0.5],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.8) }, { name: 'Commander', role: 'ride', shut: true, at: V(0.5, 0.7, 0) }],
 };
-for (const [id, K] of [['kodiak', KODIAK], ['lancer', LANCER], ['ranger', RANGER], ['bastion', BASTION]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
+// The carrier of Amber Coast: eight wheels' worth of speed on four, a quick 40 mm gun and two missiles that find their own way.
+const BADGER = {
+  model: 'Badger', name: 'Badger', about: 'Missile carrier', tank: true, links: false, hp: 700, wide: 1.32, long: 3.3, tall: 2, road: 18, off: 13, back: 7, turn: 1.3, gain: 5.2, weight: 18, face: [0.65, 1, 1.4], back_in: 45, swim: 13,
+  ring: V(0, 1.95, 1.42), trunnion: V(0, 0.47, 0), barrel: 2.35, coax: V(0.4, 0.2, -0.4), lay: 1.9, elev: 1, tilt: [-0.15, 0.9], head: [0.9, 1, 0.8, 0.05], cannon: 'ac40', coaxial: 'lance', track: [1.07, 0.5], view: [56, 230],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 0.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 0.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0, 0.9, 1) }],
+};
+for (const [id, K] of [['kodiak', KODIAK], ['badger', BADGER], ['lancer', LANCER], ['ranger', RANGER], ['bastion', BASTION]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
 const FLEET = MAP.fleet || (MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'bastion_0', 'ranger_0', 'ranger_0'], ['kodiak_1', 'kodiak_1', 'lancer_1', 'bastion_1', 'ranger_1', 'ranger_1']] : [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']]), KEEP = 45;          // KEEP: seconds an empty one is left standing
 /** Vehicles that are not cars: boats register here (boat.js), so the fleet can build them without this file knowing them. */
 export const MAKERS = {};
@@ -112,12 +120,16 @@ export class Motor {
   swap(s, i) { if (i < 0 || i >= this.crew.length || i === s.seat) return false; const o = this.crew[i]; if (o?.human) return false; this.crew[s.seat] = o || null; if (o) o.seat = s.seat; this.reset(s.seat); this.crew[i] = s; s.seat = i; this.reset(i); return true; }
   /** Out of the vehicle, onto solid ground next to it. */
   out(s) {
-    const i = this.crew.indexOf(s); if (i < 0) return; this.crew[i] = null; this.reset(i); s.ride = null; const F = this.map.field; let best = null; for (const [x, z] of [[-1, 0.2], [1, 0.2], [-1, -0.5], [1, -0.5], [0, 1], [0, -1]]) { const p = this.point(a.set(x * (this.K.wide + 0.75), 0, z * (this.K.long + 0.9))), o = F.open(p.x, p.z, 1.6); if (o && !this.inside(o.x, o.z, 0.3)) { best = o; break; } } best ||= F.open(this.pos.x, this.pos.z, 12) || this.pos;
+    const i = this.crew.indexOf(s); if (i < 0) return; if (this.afloat && this.live && !this.M.over && !this.map.field.open(this.pos.x, this.pos.z, this.K.long + 4)) { if (s.human) this.fleet.on.stay?.(s, this); return; }      // nobody climbs out into deep water
+    this.crew[i] = null; this.reset(i); s.ride = null; const F = this.map.field; let best = null; for (const [x, z] of [[-1, 0.2], [1, 0.2], [-1, -0.5], [1, -0.5], [0, 1], [0, -1]]) { const p = this.point(a.set(x * (this.K.wide + 0.75), 0, z * (this.K.long + 0.9))), o = F.open(p.x, p.z, 1.6); if (o && !this.inside(o.x, o.z, 0.3)) { best = o; break; } } best ||= F.open(this.pos.x, this.pos.z, 12) || this.pos;
     s.pos.set(best.x, this.map.land.at(best.x, best.z), best.z); s.vel.set(0, 0, 0); s.yaw = this.yaw; s.got = this.M.now; this.fleet.on.ride?.(s, this, false); if (s.human && !this.crew.some((o) => o?.human)) for (const o of this.people) if (o.squad === s.squad) this.out(o);
   }
   /** Gone without a trace: killed, or the round is over. */
   drop(s) { this.crew.forEach((o, i) => { if (o === s) { this.crew[i] = null; this.reset(i); } }); s.ride = null; }
   carry() { for (let i = 0; i < this.crew.length; i++) { const s = this.crew[i], S = this.K.seats[i]; if (!s) continue; s.pos.copy(S.at).applyMatrix4(S.turret ? this.top : this.hull); s.vel.copy(this.vel); const m = this.mounts[i]; s.yaw = S.role === 'drive' ? this.yaw + (this.K.tank ? this.ty : 0) : Math.atan2(-m.d.x, -m.d.z); } }
+
+  /** An amphibious carrier that has no ground under its wheels any more. */
+  get afloat() { return !!this.K.swim && WATER - terrain.at(this.pos.x, this.pos.z) > 1.1; }
 
   // --- where things are ------------------------------------------------------------------------------------------------------
   point(p) { return p.applyMatrix4(this.hull); }
@@ -134,7 +146,7 @@ export class Motor {
   // --- driving ---------------------------------------------------------------------------------------------------------------
   drive(dt) {
     const K = this.K, I = this.I, on = this.driver?.alive, p = this.pos, road = this.map.road(p.x, p.z) < 0.6, deep = WATER - terrain.at(p.x, p.z), m = on ? Math.hypot(I.mx, I.mz) : 0, hurt = this.health < 0.3 ? 0.72 : 1;
-    let top = (road ? K.road : K.off) * hurt * (deep > 0.15 ? (K.tank ? 0.55 : 0.4) : 1) * (this.map.snow ? this.map.snow.drag(p.x, p.z, K.tank ? 'tracks' : 'wheels') : 1), want = 0, turn = 0;
+    const wet = this.afloat; let top = wet ? K.swim * hurt : (road ? K.road : K.off) * hurt * (deep > 0.15 ? (K.tank ? 0.55 : 0.4) : 1) * (this.map.snow ? this.map.snow.drag(p.x, p.z, K.tank ? 'tracks' : 'wheels') : 1), want = 0, turn = 0;
     if (I.hand && on) {
       // Your own hands: W is forward for the vehicle, whatever way it faces on the screen. A and D steer, the wheel takes a moment to turn.
       const v = this.v, q = Math.abs(v), gas = I.gas; this.helm = damp(this.helm || 0, I.wheel, Math.abs(I.wheel) > Math.abs(this.helm || 0) ? 7 : 15, dt); want = I.stop ? 0 : gas > 0 ? top : gas < 0 ? (v > 1 ? 0 : -K.back) : 0; this.rev = v < -0.2;
@@ -145,7 +157,7 @@ export class Motor {
     } else if (on && I.face && K.tank) turn = clamp(wrap(Math.atan2(-(I.face.x - p.x), -(I.face.z - p.z)) - this.yaw) * 2, -1, 1) * K.turn * 0.8;
     want *= 1 - clamp(Math.sin(this.pitch) * Math.sign(want || 1), -0.15, 0.6) * (K.tank ? 1 : 1.2); const was = this.v, rate = Math.abs(want) > Math.abs(this.v) && want * this.v >= 0 ? K.gain * (1 - 0.45 * clamp01(Math.abs(this.v) / Math.abs(want || 1))) : I.hand && !want && !I.stop && I.gas >= 0 ? (K.tank ? 3.2 : 4) : K.tank ? 6.5 : on ? (this.map.snow && !K.boat ? 7.5 : 11) : 4;
     this.v += clamp(want - this.v, -rate * dt, rate * dt); this.spin = damp(this.spin, turn, K.tank ? 5 : 8, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.rock.v += ((this.v - was) / Math.max(dt, 1e-3)) * (K.tank ? 0.02 : 0.013) * dt * 9; if (!K.tank) this.sway.v += this.spin * this.v * 0.02 * dt * 9;
-    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += (fx * this.v + this.slip.x) * dt; p.z += (fz * this.v + this.slip.z) * dt; this.slip.multiplyScalar(Math.exp(-4 * dt)); this.vel.set(fx * this.v + this.slip.x, 0, fz * this.v + this.slip.z); this.went += Math.abs(this.v) * dt; if (this.map.deep?.(p.x, p.z)) { if (this.dry) { p.x = this.dry.x; p.z = this.dry.z; } this.v *= -0.15; } else if (this.dry) { this.dry.x = p.x; this.dry.z = p.z; } else this.dry = { x: p.x, z: p.z }; this.bump(dt); p.x = clamp(p.x, 9 - HX, HX - 9); p.z = clamp(p.z, 9 - HZ, HZ - 9);
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += (fx * this.v + this.slip.x) * dt; p.z += (fz * this.v + this.slip.z) * dt; this.slip.multiplyScalar(Math.exp(-4 * dt)); this.vel.set(fx * this.v + this.slip.x, 0, fz * this.v + this.slip.z); this.went += Math.abs(this.v) * dt; if (!K.swim && this.map.deep?.(p.x, p.z)) { if (this.dry) { p.x = this.dry.x; p.z = this.dry.z; } this.v *= -0.15; } else if (this.dry) { this.dry.x = p.x; this.dry.z = p.z; } else this.dry = { x: p.x, z: p.z }; this.bump(dt); p.x = clamp(p.x, 9 - HX, HX - 9); p.z = clamp(p.z, 9 - HZ, HZ - 9);
   }
   /** Houses and other vehicles push back. Fences, crates and small trees do not stop a tank, and a jeep goes through straw and bushes. */
   bump(dt) {
@@ -184,7 +196,7 @@ export class Motor {
 
   /** The hull lies on the ground under its four corners. */
   settle(dt) {
-    const K = this.K, p = this.pos, S = Math.sin(this.yaw), C = Math.cos(this.yaw), W = K.wide * 0.82, L = K.long * 0.72, at = (x, z) => terrain.at(p.x + x * C + z * S, p.z - x * S + z * C), fl = at(-W, -L), fr = at(W, -L), bl = at(-W, L), br = at(W, L), y = Math.max((fl + fr + bl + br) / 4, at(0, 0) - 0.12), k = dt >= 1 ? 1 : 1 - Math.exp(-(K.tank ? 8 : 13) * dt);
+    const K = this.K, p = this.pos, S = Math.sin(this.yaw), C = Math.cos(this.yaw), W = K.wide * 0.82, L = K.long * 0.72, t = clock(), float = K.swim && this.live ? WATER - 1.15 : -99, at = (x, z) => { const X = p.x + x * C + z * S, Z = p.z - x * S + z * C, g = terrain.at(X, Z); return g > float ? g : Math.max(g, float + swell(X, Z, t) * calm(g, WATER) * 0.9); }, fl = at(-W, -L), fr = at(W, -L), bl = at(-W, L), br = at(W, L), y = Math.max((fl + fr + bl + br) / 4, at(0, 0) - 0.12), k = dt >= 1 ? 1 : 1 - Math.exp(-(K.tank ? 8 : 13) * dt);
     this.pitch += (Math.atan2(fl + fr - bl - br, 4 * L) - this.pitch) * k; this.roll += (Math.atan2(fr + br - fl - bl, 4 * W) - this.roll) * k; p.y = dt >= 1 ? y : damp(p.y, y, K.tank ? 12 : 16, dt); this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
   }
 
@@ -196,7 +208,7 @@ export class Motor {
   shoot(dt) {
     const K = this.K, I = this.I, s = this.driver, on = this.fleet.on; if (this.cannon) {
       const G = this.cannon, full = G.update(dt); if (full) on.loaded?.(this); if (I.fire && s?.alive && G.ready) { G.shot(); const d = this.pointing, from = this.muzzle, k = G.D.kick, l = d.clone().applyQuaternion(q.copy(this.q).invert()); this.fired = s.fired = this.M.now; this.slide.x = 0.42; this.rock.v += -l.z * 0.75 * k; this.sway.v += l.x * 0.6 * k; this.slip.addScaledVector(d, -0.5 * k); on.cannon?.(this, s, from, d, G.D, this.aim); }
-      const M = this.coax; M.update(dt); if (M.D.salvo) this.salvo(I, s, on); else if (I.mg && s?.alive && M.ready) { M.shot(); const d = this.pointing, from = K.coax.clone().applyMatrix4(this.barrel); this.fired = s.fired = this.M.now; on.round?.(this, s, from, d, M.D, this.aim); }
+      const M = this.coax; M.update(dt); if (M.D.salvo) this.salvo(I, s, on); else if (M.D.guided) this.lance(I, s); else if (I.mg && s?.alive && M.ready) { M.shot(); const d = this.pointing, from = K.coax.clone().applyMatrix4(this.barrel); this.fired = s.fired = this.M.now; on.round?.(this, s, from, d, M.D, this.aim); }
     }
     for (let i = K.seats[0].role === 'drive' ? 1 : 0; i < this.crew.length; i++) {
       const S = K.seats[i], w = this.mounts[i], g = this.crew[i]; (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(S.turret ? this.top : this.hull); if (!g) { if (S.mount) { w.d.set(-Math.sin(w.yaw), 0, -Math.cos(w.yaw)).transformDirection(S.turret ? this.top : this.hull); } continue; }
@@ -212,6 +224,10 @@ export class Motor {
     if (!this.volley || !M.ready) return; const i = M.mag - M.ammo, side = i % 2 ? 1 : -1, row = i >> 1, T = this.lock?.shown ? this.lock : null, P = this.pod || V(1.3, 0.5, 0); M.shot(); if (!M.ammo) this.volley = false;
     const from = V(side * P.x + (row === 1 ? 0 : 0.09 * (row - 1)), P.y + (row === 1 ? 0.13 : -0.13), P.z - 0.75).applyMatrix4(this.top), d = T ? this.pointing.addScaledVector(V(1, 0, 0).transformDirection(this.top), side * 0.12).add(V(0, 0.18, 0)).normalize() : a.copy(this.aim).sub(from).normalize().clone();
     this.fired = s.fired = this.M.now; this.rock.v += 0.08; on.heavy?.(this, s, from, d, T ? M.D : ARMS.sam_r, this.aim);
+  }
+  /** The Badger's missiles: up out of the box beside the gun, then down onto what it was locked on, over any wall in between. */
+  lance(I, s) {
+    const M = this.coax; if (!I.mg) { this.held = false; return; } if (!s?.alive || !M.ready || (this.held && s.human)) return; this.held = true; const side = M.ammo % 2 ? 1 : -1, from = V(side * 0.95, 0.35, -0.5).applyMatrix4(this.top), d = V(0, 0.75, -1).normalize().transformDirection(this.top), X = this.fleet.missiles; M.shot(); this.rock.v += 0.12; X.launch(this, s, from, d, M.D, X.find(s.team, this.aim, this.pos, M.D, 14, I.mark), this.aim, 0.45);
   }
   /** An enemy aircraft in front of the guns, the closest to where they point. */
   sight(team) { const f = this.pointing; let best = null, bs = 0.5; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o.side !== 1 - team) continue; a.copy(o.pos).sub(this.muzzle); const l = a.length(); if (l > 650 || l < 15) continue; const k = Math.acos(clamp(a.dot(f) / l, -1, 1)); if (k < bs) { bs = k; best = o; } } return best; }
@@ -231,7 +247,7 @@ export class Motor {
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') { this.settle(dt); this.place(); return; }
     this.brain.update(dt); this.drive(dt); this.settle(dt); this.place(); this.lay(dt); this.place(); this.shoot(dt); this.carry();
-    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34; this.fixing = false; if (this.hp < this.K.hp) { if (slow && base) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { this.mend((this.K.tank ? 42 : 24) * dt); this.fixing = true; } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
+    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34; this.fixing = false; if (this.hp < this.K.hp) { if (slow && base) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { this.mend((this.K.boat ? this.K.hp * 0.034 : this.K.tank ? 42 : 24) * dt); this.fixing = true; } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
     if (base && slow && (this.store = (this.store || 0) - dt) < 0) { this.store = 4; if ((this.cannon && this.cannon.left < this.cannon.D.carry) || this.arms.some((g) => g && g.left < g.D.carry) || (this.K.tank && this.puffs < 2)) { this.stock(); this.fleet.on.stock?.(this); } }
   }
   /** Somebody with tools works on it from outside: support is quicker than a medic. Says whether there was anything to do. */
@@ -243,7 +259,7 @@ Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V(
 
 /** All the vehicles of both armies: where they stand, who gets in, and when the next one comes. */
 export class Fleet {
-  constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.list = FLEET.flatMap((row) => row.map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, KINDS[k], i))); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
+  constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.missiles = new Missiles(this); this.list = FLEET.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, KINDS[k], i))); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
   /** Parking places: flat and free, close to headquarters and to a road. */
   pads() {
     const F = this.map.field; F.broad(this.map); for (const t of [0, 1]) {
@@ -254,12 +270,12 @@ export class Fleet {
   clearing(x, z, r) { return !this.map.solids.near(x, z, r).some((b) => !b.vehicle && Math.hypot(Math.max(0, Math.abs((x - b.x) * b.c - (z - b.z) * b.s) - b.hw), Math.max(0, Math.abs((x - b.x) * b.s + (z - b.z) * b.c) - b.hd)) < r) && Math.abs(this.map.land.at(x + 2, z) - this.map.land.at(x - 2, z)) + Math.abs(this.map.land.at(x, z + 2) - this.map.land.at(x, z - 2)) < 1; }
   /** Wide roads to every flag and home: worked out once. */
   scout() { const F = this.map.field; for (const g of this.match.flags) { g.wide = {}; for (const k of ['tank', 'jeep']) { const o = F.roomy(g.px ?? g.x, g.pz ?? g.z, F.wide[k]); g.wide[k] = F.flow(o.x, o.z, 65000, F.wide[k]); } } }
-  reset() { for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } this.early = this.match.now; }
+  reset() { this.missiles.clear(); for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } this.early = this.match.now; }
   get ready() { return this.list.filter((v) => v.live); }
   near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if (v.K.air || !v.room(s)) continue; const d = v.reach(p) - (v.K.boat ? 1.6 : 0); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
 
   update(dt) {
-    this.torps?.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt; if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
+    this.torps?.update(dt); this.missiles.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt; if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
     if ((this.beat -= dt) < 0) { this.beat = 0.5; this.watch(); }
   }
   /** Twice a second: who sees whom, which vehicles need people, which were left behind. */
@@ -269,7 +285,7 @@ export class Fleet {
         if (s.rockets > 0 && !v.K.still && !s.f && !s.ride && !s.human && d < 44 && d > 6 && Math.random() < 0.09) { s.rockets--; s.fired = M.now; if (v.far) { if (Math.random() < 0.34 + s.skill * 0.3) v.struck(a.copy(v.pos).sub(s.pos), ROCKET[s.team], s); } else this.on.rocket?.(s, v); } } continue; }
       v.idle += 0.5; if (M.over) continue; const person = M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 45), mine = M.all.some((s) => s.human && s.team === v.home && !s.ride);
       if (v.parked && v.K.boat && v.idle > 10 + v.i * 4 && v.muster()) continue;
-      if (v.parked) { if (v.idle > (v.K.tank ? (v.i === 0 ? 5 : mine ? 70 : 18) : v.i === 2 ? 8 : mine ? 60 : 26)) this.enlist(v); } else if (v.idle > KEEP && !person) { v.go(); v.t = 2; } else if (!person && v.idle > 6 && v.health > 0.5) { const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.f && !o.squad.leader && M.now - (o.got ?? -99) > 20 && v.reach(o.pos) < 7); if (s) v.board(s); }
+      if (v.parked) { if (v.idle > (v.K.boat && MAP.desert ? 9 + v.i * 2 : v.K.tank ? (v.i === 0 ? 5 : mine ? 70 : 18) : v.i === 2 ? 8 : mine ? 60 : 26)) this.enlist(v); } else if (v.idle > KEEP && !person) { v.go(); v.t = 2; } else if (!person && v.idle > 6 && v.health > 0.5) { const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.f && !o.squad.leader && M.now - (o.got ?? -99) > 20 && v.reach(o.pos) < 7); if (s) v.board(s); }
     }
   }
   /** Who flies next. Never the whole air force at once, and people find a plane when they want one. */

@@ -5,6 +5,7 @@ import { WATER } from './land.js';
 import { MAP } from './maps/index.js';
 import { swell, calm } from './waves.js';
 import { capped } from './winter.js';
+import { hulks } from './desert.js';
 import DECK from './ship_deck.json';
 
 // What floats: the anchored battleship (flag F of Cape Anvil, a deck to fight on), the piers, and how every boat looks: the WW2 naval
@@ -16,8 +17,11 @@ const WALK = 6.6, DECKY = 4.6;                         // over the water line: h
 /** The army's paint: grey-blue for the first, warmer grey for the second, plain grey for the battleship nobody owns. */
 const TINT = [[0.74, 0.8, 0.86], [0.92, 0.88, 0.78], [0.82, 0.83, 0.82]];
 export const ships = (files) => Object.assign(SHIPS, files);
+/** The airliner or the oil rig, as modelled. */
+export const hulkModel = (name) => SHIPS.gulf.scene.getObjectByName(name);
 /** A boat as the game holds it (bow ahead, along -z), for pictures. */
-export function boatModel(K) { const o = copyRig(SHIPS[K.model].scene), g = new THREE.Group(); o.rotation.y = Math.PI / 2; o.scale.set(...K.size); repaint(o, TINT[K.team]); g.add(o); return g; }
+const hullOf = (K) => (K.root ? SHIPS[K.model].scene.getObjectByName(K.root) : SHIPS[K.model].scene);
+export function boatModel(K) { const o = copyRig(hullOf(K)), g = new THREE.Group(); o.rotation.y = Math.PI / 2; o.scale.set(...K.size); repaint(o, TINT[K.team]); g.add(o); return g; }
 
 /** Paler and greyer than the pack's paint, in one of the armies' tints; burns black. */
 function repaint(root, tint) {
@@ -49,6 +53,7 @@ export function decks(map) {
     }
     map.shipWalls = n;
   }
+  if (MAP.hulks) list.push(...hulks(map));
   for (const P of MAP.piers || []) { const yaw = P.yaw || 0; list.push({ x: P.x, z: P.z, hw: P.len / 2, hd: P.w / 2, c: Math.cos(yaw), s: Math.sin(yaw), y0: P.y0 ?? 0.45, y1: P.y1 ?? P.y0 ?? 0.45 }); }
   return list;
 }
@@ -63,7 +68,7 @@ export function piers(scene) {
     if (!P.span) for (let u = -P.len / 2 + 0.3; u <= P.len / 2; u += 3.2) for (const s of [-1, 1]) { const y = y0 + (y1 - y0) * (u / P.len + 0.5); m1.compose(a.set(u, (y - 4.4) / 2, s * (P.w / 2 - 0.15)), q1.identity(), b.set(0.28, y + 4.4, 0.28)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
     if (P.rail) for (const s of [-1, 1]) { const y = (y0 + y1) / 2; m1.compose(a.set(0, y + 0.9, s * (P.w / 2 - 0.05)), q1.setFromEuler(e1.set(0, 0, slope)), b.set(P.len, 0.07, 0.07)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
   }
-  if (!parts.length) return null; const mat = capped(new THREE.MeshStandardMaterial({ color: '#5b4a39', roughness: 0.9 }), 0.85), M = new THREE.InstancedMesh(plank, mat, parts.length); parts.forEach((m, i) => M.setMatrixAt(i, m)); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; scene.add(M); return M;
+  if (!parts.length) return null; const mat = capped(new THREE.MeshStandardMaterial({ color: MAP.desert ? '#85796a' : '#5b4a39', roughness: 0.9 }), 0.85), M = new THREE.InstancedMesh(plank, mat, parts.length); parts.forEach((m, i) => M.setMatrixAt(i, m)); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; scene.add(M); return M;
 }
 const m2 = (x, z, yaw) => new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(Y, yaw), V(1, 1, 1));
 
@@ -99,8 +104,8 @@ class Wake {
 
 export class Vessel {
   constructor(garage, v) {
-    Object.assign(this, { garage, v }); const K = v.K, G = SHIPS[K.model]; this.root = copyRig(G.scene); this.U = repaint(this.root, TINT[K.team]); this.root.matrixAutoUpdate = false; garage.scene.add(this.root); this.root.visible = false;
-    const node = (n) => this.root.getObjectByName(n); this.bones = K.seats.map((S) => (S.bone ? S.bone.map(node) : null)); this.wakeAt = node('Wake_Stern'); this.bowAt = node('Bow_Splash'); this.smoke = (K.smoke || []).map(node).filter(Boolean); this.sight = node('Periscopes_Raise');
+    Object.assign(this, { garage, v }); const K = v.K, G = SHIPS[K.model]; this.root = copyRig(hullOf(K)); this.U = repaint(this.root, TINT[K.team]); this.root.matrixAutoUpdate = false; garage.scene.add(this.root); this.root.visible = false;
+    const node = (n) => this.root.getObjectByName(n); this.bones = K.seats.map((S) => (S.bone ? S.bone.map(node) : null)); this.wakeAt = node(`Wake_Stern${K.tail || ''}`); this.bowAt = node(`Bow_Splash${K.tail || ''}`); this.twins = K.seats.map((S) => S.twin?.map(node)); this.watch = (K.guards || []).map((q) => q.bone.map(node)); this.tube = K.mortar?.bone?.map(node); this.radar = K.radar && node(K.radar); this.smoke = (K.smoke || []).map(node).filter(Boolean); this.sight = node('Periscopes_Raise');
     const clip = G.animations?.find((o) => /Equipment/.test(o.name)); if (clip) { this.mixer = new THREE.AnimationMixer(this.root); this.ramp = this.mixer.clipAction(clip); this.ramp.play(); this.ramp.paused = true; }
     this.guns = K.seats.map((S) => { if (!S.gun) return null; const m = new THREE.Mesh(garage.parts[S.gun], garage.mat || (garage.mat = new THREE.MeshStandardMaterial({ color: '#3a3a36', roughness: 0.6, metalness: 0.3 }))); m.matrixAutoUpdate = false; m.castShadow = true; m.frustumCulled = false; garage.scene.add(m); return m; });
     this.scale = V(...K.size); this.fix = new THREE.Matrix4().compose(V(), new THREE.Quaternion().setFromAxisAngle(Y, Math.PI / 2), this.scale); this.riders = K.seats.map(() => null); this.wake = new Wake(garage.scene); this.spray = this.fume = this.fire = 0;
@@ -113,6 +118,8 @@ export class Vessel {
     const v = this.v, K = v.K, G = this.garage, P = G.fx.P, live = v.live, wreck = v.state === 'wreck'; this.root.visible = true; this.root.matrix.multiplyMatrices(v.hull, this.fix); this.root.matrixWorldNeedsUpdate = true; if (wreck) this.U.burn.value = Math.max(this.U.burn.value, 0.7);
     // Turrets follow their gunners; the yaw bones turn about the model's up, the pitch bones about its side.
     K.seats.forEach((S, i) => { const B = this.bones[i]; if (!B) return; const w = v.mounts[i]; B[0]?.quaternion.setFromAxisAngle(Y, (w.yaw || 0) - (S.face || 0)); B[1]?.quaternion.setFromAxisAngle(Z, w.pitch || 0); });
+    this.twins.forEach((B, i) => { if (!B) return; const w = v.mounts[i]; B[0]?.quaternion.setFromAxisAngle(Y, w.yaw || 0); B[1]?.quaternion.setFromAxisAngle(Z, w.pitch || 0); }); this.watch.forEach((B, i) => { const C = v.guards[i]; B[0]?.quaternion.setFromAxisAngle(Y, C.yaw); B[1]?.quaternion.setFromAxisAngle(Z, C.pitch); }); if (this.radar && live) this.radar.rotation.y += dt * 1.6;
+    if (this.tube) { const T = v.tube_ || { yaw: 0, pitch: 0.9 }; this.ty = damp(this.ty || 0, T.yaw, 4, dt); this.tp = damp(this.tp ?? 0.9, T.pitch, 4, dt); this.tube[0]?.quaternion.setFromAxisAngle(Y, this.ty); this.tube[1]?.quaternion.setFromAxisAngle(Z, this.tp); }
     if (this.sight) this.sight.position.y = 5.6 + clamp01(v.depth / 2) * 3;
     if (this.ramp) { this.ramp.time = clamp01(v.ramp) * this.ramp.getClip().duration * 0.999; this.mixer.update(0); }
     this.guns.forEach((g, i) => { if (!g) return; const S = K.seats[i], w = v.mounts[i]; g.visible = !wreck; q1.setFromEuler(e1.set(w.pitch, w.yaw, 0)); m1.compose(a.copy(S.mount).addScaledVector(b.set(0, 0, 1).applyQuaternion(q1), (w.kick || 0) * 0.04), q1, c.set(1, 1, 1)); g.matrix.copy(m1.premultiply(v.hull)); g.matrixWorldNeedsUpdate = true; (v.gunQ ||= new THREE.Quaternion()).setFromRotationMatrix(g.matrix); });

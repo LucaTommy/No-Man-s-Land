@@ -58,5 +58,22 @@ Object.assign(ARMS, {
 // and flares fool most of them; at anything on the ground they fly straight where they are aimed.
 ARMS.sam = { id: 'sam', name: 'Missiles', salvo: true, mag: 6, carry: Infinity, rpm: 400, load: 14, speed: 120, rocket: true, seek: true, agile: 3.4, dmg: 110, air: 110, blast: [2.6, 70], crater: 'rocket', heavy: true, flash: 1.1 };
 ARMS.sam_r = { ...ARMS.sam, id: 'sam_r', name: 'Rockets', salvo: false, seek: false, speed: 105, dmg: 140, blast: [3.2, 100] };
+// The ships and the carrier of Amber Coast. guided: the missiles of missile.js. smart: a mortar that fires under way, with shells that think.
+Object.assign(ARMS, {
+  navy127: { ...ARMS.navy105, id: 'navy127', name: '127 mm gun', rpm: 24, mag: 6, carry: 600, load: 4.5, dmg: 430, blast: [7, 300], spread: 0.2, speed: 420 },
+  navy76: { ...ARMS.navy105, id: 'navy76', name: '76 mm gun', rpm: 55, mag: 12, carry: 900, load: 4.5, speed: 430, dmg: 210, blast: [4.4, 170], kick: 0.8, flash: 3, spread: 0.3 },
+  twin30: { ...ARMS.twin35, id: 'twin30', name: 'Twin 30 mm', mag: 60, carry: Infinity, load: 3.4, dmg: 44, air: 24 },
+  ac40: { ...ARMS.ac30, id: 'ac40', name: '40 mm cannon', rpm: 130, mag: 12, load: 4, dmg: 130, blast: [3.2, 110], carry: 180, speed: 380 },
+  mortar120: { ...ARMS.mortar81, id: 'mortar120', name: 'Smart mortar', smart: true, rpm: 70, mag: 6, carry: 90, load: 10, dmg: 900, blast: [12, 430], steel: 2.6, range: [60, 1250] },
+  // The submarine's monster: one huge missile up into the sky, where it opens and nine warheads pick their own targets on the way down.
+  mirv: { ...ARMS.mortar81, id: 'mirv', name: 'Leviathan', smart: true, heads: 9, spreadOut: 62, rpm: 60, mag: 1, carry: 6, load: 55, dmg: 640, blast: [13, 430], steel: 2.4, range: [120, 1500] },
+  spear: { id: 'spear', name: 'Guided missiles', cls: 'Rocket', guided: true, rpm: 70, speed: 92, agile: 1.8, range: 1400, dmg: 720, air: 460, blast: [8, 320], steel: 2, crater: 'shell', heavy: true, flash: 2.4 },
+  lance: { id: 'lance', name: 'Guided missiles', cls: 'Rocket', guided: true, mag: 4, carry: 36, rpm: 55, load: 11, speed: 88, agile: 2.6, range: 800, dmg: 640, air: 420, blast: [4.5, 170], steel: 1.2, crater: 'rocket', heavy: true, flash: 1.6 },
+});
+Object.assign(RACKS, {
+  gbu: { id: 'bomb', name: 'Bombs', bomb: true, big: true, us: true, n: 2, gap: 0.7, load: 18, fall: 15, r: 10.5, power: 340, steel: 4.4 },
+  carpet: { id: 'bomb', name: 'Bombs', bomb: true, us: true, n: 14, gap: 0.2, load: 20, fall: 15, r: 9, power: 280, steel: 2.6 },
+  pike: { id: 'pike', name: 'Guided missiles', n: 6, gap: 1, load: 22, speed: 95, rocket: true, seek: true, agile: 2.8, dmg: 480, air: 420, blast: [4.4, 170], crater: 'rocket', heavy: true, flash: 1.4 },
+});
 ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };
 export const ROCKET = MODERN ? [ARMS.rpg7, ARMS.rpg7] : [ARMS.panzerfaust, ARMS.bazooka];

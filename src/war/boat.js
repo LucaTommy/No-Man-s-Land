@@ -6,6 +6,8 @@ import { ARMS, charge } from './arms.js';
 import { HX, HZ, WATER } from './land.js';
 import { MAP } from './maps/index.js';
 import { swell, calm, clock } from './waves.js';
+import { Guard, locks } from './missile.js';
+import { chart } from './sea.js';
 
 // Boats: a torpedo boat, a submarine and a landing boat for each army. They float on the same swell the water shows: four points along
 // the hull find the surface, the hull heaves, pitches and rolls towards them on springs, so a small boat bounces and a big one wallows.
@@ -26,8 +28,8 @@ const torpedo = (t) => grow({
   mortar: { at: [0, 1.6, 4.5] },
   seats: [
     { name: 'Bridge', role: 'drive', shut: true, at: V(0, 2.67, 0.76) },
-    { name: 'Fore turret', role: 'gun', shut: true, at: V(0, 2.77, -18.5), mount: V(0, 3.09, -18.98), arm: 'navy105', bone: ['Turret_A_Yaw', 'Guns_A_Pitch'], tilt: [-0.12, 0.5], reach: 3.4, range: 560 },
-    { name: 'Aft turret', role: 'gun', shut: true, at: V(0, 2.67, 17.75), mount: V(0, 2.98, 18.14), arm: 'navy105', bone: ['Turret_Y_Yaw', 'Guns_Y_Pitch'], face: Math.PI, tilt: [-0.12, 0.5], reach: 3.4, range: 560 },
+    { name: 'Fore turret', role: 'gun', shut: true, at: V(0, 2.77, -18.5), mount: V(0, 3.09, -18.98), arm: 'navy105', bone: ['Turret_A_Yaw', 'Guns_A_Pitch'], tilt: [-0.12, 0.5], reach: 3.4, range: 780 },
+    { name: 'Aft turret', role: 'gun', shut: true, at: V(0, 2.67, 17.75), mount: V(0, 2.98, 18.14), arm: 'navy105', bone: ['Turret_Y_Yaw', 'Guns_Y_Pitch'], face: Math.PI, tilt: [-0.12, 0.5], reach: 3.4, range: 780 },
     { name: 'Flak, port', role: 'gun', at: V(-2.1, 2.6, 4), mount: V(-2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
     { name: 'Flak, starboard', role: 'gun', at: V(2.1, 2.6, 4), mount: V(2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
   ],
@@ -53,7 +55,29 @@ const lander = (t) => ({
     ...[[-1.08, -4.8], [1.08, -4.8], [-1.08, -2.3], [1.08, -2.3], [-1.08, 0.3], [1.08, 0.3]].map(([x, z], i) => ({ name: `Squad ${i + 1}`, role: 'ride', at: V(x, 1.26, z) })),
   ],
 });
-for (const t of [0, 1]) for (const K of [torpedo(t), submarine(t), lander(t)]) KINDS[K.id] = K;
+// Today's fleet (Amber Coast). root: the ship inside gulf.glb. guards: guns that fire by themselves at whatever flies at her. vls: missiles that
+// steer themselves. The Sovereign carries everything, the corvette is quick and has the rapid gun, the Typhoon comes up, fires and is gone.
+const today = { make: 'boat', boat: true, model: 'gulf', size: [1, 1, 1], tank: false, face: [0.4, 0.4, 0.4] };
+const sovereign = (t) => ({
+  ...today, id: `sovereign_${t}`, root: 'sovereign', tail: '_sov', name: 'Sovereign', about: 'Flagship', team: t, hp: 5200, wide: 7.2, long: 57, tall: 5, road: 13, off: 13, back: 3, turn: 0.13, gain: 0.5, weight: 120, back_in: 100, stand: 520, view: [130, 640],
+  draft: 2.9, bob: [1.6, 1.5], lift: 0.008, lean: 0.03, yawLag: 0.45, glide: 0.14, smoke: ['Smoke_01_sov', 'Smoke_02_sov'], radar: 'Radar',
+  vls: { n: 8, load: 26, from: [[-1.5, 6, -26], [1.5, 6, -26], [-1.5, 6, -29], [1.5, 6, -29], [-1.5, 10.6, 27], [1.5, 10.6, 27], [-1.5, 10.6, 31], [1.5, 10.6, 31]] }, mortar: { arm: 'mortar120', at: [0, 6.6, 16], bone: ['Mortar_Yaw', 'Mortar_Pitch'] },
+  guards: [{ at: [0, 15.65, -17.2], bone: ['CiwsA_Yaw', 'CiwsA_Pitch'] }, { at: [0, 11.25, 22.5], bone: ['CiwsB_Yaw', 'CiwsB_Pitch'] }],
+  seats: [{ name: 'Bridge', role: 'drive', shut: true, at: V(0, 10, -12) }, { name: 'Main gun', role: 'gun', shut: true, at: V(0, 6, -41), mount: V(0, 6.8, -42.6), arm: 'navy127', bone: ['Main_Yaw', 'Main_Pitch'], tilt: [-0.12, 0.6], reach: 8, range: 900 }],
+});
+const corvette = (t) => ({
+  ...today, id: `corvette_${t}`, root: 'corvette', tail: '_cor', name: 'Corvette', about: 'Fast missile ship', team: t, hp: 2700, wide: 5.6, long: 36, tall: 5, road: 19, off: 19, back: 4, turn: 0.23, gain: 1, weight: 55, back_in: 60, stand: 340, view: [110, 600],
+  draft: 2.6, bob: [2.2, 1.7], lift: 0.02, lean: 0.05, yawLag: 0.75, glide: 0.22, smoke: ['Smoke_01_cor', 'Smoke_02_cor'],
+  vls: { n: 4, load: 22, tilt: 1, from: [[-2.4, 6.4, 27.4], [2.4, 6.4, 27.4], [-2.4, 5.4, 27.4], [2.4, 5.4, 27.4]] }, mortar: { arm: 'mortar120', at: [0, 6.6, 31.6], bone: ['Mortar_Yaw001', 'Mortar_Pitch001'] },
+  seats: [{ name: 'Bridge', role: 'drive', shut: true, at: V(0, 10, -6) }, { name: 'Fore gun', role: 'gun', shut: true, at: V(0, 6, -18), mount: V(0, 7.64, -18.7), arm: 'navy76', bone: ['Fore_Yaw', 'Fore_Pitch'], tilt: [-0.2, 0.8], reach: 6, range: 760 },
+    { name: 'Aft guns', role: 'gun', shut: true, at: V(0, 8, 21), mount: V(0, 8.7, 21.6), arm: 'twin30', bone: ['AftP_Yaw', 'AftP_Pitch'], twin: ['AftS_Yaw', 'AftS_Pitch'], tilt: [-0.3, 1.35], reach: 3, range: 420, sky: 360 }],
+});
+const typhoon = (t) => ({
+  ...today, id: `typhoon_${t}`, root: 'typhoon', tail: '_typ', name: 'Typhoon', about: 'Doomsday submarine', team: t, hp: 2900, wide: 5, long: 30, tall: 3.4, road: 15, off: 15, back: 4, turn: 0.24, gain: 1.1, view: [110, 620], weight: 70, back_in: 85, stand: 520,
+  draft: 3.2, bob: [1.8, 1.6], lift: 0.008, lean: 0.03, yawLag: 0.55, glide: 0.18, dive: 4.2, under: 21, mortar: { arm: 'mirv', at: [0, 2.8, -13.5], label: 'Leviathan (G)' }, torps: { n: 6, load: 12, speed: 40, range: 1000, from: [[-1, -1, -30], [1, -1, -30]] },
+  vls: { n: 12, load: 24, from: [[-1.2, 2.6, -9], [1.2, 2.6, -9], [-1.2, 2.6, -13.5], [1.2, 2.6, -13.5], [-1.2, 2.6, -18], [1.2, 2.6, -18]] }, seats: [{ name: 'Captain', role: 'drive', shut: true, at: V(0, 3, -2) }],
+});
+for (const t of [0, 1]) for (const K of MAP.desert ? [sovereign(t), corvette(t), typhoon(t)] : [torpedo(t), submarine(t), lander(t)]) KINDS[K.id] = K;
 
 /** Torpedoes in the water: straight runs at the surface. */
 class Torps {
@@ -76,7 +100,7 @@ function near2(ax, az, ux, uz, A, bx, bz, vx, vz, B) {
 
 export class Boat extends Motor {
   constructor(fleet, K, i) {
-    super(fleet, K, i); this.brain = new Helm(this); this.torps = K.torps ? new Arm({ id: 'torpedo', mag: K.torps.n, carry: K.torps.n * 3, load: K.torps.load, rpm: 90 }) : null; this.mortar = K.mortar ? new Arm(ARMS.mortar81) : null; this.still = true; this.depth = 0; this.ramp = 0; this.drift = 0; this.heave = { y: 0, v: 0, p: 0, pv: 0, r: 0, rv: 0 };
+    super(fleet, K, i); this.brain = new Helm(this); this.torps = K.torps ? new Arm({ id: 'torpedo', mag: K.torps.n, carry: K.torps.n * 3, load: K.torps.load, rpm: 90 }) : null; this.mortar = K.mortar ? new Arm(ARMS[K.mortar.arm || 'mortar81']) : null; this.vls = K.vls ? new Arm({ ...ARMS.spear, mag: K.vls.n, carry: K.vls.n * 6, load: K.vls.load }) : null; this.guards = K.guards?.map((G) => new Guard(this, G)); this.queue = []; this.still = true; this.depth = 0; this.ramp = 0; this.drift = 0; this.heave = { y: 0, v: 0, p: 0, pv: 0, r: 0, rv: 0 };
     fleet.torps ||= new Torps(fleet); this.r = K.wide; const n = Math.max(4, Math.ceil((K.long * 1.7) / (K.wide * 1.4))); this.discs = [...Array(n)].map((_, i) => (i / (n - 1) - 0.5) * K.long * 1.7);      // circles all along the hull, so no pier slips between them
   }
   /** The bridge sees further than a man: whatever happens within this of somebody's view really happens, shot by shot. */
@@ -84,8 +108,10 @@ export class Boat extends Motor {
   get dived() { return this.depth > 1.2; }
   get hidden() { return this.dived; }
   get chest() { return this.mid.set(this.pos.x, this.pos.y + 1.2, this.pos.z); }
-  arrive() { this.depth = this.ramp = this.drift = 0; this.I.dive = false; Object.assign(this.heave, { y: 0, v: 0, p: 0, pv: 0, r: 0, rv: 0 }); super.arrive(); this.torps?.fill(); }
-  stock() { super.stock(); this.torps?.fill(); }
+  arrive() { this.depth = this.ramp = this.drift = 0; this.I.dive = false; Object.assign(this.heave, { y: 0, v: 0, p: 0, pv: 0, r: 0, rv: 0 }); super.arrive(); this.torps?.fill(); this.vls?.fill(); this.mortar?.fill(); this.queue.length = 0; this.mortarAt = null; }
+  stock() { super.stock(); this.torps?.fill(); this.vls?.fill(); if (this.mortar) this.mortar.left = this.mortar.D.carry; }
+  /** Over headquarters' range a ship is never restocked by the trucks, so her own harbour does it. */
+  get home_() { const P = this.pad; return !!P && Math.hypot(this.pos.x - P.x, this.pos.z - P.z) < 45; }
   /** Bullets do not reach a submarine under water. */
   struck(d, D, by) { if (this.dived) return 0; return super.struck(d, D, by); }
   /** Out onto a pier, a deck or a beach within reach; out at sea nobody leaves a boat that floats. */
@@ -132,7 +158,7 @@ export class Boat extends Motor {
       if (o === this || !o.K.boat || o.state === 'gone' || Math.abs(o.pos.x - p.x) > K.long + o.K.long || Math.abs(o.pos.z - p.z) > K.long + o.K.long) continue;
       const gx = -Math.sin(o.yaw), gz = -Math.cos(o.yaw), M = o.K.long * 0.85 - o.K.wide, [s, t] = near2(p.x, p.z, fx, fz, L, o.pos.x, o.pos.z, gx, gz, M);
       const ax = p.x + fx * s, az = p.z + fz * s, bx = o.pos.x + gx * t, bz = o.pos.z + gz * t, R = K.wide + o.K.wide; let nx = ax - bx, nz = az - bz; const d = Math.hypot(nx, nz); if (d >= R) continue;
-      if (d > 1e-3) { nx /= d; nz /= d; } else { nx = -fz; nz = fx; } const deep = Math.min(R - d, 1.5), share = o.live ? o.K.weight / (o.K.weight + K.weight) : 0.2;
+      if (d > 1e-3) { nx /= d; nz /= d; } else { nx = -fz; nz = fx; } const me = this.driver?.human && !o.driver?.human && o.side !== 1 - this.side, deep = Math.min(R - d, 1.5), share = me ? 0.12 : o.driver?.human && !this.driver?.human && this.side !== 1 - o.side ? 0.88 : o.live ? o.K.weight / (o.K.weight + K.weight) : 0.2;
       p.x += nx * deep * share; p.z += nz * deep * share; o.pos.x -= nx * deep * (1 - share); o.pos.z -= nz * deep * (1 - share);
       const into = -((fx * this.v - gx * o.v) * nx + (fz * this.v - gz * o.v) * nz); if (into > 0) { const f = Math.abs(fx * nx + fz * nz); this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), into * f * share); this.spin += (fx * nz - fz * nx) * into * 0.004; }
       if (into > 5 && !this.rammed) { this.rammed = 1.5; const n = (into - 4) * 18 * K.weight / 30; o.hurt(n * (1 - share) * 2, this.driver, { id: 'ram' }); this.hurt(n * share, o.driver, { id: 'ram' }); this.fleet.on.knock?.(this, into); }
@@ -157,7 +183,8 @@ export class Boat extends Motor {
     this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
   }
   update(dt) {
-    super.update(dt); if (!this.live) return; const P = this.pad; if (P && this.hp < this.K.hp && Math.abs(this.v) < 1 && Math.hypot(this.pos.x - P.x, this.pos.z - P.z) < 30) this.mend(40 * dt);
+    super.update(dt); if (!this.live) return; const P = this.pad; if (P && this.hp < this.K.hp && Math.abs(this.v) < 1 && this.home_) this.mend(Math.max(40, this.K.hp * 0.03) * dt); if (this.home_ && this.vls && Math.abs(this.v) < 2 && (this.dock = (this.dock || 0) - dt) < 0) { this.dock = 8; if (this.vls.left < this.vls.D.carry) this.stock(); }
+    if (this.guards) for (const G of this.guards) G.update(dt); if (this.vls) { this.vls.update(dt); const s = this.driver; if (!this.I.missile) this.held = false; else if (s?.alive && this.vls.ready && !(s.human && this.held)) { this.held = true; this.spear(s, this.I.mark); } }
   }
   /** The deck gun of a submarine is under water when it dives. */
   shoot(dt) {
@@ -168,7 +195,23 @@ export class Boat extends Motor {
     // A turret firing heels the whole ship away from the guns, a little, and the water round her shivers.
     this.mounts.forEach((m, i) => { if ((m.kick || 0) > was[i] + 0.3 && this.arms[i]?.D.heavy) { const h = c.copy(m.d).applyQuaternion(q.copy(this.q).invert()); this.heave.rv -= h.x * 0.09; this.heave.pv += h.z * 0.03; this.heave.v -= 0.12; } });
     // The mortar on the after deck fires only while the ship lies still: a rolling, moving deck throws the bomb anywhere.
-    const R = this.mortar; if (R) { R.update(dt); this.still = Math.abs(this.v) < 0.8; const T = this.mortarAt; if (T && (!D0?.alive || !this.still)) this.mortarAt = null; else if (T && R.ready) { this.mortarAt = null; this.lob(D0, R, T); } }
+    const R = this.mortar; if (R?.D.smart) { R.update(dt); const T = this.mortarAt; this.still = true; if (T && !D0?.alive) this.mortarAt = null; else if (T && R.ready && !this.queue.length) { this.mortarAt = null; this.smart(D0, R, T); } if (this.queue.length) { const w = this.queue[0]; if (!D0?.alive) this.queue.length = 0; else if ((w.t -= dt) <= 0 && R.ammo > 0) { this.queue.shift(); this.throw(D0, R, w); } else if (R.ammo <= 0) this.queue.length = 0; } }
+    else if (R) { R.update(dt); this.still = Math.abs(this.v) < 0.8; const T = this.mortarAt; if (T && (!D0?.alive || !this.still)) this.mortarAt = null; else if (T && R.ready) { this.mortarAt = null; this.lob(D0, R, T); } }
+  }
+  /** The modern mortar: it fires under way, and its shells think. 1: one shell that steers itself onto a vehicle near the spot. 2: every shell
+   *  loaded, in a line across the spot. 3: one that bursts above the ground, for people in the open. */
+  smart(s, R, T) {
+    const X = this.fleet.missiles, p = V(T.x, 0, T.z); if (R.D.heads) {      // the Leviathan: as many warheads on enemy vehicles as there are near the spot, the rest all round it
+      const D = R.D, foes = this.fleet.list.filter((o) => locks(o, s.team, this.pos) && !o.K.air && o.reach(p) < D.spreadOut).sort((u, v) => u.reach(p) - v.reach(p)), from = V(...this.K.mortar.at).applyMatrix4(this.hull); from.y = Math.max(from.y, WATER + 0.5); R.shot(); this.fired = s.fired = this.M.now; this.heave.v -= 0.5; this.heave.pv += 0.05; let T0 = 0;
+      for (let i = 0; i < D.heads; i++) { const o = foes[i % Math.max(1, foes.length)], an = (i / (D.heads - 1)) * 6.283 + 0.4, r = i ? D.spreadOut * (i % 2 ? 0.75 : 0.45) : 0, mine = o && i < foes.length * 2 ? o : null, w = mine ? { x: mine.pos.x, z: mine.pos.z } : { x: p.x + Math.cos(an) * r, z: p.z + Math.sin(an) * r }, q = X.shell(this, s, from, w, D, 1, mine); q.core = p.clone(); q.lead = !i; q.T += i * 0.11; T0 = Math.max(T0, q.T); }
+      this.bomb = { x: p.x, z: p.z, t: this.M.now, T: T0 }; return;
+    } if (T.mode === 2) { const n = R.ammo, dx = T.x - this.pos.x, dz = T.z - this.pos.z, l = Math.hypot(dx, dz) || 1; for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * 11; this.queue.push({ x: T.x - (dz / l) * k + rand(-2, 2), z: T.z + (dx / l) * k + rand(-2, 2), mode: 2, t: i ? 0.32 : 0 }); } return; }
+    this.throw(s, R, { x: T.x, z: T.z, mode: T.mode || 1, mark: T.mode === 3 ? null : X.find(s.team, p, this.pos, R.D, 24, T.mark) });
+  }
+  throw(s, R, w) { const from = V(...this.K.mortar.at).applyMatrix4(this.hull), dx = w.x - from.x, dz = w.z - from.z; R.shot(); this.fired = s.fired = this.M.now; this.tube_ = { yaw: wrap(Math.atan2(-dx, -dz) - this.yaw), pitch: 1.1 }; const o = this.fleet.missiles.shell(this, s, from, w, R.D, w.mode, w.mark?.K.air ? null : w.mark); this.bomb = { x: w.x, z: w.z, t: this.M.now, T: o.T }; this.heave.v -= 0.15; }
+  /** One guided missile out of the next tube: straight up from a cell, aslant out of a box. */
+  spear(s, mark) {
+    const S = this.K.vls, f = S.from[(this.vls.mag - this.vls.ammo) % S.from.length], side = Math.sign(f[0]) || 1, from = V(...f).applyMatrix4(this.hull), d = V(S.tilt ? side * 0.8 : 0, 1, S.tilt ? -0.3 : 0).normalize().transformDirection(this.hull); if (from.y < WATER) from.y = WATER + 0.5; this.vls.shot(); if (mark && !locks(mark, s.team, this.pos)) mark = null; this.fleet.missiles.launch(this, s, from, d, this.vls.D, mark, this.aim, S.tilt ? 0.6 : 0.95); this.heave.v -= 0.08;
   }
   /** One bomb, high: just enough powder for the distance, and the steep one of the two arcs that land on the pointer. */
   lob(s, R, T) {
@@ -181,13 +224,47 @@ MAKERS.boat = Boat;
 
 /** The crew of a boat. The man at the wheel steers round the land by feeling ahead; the rest are gunners like in any vehicle. A landing
  *  boat makes for the beach below a flag and puts its squad ashore; a torpedo boat or a submarine hunts the enemy's boats. */
+const flat = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 export class Helm extends Crew {
+  start() { super.start(); this.path = this.end = this.prey = this.fish = this.lay_ = this.aim_ = null; this.run = this.patch = false; this.next_ = 0; this.more = 0; this.morT = this.mslT = undefined; }
   get kind() { return 'boat'; }
   plan(d) {
-    const m = this.m, M = m.M, K = m.K, T = d.team; this.age += 0.7; this.look(d); const shores = M.flags.filter((f) => f.shore);
+    const m = this.m, M = m.M, K = m.K, T = d.team, now = this.now; this.age += 0.7; this.look(d); const shores = M.flags.filter((f) => f.shore);
     if (K.beach) { if (!this.goal || this.age > 90 || (this.goal.owner === T && !this.goal.near[1 - T])) { let best = null, bs = -1e9; for (const f of shores) { const s = (f.owner !== T ? 2 : f.near[1 - T] ? 1.5 : -2) - Math.hypot(f.shore[0] - m.pos.x, f.shore[1] - m.pos.z) / 260 + rand(0.8); if (s > bs) { bs = s; best = f; } } this.goal = best; this.age = 0; } return; }
-    let foe = null, fd = 650; for (const v of m.fleet.list) { if (!v.K.boat || !v.live || v.side !== 1 - T || v.hidden) continue; const l = Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z); if (l < fd) { fd = l; foe = v; } } this.prey = foe;
-    if (!foe && (!this.goal || this.age > 40)) { const list = shores.filter((f) => f.owner !== T || f.near[1 - T]); this.goal = list[(Math.random() * list.length) | 0] || shores[0] || null; this.age = 0; }
+    // The nearest enemy ship, rather one that is already hurt, and not the one everybody else is after.
+    let foe = null, bs = 800; for (const v of m.fleet.list) { if (!v.K.boat || !v.live || v.side !== 1 - T || v.hidden) continue; const l = flat(v.pos, m.pos), s = l - (1 - v.health) * 160 - (v === this.prey ? 60 : 0) + m.fleet.list.filter((o) => o !== m && o.K.boat && o.side === T && o.brain.prey === v).length * 90; if (l < 800 && s < bs) { bs = s; foe = v; } } this.prey = foe;
+    if (!this.goal || this.age > 45) { let best = null, gs = -1e9; for (const f of shores) { const s = (f.owner !== T ? 1.4 : 0) + (f.near[1 - T] ? 1.2 : 0) - flat({ x: f.shore[0], z: f.shore[1] }, m.pos) / 420 + rand(1); if (s > gs) { gs = s; best = f; } } this.goal = best; this.age = 0; }
+    // Badly hurt: home to the yard. Hurt and alone: stop where she is and mend the holes. Back out once she is whole.
+    const alone = now - m.hot > 9 && (!foe || flat(foe.pos, m.pos) > 330); if (m.health < 0.32) this.run = true; else if (m.health > 0.9) this.run = false; if (m.health > 0.93 || !alone) this.patch = false; else if (alone && m.health < (this.run ? 0.9 : 0.7)) this.patch = true;
+    // What is coming at her through the water, and how long until it is here.
+    this.fish = null; for (const o of m.fleet.torps?.list || []) { if (o.team === T) continue; const dx = m.pos.x - o.p.x, dz = m.pos.z - o.p.z, k = dx * o.d.x + dz * o.d.z; if (k > 0 && k < 190 && Math.abs(dx * o.d.z - dz * o.d.x) < K.long + 14) { this.fish = o; break; } }
+    this.course(this.where(T), K);
+  }
+  /** Where she wants to be: beside her prey at the distance her weapons like, or off the beach that is fought over. */
+  where(T) {
+    const m = this.m, K = m.K, p = m.pos, f = this.prey, P = m.pad; if (this.run && P) return { x: P.x, z: P.z };
+    if (f) { const want = K.stand || (K.dive ? 190 : 170), l = flat(f.pos, p) || 1, ux = (p.x - f.pos.x) / l, uz = (p.z - f.pos.z) / l, k = (this.hand ||= m.i % 2 ? 1 : -1), a0 = l > want * 1.5 ? 0.15 : 0.55, c = Math.cos(a0 * k), s = Math.sin(a0 * k); return { x: clamp(f.pos.x + (ux * c - uz * s) * want, 50 - HX, HX - 50), z: clamp(f.pos.z + (uz * c + ux * s) * want, 50 - HZ, HZ - 50) }; }
+    const g = this.goal; if (!g) return { x: p.x, z: p.z }; const r = 60 + (m.i % 3) * 45, w = this.now * (5 / r) * (m.i % 2 ? 1 : -1) + m.i * 2.1; return { x: g.shore[0] + Math.cos(w) * r * 1.5, z: g.shore[1] + (MAP.offing ? MAP.offing - (K.stand || 0) * 0.15 : 85) + Math.sin(w) * r * 0.4 };
+  }
+  /** A course on the chart, worked out anew every few seconds or when the target has moved. */
+  course(to, K) { const now = this.now, m = this.m; if (this.path && now < this.next_ && Math.hypot(to.x - this.end.x, to.z - this.end.z) < 45) return; this.next_ = now + rand(4, 7); this.end = to; const C = chart(m.map); this.keel_ = K.draft + (K.dive ? K.dive * 0.6 : 0) + 0.4; this.path = C.route(m.pos, to, this.keel_, K.wide) || C.route(m.pos, to, K.draft + 0.3, K.wide * 0.6); this.leg = 0; }
+  /** The furthest point of the course she can steer for in a straight line. */
+  ahead() { const m = this.m, L = this.path, C = chart(m.map), q = C.for(this.keel_, m.K.wide); if (!L?.length) return this.end; let i = Math.min(this.leg, L.length - 1); while (i + 1 < L.length && (flat(L[i], m.pos) < m.K.long * 0.8 || (flat(L[i + 1], m.pos) < 200 && C.clear(q, m.pos, L[i + 1])))) i++; this.leg = i; return L[i]; }
+
+  // --- what she fires ----------------------------------------------------------------------------------------------------------------
+  /** Guided missiles at ships first, then tanks and aircraft, two at a time at anything with automatic guns. */
+  missiles(d, dt) {
+    const m = this.m, I = m.I, A = m.vls; I.missile = false; if (!A || (this.mslT = (this.mslT ?? rand(6, 14)) - dt) > 0) return; if (!A.ready) { this.mslT = 0.6; return; } if (this.more > 0 && this.aim_ && locks(this.aim_, d.team, m.pos)) { this.more--; this.mslT = this.more ? 0.9 : rand(7, 15) * (1.6 - d.skill * 0.6); I.mark = this.aim_; I.missile = true; return; }
+    let best = null, bs = 0.6; for (const o of m.fleet.list) { if (o === m || o.K.still || !locks(o, d.team, m.pos)) continue; const l = flat(o.pos, m.pos); if (l < 60 || l > 880) continue; const man = o.people.some((s) => s.human), coming = m.fleet.missiles.list.filter((q) => q.mark === o && q.team === d.team).length, s = (o.K.boat ? 3 : o.K.air ? 1.1 : o.K.tank ? 1.7 : 0.7) + (o === this.prey ? 1 : 0) - l / 420 - coming * 1.1 - (man ? (this.now - (this.hu ?? -99) < 22 ? 9 : 0.4) : 0) + rand(0.9); if (s > bs) { bs = s; best = o; } }
+    if (!best) { this.mslT = rand(2, 5); return; } if (best.people.some((s) => s.human)) this.hu = this.now; this.aim_ = best; this.more = best.guards ? 3 : best.K.boat ? 2 : 1; this.mslT = 0.05;
+  }
+  /** The mortar, at a crowd round a flag, a ship that lies still, or a tank that has stopped. An old one needs the ship to stop first. */
+  bombs(d, dt) {
+    const m = this.m, I = m.I, M = m.M, R = m.mortar, T = d.team; if (!R) return; const smart = R.D.smart; if (this.lay_) { const w = this.lay_; if (!smart) { I.gas = 0; I.stop = true; } w.t -= dt; if (w.t < 0 || this.now - m.hot < 1.2 && !smart) { this.lay_ = null; return; } if ((smart || Math.abs(m.v) < 0.8) && R.ready) { this.lay_ = null; if (smart) m.mortarAt = { x: w.x, z: w.z, mode: w.mode, mark: w.mark }; else { const from = V(...m.K.mortar.at).applyMatrix4(m.hull); R.shot(); m.fired = d.fired = this.now; m.fleet.missiles.shell(m, d, from, w, R.D, 2); } this.morT = rand(14, 26) * (1.5 - d.skill * 0.5); } return; }
+    if ((this.morT = (this.morT ?? rand(10, 22)) - dt) > 0) return; this.morT = rand(3, 6); if (!R.ready || (!smart && (m.hidden || (this.prey && flat(this.prey.pos, m.pos) < 230)))) return; const near = (q, r) => M.armies[T].some((s) => s.alive && Math.hypot(s.pos.x - q.x, s.pos.z - q.z) < r), far = (q) => { const l = flat(q, m.pos); return l > R.D.range[0] + 20 && l < R.D.range[1] * 0.92; }, err = (l) => l * (0.012 + 0.03 * (1 - d.skill)); let best = null, bs = 1.1;
+    for (const f of M.flags) { const n = f.near[1 - T]; if (n < 2 || !far(f)) continue; const men = M.armies[1 - T].filter((s) => s.alive && !s.hidden && !s.ride && Math.hypot(s.pos.x - f.x, s.pos.z - f.z) < 26); if (!men.length) continue; const q = men[(Math.random() * men.length) | 0].pos, s = n * 0.6 + rand(0.8); if (s > bs && !near(q, R.D.heads ? 78 : smart ? 24 : 32)) { bs = s; best = { x: q.x, z: q.z, mode: n > 3 && Math.random() < 0.45 ? 2 : 3 }; } }
+    for (const o of m.fleet.list) { if (!locks(o, T, m.pos) || o.K.air || o.K.still || !far(o.pos)) continue; const s = (o.K.boat ? 2.2 : o.K.tank ? 1.6 : 0.4) - Math.abs(o.v) * (smart ? 0.05 : 0.5) + rand(0.8); if (s > bs && !near(o.pos, R.D.heads ? 78 : 22)) { bs = s; best = { x: o.pos.x, z: o.pos.z, mode: o.K.boat && Math.random() < 0.4 ? 2 : 1, mark: o }; } }
+    if (best) { const k = err(flat(best, m.pos)); best.x += rand(-k, k); best.z += rand(-k, k); best.t = smart ? 2 : 14; this.lay_ = best; }
   }
   /** Turrets look for boats first, then people on the shore within reach. */
   look(d) { const m = this.m; this.foe = null; for (const v of m.fleet.list) { if (v === m || !v.live || v.side !== 1 - d.team || v.hidden) continue; if (Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z) < 240) { this.foe = v; return; } } }
@@ -198,19 +275,29 @@ export class Helm extends Crew {
     const ok = (yaw) => { const fx = -Math.sin(yaw), fz = -Math.cos(yaw); for (let l = m.K.long * 0.4; l <= far; l += 3) for (const s of [-w, 0, w]) { const x = p.x + fx * l - fz * s, z = p.z + fz * l + fx * s; if (Math.abs(x) > HX - 20 || Math.abs(z) > HZ - 20 || m.under(x, z) < keel) return false; } return true; };
     for (const k of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.35, -1.35, 1.9, -1.9, 2.6, -2.6]) { const y = want + k * (this.side || 1); if (near || ok(y)) { if (k) this.side = Math.sign(k) * (this.side || 1); return y; } } return want + Math.PI;
   }
+  /** No friend between her and where the torpedo goes. */
+  lane(q) { const m = this.m, p = m.pos, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; return !m.fleet.list.some((o) => { if (o === m || !o.K.boat || !o.live || o.side !== m.side) return false; const x = o.pos.x - p.x, z = o.pos.z - p.z, k = (x * dx + z * dz) / l; return k > 0 && k < l + 60 && Math.abs(x * dz - z * dx) / l < o.K.long * 0.9 + 4; }); }
   drive(d, dt) {
     const m = this.m, K = m.K, I = m.I, M = m.M, p = m.pos; if ((this.think -= dt) < 0) { this.think = rand(0.5, 0.9); this.plan(d); }
-    I.hand = true; I.gas = 0; I.wheel = 0; I.fire = I.stop = false; if (M.over) return; let to = null, gas = 1, near = false;
+    I.hand = true; I.gas = 0; I.wheel = 0; I.fire = I.stop = I.fix = I.missile = false; if (M.over) return; let to = null, gas = 1, near = false;
     if (K.beach) {
       const g = this.goal; if (!g) return; to = { x: g.shore[0], z: g.shore[1] }; const l = Math.hypot(to.x - p.x, to.z - p.z); near = l < 70; gas = l < 30 ? 0.55 : 1;
       if (m.ramp > 0.8 || (l < 14 && Math.abs(m.v) < 0.6)) { this.ashore = (this.ashore || 0) + dt; I.gas = 0.15; if (this.ashore > 0.6) for (const s of m.people) if (!s.human && s !== d) m.out(s); if (this.ashore > 3 && m.people.every((s) => s === d || s.human)) m.out(d); return; } this.ashore = 0;
     } else {
-      const f = this.prey; if (f) { const l = Math.hypot(f.pos.x - p.x, f.pos.z - p.z), lead = l / (K.torps?.speed || 25); to = { x: f.pos.x + f.vel.x * lead, z: f.pos.z + f.vel.z * lead }; const off = Math.abs(wrap(Math.atan2(-(to.x - p.x), -(to.z - p.z)) - m.yaw)); if (l < K.torps.range * 0.55 && off < 0.07 && m.torps.ready && this.now - (this.shot || -9) > 2.5) { I.fire = true; this.shot = this.now; } if (l < 230 && !(m.torps?.ready && l < K.torps.range * 0.5 && off < 0.5)) { const sx = p.x - f.pos.x, sz = p.z - f.pos.z, k = (m.i % 2 ? 1 : -1) / (Math.hypot(sx, sz) || 1); to = { x: f.pos.x + (sx * 0.6 - sz * k * 160) * (sx ? 1 : 1) * (150 / Math.max(1, Math.hypot(sx * 0.6 - sz * k * 160, sz * 0.6 + sx * k * 160))), z: f.pos.z + (sz * 0.6 + sx * k * 160) * (150 / Math.max(1, Math.hypot(sx * 0.6 - sz * k * 160, sz * 0.6 + sx * k * 160))) }; } if (K.dive) I.dive = l < 260 && l > 90; }      // in gun range: circle the enemy at 150 m, guns on the beam
-      else { const g = this.goal; if (!g) return; const r = 55 + (m.i % 2) * 30, a2 = this.now * (8 / r) + m.i * 2; to = { x: g.shore[0] + Math.cos(a2) * r, z: g.shore[1] + 85 + Math.sin(a2) * r * 0.4 }; gas = 0.6; if (K.dive) I.dive = false; }
+      to = this.end ? this.ahead() : { x: p.x, z: p.z }; const f = this.prey, l = f ? flat(f.pos, p) : 999, fin = this.end ? flat(this.end, p) : 0; near = false; gas = this.run ? 1 : f ? (l < (K.stand || 170) * 0.7 ? 0.7 : 1) : 0.6;
+      // Torpedoes run straight: when the prey is in reach and nothing else is urgent she points her bow where it will be.
+      if (f && m.torps && !this.run && !this.patch) { const T = K.torps, t = l / T.speed, q = { x: f.pos.x + f.vel.x * t, z: f.pos.z + f.vel.z * t }, way = Math.atan2(-(q.x - p.x), -(q.z - p.z)), off = Math.abs(wrap(way - m.yaw)), hit = Math.atan2(f.K.long * 0.7, l); if (m.torps.ready && l < T.range * 0.6 && l > 35) { if (l < T.range * 0.45 && (off < 1.1 || m.torps.ammo > 1)) to = q; if (off < Math.min(0.12, hit) && this.now - (this.shot || -9) > 2.5 && this.lane(q)) { I.fire = true; this.shot = this.now; } } }
+      if (K.dive) I.dive = !!((this.fish && m.depth < 1) || (f && l < 280 && l > 45) || (this.now - m.hot < 5 && m.health < 0.8) || (K.vls && m.vls.load > 6 && f && l < 480));
+      // A torpedo: turn along its track, whichever way is shorter, and go.
+      if (this.fish) { const e = Math.atan2(-this.fish.d.x, -this.fish.d.z), a1 = Math.abs(wrap(e - m.yaw)) < Math.PI / 2 ? e : e + Math.PI; to = { x: p.x - Math.sin(a1) * 90, z: p.z - Math.cos(a1) * 90 }; gas = 1; this.wayT = 0; }
+      else if (this.patch && !(K.dive && m.depth > 1)) { I.fix = I.stop = true; if (Math.abs(m.v) < 1.5) { this.stuck = 0; this.missiles(d, dt); return; } gas = 0; }
+      else if (this.run && fin < 34) { I.stop = true; this.stuck = 0; this.missiles(d, dt); return; } else if (fin < 26 && !f) gas = 0.35;
+      this.missiles(d, dt); this.bombs(d, dt); if (I.stop) { this.stuck = 0; if (this.lay_) return; }
     }
     const keel = K.draft + (K.dive ? m.depth : 0) + 0.5; if ((this.wayT = (this.wayT || 0) - dt) < 0) { this.wayT = 0.3; this.way = this.steer(to, keel, near); } const off = wrap(this.way - m.yaw);
     // Stuck on something: back off, turned the other way.
     if (Math.abs(m.v) < 0.7 && !m.beached) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt); if (this.stuck > 3 + K.weight * 0.12) { this.back = 3 + K.weight * 0.15; this.stuck = 0; } if (this.back > 0) { this.back -= dt; I.gas = -1; I.wheel = -Math.sign(off || 1); return; }
-    I.wheel = clamp(off * 2.2, -1, 1); I.gas = gas * (Math.abs(off) > 1.6 && K.weight < 20 ? 0.35 : 1);      // a big ship turns under way, not by slowing down
+    let helm = off * 2.2; for (const o of m.fleet.list) { if (o === m || !o.K.boat || o.state === 'gone') continue; const x = o.pos.x - p.x, z = o.pos.z - p.z, R = K.long + o.K.long + 18; if (x * x + z * z > R * R) continue; const fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw), k = x * fx + z * fz, side = x * -fz + z * fx; if (k > -5 && Math.abs(side) < K.wide + o.K.wide + 16) { helm += side >= 0 ? 1.3 : -1.3; gas *= 0.65; } }      // another ship close ahead: give way to the side that is free
+    I.wheel = clamp(helm, -1, 1); I.gas = gas * (Math.abs(off) > 1.6 && K.weight < 20 ? 0.35 : 1);      // a big ship turns under way, not by slowing down
   }
 }

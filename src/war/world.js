@@ -148,6 +148,7 @@ export class WarWorld extends World {
   }
   /** Fences, crates and sandbags come apart. */
   shatter(P, K, from) {
+    if (this.map.desert?.burst(P, this)) return;      // full of fuel: it does not fall apart, it goes up
     const wood = !/Stone|Rock|Sandbag|Well|Grave|Statue/.test(P.name), c = wood ? [0.3, 0.2, 0.12] : /Sandbag/.test(P.name) ? [0.45, 0.36, 0.24] : [0.4, 0.38, 0.35], n = clamp(Math.round(K.w * K.h * K.d * P.sx * 6), 4, 12), dx = P.x - from.x, dz = P.z - from.z, l = Math.hypot(dx, dz) || 1;
     for (let i = 0; i < n; i++) this.walls.rubble.add(wood ? 'brick' : 'rock', V(P.x + rand(-0.5, 0.5) * K.w * P.sx, P.y + rand(0.1, K.h * P.sy), P.z + rand(-0.5, 0.5) * K.d * P.sx), V((dx / l) * rand(2, 6) + rand(-2, 2), rand(2, 6), (dz / l) * rand(2, 6) + rand(-2, 2)), wood ? rand(0.5, 1.2) : rand(0.06, 0.16), c.map((v) => v * rand(0.8, 1.2)));
     for (let i = 0; i < 4; i++) this.fx.P.add({ p: V(P.x, P.y + 0.4, P.z), v: V(rand(-1, 1), rand(0.2, 1), rand(-1, 1)), life: rand(0.8, 1.8), size: [0.4, rand(1.2, 2)], col: [0.5, 0.45, 0.38], alpha: 0.35, spr: 5 + ((Math.random() * 3) | 0), drag: 2, fadeIn: 0.05, spin: rand(-0.5, 0.5) });

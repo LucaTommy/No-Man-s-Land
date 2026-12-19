@@ -111,7 +111,7 @@ export function makeIcons(renderer, guns, items) {
   const s = new THREE.Scene(), cam = new THREE.OrthographicCamera(); s.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff }); const out = {};
   const snap = (o, W, H) => {
     const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); o.visible = true; s.add(o); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(V()), z = b.getSize(V()), hw = Math.max((z.z / 2) * 1.06, (z.y / 2) * (W / H) * 1.1);
-    cam.left = -hw; cam.right = hw; cam.top = (hw * H) / W; cam.bottom = -cam.top; cam.near = 0.1; cam.far = 10; cam.position.set(5, c.y, c.z); cam.lookAt(0, c.y, c.z); cam.updateProjectionMatrix(); const cv = shootTo(renderer, rt, W, H, s, cam); s.remove(o); rt.dispose(); return cv;
+    cam.left = -hw; cam.right = hw; cam.top = (hw * H) / W; cam.bottom = -cam.top; cam.near = 0.1; cam.far = z.x + 4; cam.position.set(c.x + z.x / 2 + 2, c.y, c.z); cam.lookAt(c.x, c.y, c.z); cam.updateProjectionMatrix(); const cv = shootTo(renderer, rt, W, H, s, cam); s.remove(o); rt.dispose(); return cv;
   };
   /** Also used when something is screwed onto a gun later: the gun goes back exactly where it was. */
   const icon = (g) => { const o = g.group, up = o.parent, on = o.visible, p = o.position.clone(), q = o.quaternion.clone(); o.position.set(0, 0, 0); o.quaternion.identity(); g.icon = snap(o, 220, 72); o.position.copy(p); o.quaternion.copy(q); o.visible = on; up?.add(o); };

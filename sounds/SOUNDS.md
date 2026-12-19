@@ -184,3 +184,26 @@ The three loops must run on without a gap: ask for a seamless loop, and no fade 
 | `plane_hit` x2 | 0.8 s | Plane torn open by gunfire, metal ripping | armour hit |
 | `plane_fall` x2 | 3 s | Shot-down plane screaming towards the ground, engine howling, no explosion | silent |
 | `plane_roll` x2 | 0.8 s | Plane rolling quickly, rush of air | silent |
+
+### Ships and Amber Coast
+
+The wind beds and `ciws` must run on without a gap: ask for a seamless loop, and no fade at the start or end.
+
+| File | Length | Prompt | Borrows now |
+| --- | --- | --- | --- |
+| `leviathan` | 4 s | Giant ballistic missile bursting out of a submarine through the water, deep boom, spray, then a huge roaring engine climbing away | helicopter missile, much slower |
+| `scar_shot` x3 | 0.6 s | Single 7.62 battle rifle shot, hard heavy crack, short outdoor tail | M4 |
+| `vector_shot` x3 | 0.4 s | Single .45 submachine gun shot, short dull punchy pop | MP5 |
+| `pkm_shot` x3 | 0.6 s | Single shot of a belt-fed 7.62 machine gun, heavy hammering bang, metal rattle | M249 |
+| `barrett_shot` x2 | 2 s | Single .50 calibre rifle shot, enormous blast with a concussive thump, very long rolling echo | sniper rifle |
+| `missile_launch` x2 | 2.5 s | Guided missile leaving a warship straight up out of its cell, hard blast of gas, then a roaring rocket climbing away | helicopter missile, slower |
+| `ciws` | 4 s loop | Automatic gatling gun of a warship firing without pause, deep tearing roar at 75 rounds a second, seamless loop | helicopter minigun |
+| `ship_gun` x3 | 2 s | Big naval gun fired once, sharp heavy crack with a long echo over open water | explosion |
+| `mortar_shot` x2 | 1.5 s | Heavy ship mortar fired, deep hollow thump out of a wide tube | rocket launch |
+| `torpedo_launch` x2 | 1.5 s | Torpedo pushed out of its tube by compressed air, then a heavy splash | rocket launch |
+| `torpedo_hit` x2 | 3 s | Torpedo exploding under a ship, deep underwater boom, tall column of water falling back | explosion |
+| `splash` x3 | 1.5 s | Large shell hitting the sea, tall splash, water raining down | silent |
+| `amb_shamal` | 30 s loop | Strong desert sandstorm, hissing sand and howling wind, no music, no voices, seamless loop | silent |
+| `amb_amber` | 30 s loop | Warm evening desert by the sea, light wind over dry grass, far surf, seamless loop | silent |
+| `amb_inferno` | 30 s loop | Night desert with oil wells burning in the distance, low rumbling fire and wind, seamless loop | silent |
+| `amb_pearl` | 30 s loop | Quiet hazy morning on a desert coast, soft surf, a few far gulls, seamless loop | silent |

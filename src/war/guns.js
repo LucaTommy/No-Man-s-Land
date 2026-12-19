@@ -3,6 +3,7 @@
 
 import { ROCKET } from './arms.js';
 import { MODERN } from './era.js';
+import { MAP } from './maps/index.js';
 import { WEAPONS } from '../weapons.js';
 
 const UNDER = { F: [0.72, 0.18, -0.68], P: [0.12, 1, 0.05], grip: 0.75 }, SUPPORT = { F: [0.12, -0.28, -0.95], P: [1, 0.1, 0.1], grip: 0.8 };
@@ -92,6 +93,20 @@ const NEW_GUNS = [
   now('pistol_desert_eagle_50', { spare: 28, noise: 70, speed: 190, reach: 16, falloff: 15, dmg: 58 }),
   now('pistol_m1911a1', { spare: 35, noise: 60, speed: 180, reach: 14, falloff: 13 }),
 ];
+// Amber Coast has its own four: one for each class, carried by both armies.
+const OVER = { off: [0.045, -0.005, 0], F: [0.75, 0.5, -0.4], P: [-0.3, 0.3, 0.9] };      // the left hand reaches over to a handle on the right side
+const COAST_GUNS = [
+  { ...now('rifle_m4a1_sopmod'), id: 'rifle_scar_l_mk16', spare: 180, noise: 88, speed: 320, reach: 48, falloff: 52, name: 'Rifle S16', rpm: 620, dmg: 33, spread: 0.28, bloom: 0.17,
+    hold: rifle([0, 0.02, 0.415]), rhand: { at: [0, -0.053, 0.133], ...FIRE }, lhand: { at: [0, 0.006, -0.14], ...UNDER }, recoil: { back: 0.028, up: 1.9, side: 0.6, cam: 0.45 }, charge: 0.05, chargeHand: OVER },
+  { ...now('rifle_m4a1_sopmod'), id: 'smg_kriss_vector', spare: 231, noise: 62, speed: 230, reach: 22, move: 1.08, falloff: 18, name: 'SMG V45', cls: 'Submachine gun', rpm: 1150, mag: 33, dmg: 20, spread: 0.55, bloom: 0.07,
+    hold: { ...rifle([0.001, 0.035, 0.3]), hip: [-0.05, -0.035, -0.1], ads: [-0.065, 0.03, -0.1] }, rhand: { at: [0.001, -0.025, 0.01], ...FIRE }, lhand: { at: [0.001, -0.035, -0.2], ...UNDER }, recoil: { back: 0.01, up: 0.55, side: 0.35, cam: 0.16 }, flash: 0.55, shell: ['brass', 0.65], magOut: [0, -0.14, 0], charge: 0.03, chargeHand: OVER },
+  { ...now('lmg_m249_saw'), id: 'lmg_pkm', spare: 300, noise: 98, speed: 320, reach: 60, falloff: 60, bipod: true, name: 'Belt Gun PK', rpm: 660, mag: 100, dmg: 33, spread: 0.6, bloom: 0.1,
+    hold: { ...rifle([0, 0.015, 0.57]), hip: [-0.05, -0.05, -0.06] }, rhand: { at: [0, -0.052, 0.189], ...FIRE }, lhand: { at: [0, 0.006, -0.145], ...UNDER }, recoil: { back: 0.026, up: 1.5, side: 1, cam: 0.38 } },
+  { ...now('sniper_ai_awm'), id: 'sniper_barrett_m82a1', spare: 40, noise: 130, speed: 420, reach: 100, move: 0.9, name: 'Heavy Rifle .50', rpm: 100, mag: 10, dmg: 165, spread: 0.03, hipSpread: 3.8,
+    hold: rifle([0, 0.145, 0.68]), rhand: { at: [0, 0.078, 0.454], ...FIRE }, lhand: { at: [0, 0.135, -0.03], ...UNDER }, recoil: { back: 0.09, up: 7.5, side: 1.4, cam: 3.8 }, flash: 2, shell: ['brass', 1.6],
+    mech: { part: 'Charging_Handle', travel: 0.06 }, cycle: undefined, cycleSnd: undefined, reload: 'ar', magOut: [0, -0.15, 0], chargePart: 'Charging_Handle', charge: 0.06, chargeHand: OVER },
+];
+if (MAP.desert) NEW_GUNS.push(...COAST_GUNS);
 const NEW_LAUNCHERS = [{ ...DEPOT.lnch_rpg7, spare: 2, noise: 100, cls: 'Rocket', dmg: 460, arm: ROCKET[0] }];
 export const GUNS = MODERN ? NEW_GUNS : OLD_GUNS, LAUNCHERS = MODERN ? [NEW_LAUNCHERS[0], NEW_LAUNCHERS[0]] : OLD_LAUNCHERS;
 export const ALL = MODERN ? [...GUNS, NEW_LAUNCHERS[0]] : [...GUNS, ...LAUNCHERS];
@@ -110,6 +125,7 @@ const NEW_CLASSES = {
   support: { name: 'Support', gun: ['lmg_m249_saw', 'lmg_m249_saw'], frags: 2, smokes: 1, gear: 'ammo', about: 'A hundred rounds a belt. H drops ammunition. Repairs vehicles.' },
   scout: { name: 'Scout', gun: ['sniper_ai_awm', 'sniper_ai_awm'], frags: 2, smokes: 1, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
 };
+if (MAP.desert) for (const [k, id, about] of [['assault', 'rifle_scar_l_mk16', 'A hard-hitting rifle with a laser, grenades, and rockets against tanks.'], ['medic', 'smg_kriss_vector', 'Very fast, up close. Gets fallen soldiers back on their feet. H drops a medical bag.'], ['support', 'lmg_pkm', 'A heavy belt-fed gun. H drops ammunition. Repairs vehicles.'], ['scout', 'sniper_barrett_m82a1', 'Ten rounds without working a bolt. H fires a flare that shows every enemy below it.']]) Object.assign(NEW_CLASSES[k], { gun: [id, id], about });
 export const CLASSES = MODERN ? NEW_CLASSES : OLD_CLASSES;
 export const ORDER = Object.keys(CLASSES);
 
