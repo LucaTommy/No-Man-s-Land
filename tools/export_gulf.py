@@ -10,7 +10,7 @@ The guided missile destroyer is not from any library: it is built here, plate by
 """
 import os, sys, json, statistics
 HERE = os.path.dirname(os.path.abspath(__file__)); text = open(os.path.join(HERE, 'export_modern.py'), encoding='utf8').read()
-argv = sys.argv[sys.argv.index('--') + 1:]; REPO = argv[1]; ONLY = next((a[5:].split(',') for a in argv if a.startswith('only=')), None); wants = lambda k: not ONLY or k in ONLY      # only=vehicles,ships,jumbo,rig: look at some of it, write nothing
+argv = sys.argv[sys.argv.index('--') + 1:]; REPO = argv[1]; ONLY = next((a[5:].split(',') for a in argv if a.startswith('only=')), None); wants = lambda k: not ONLY or k in ONLY      # only=vehicles,ships,jumbo,rig: look at some of it, write nothing; with `write`, only=vehicles writes their file
 exec(text.split('# name in the game:')[0])                                        # imports, src, out, CHECK
 APC = dict(file='Military', obj='Military_003', turn=math.pi / 2, turret=lambda c: c.z > 2.1 and abs(c.x) < .5 and c.y < -.9, gun=lambda c: c.z > 2.22 and c.y < .3 and (abs(c.x) > .3 or c.z > 2.5),
            ring=(0, -1.42, 1.95), trunnion=(0, -1.42, 2.42))
@@ -26,7 +26,7 @@ if 'Shade' in AIR:
     up_ = up_ if up_[2] > 0 else -up_; span = np.cross(fore, up_); o.data.transform(Matrix((span.tolist(), fore.tolist(), up_.tolist())).to_4x4())
 exec('for name, A in AIR.items():' + PARTS_[1])
 if 'Reaper' in AIR:                                                                   # its rotor: everything above the mast, but not the tail
-    o = next(o for o in DONE if o.name == 'Reaper_Hull'); ro = split(o.data, lambda c: c.z > .77 and c.y > -5.2); vs = [v.co for v in ro.vertices]; hub = Vector((.1, 1.2, .8))
+    o = next(o for o in DONE if o.name == 'Reaper_Hull'); ro = split(o.data, lambda c: c.z > .66 and c.y > -5.1); vs = [v.co for v in ro.vertices]; hub = Vector((.1, 1.2, .8))
     for i in range(6000): far = max(vs, key=lambda v: (v.x - hub.x) ** 2 + (v.y - hub.y) ** 2) if i < 300 else far; hub.x += (far.x - hub.x) / (i + 8) * (i < 300); hub.y += (far.y - hub.y) / (i + 8) * (i < 300)
     print('REAPER HUB', [round(q, 2) for q in hub], 'radius', round(max(math.hypot(v.x - hub.x, v.y - hub.y) for v in vs), 2)); xs = [v.co.x for v in o.data.vertices if -4 < v.co.y < -2]; cx = (min(xs) + max(xs)) / 2; print('REAPER OFF', round(cx, 2)); o.data.transform(Matrix.Translation((-cx, 0, 0))); ro.transform(Matrix.Translation((-cx, 0, 0))); put('Reaper_Rotor', ro, hub - Vector((cx, 0, 0)))
 tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
@@ -37,7 +37,7 @@ def pick(obs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in obs: o.select_set(True)
     bpy.context.view_layer.objects.active = obs[0]
-if not ONLY: pick(DONE); bpy.ops.export_scene.gltf(filepath=os.path.join(REPO, 'public/models/gulf.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_materials='EXPORT')
+if not ONLY or 'write' in argv: pick(DONE); bpy.ops.export_scene.gltf(filepath=os.path.join(REPO, 'public/models/gulf.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_materials='EXPORT')
 
 # --- ships -------------------------------------------------------------------------------------------------------------------
 LAND = DONE[:]; AFLOAT = []; _hues = {}

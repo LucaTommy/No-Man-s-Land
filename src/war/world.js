@@ -7,6 +7,7 @@ import { HX, HZ, WATER } from './land.js';
 import { THROWABLES } from '../combat.js';
 import { ARMIES } from './guns.js';
 import { H } from './field.js';
+import { stray } from './missile.js';
 
 const DROP = 9.8, ZONE = { head: 2.1, body: 1, legs: 0.7 }, a = V(), u = V();
 
@@ -64,14 +65,14 @@ export class WarWorld extends World {
     b.far += go; b.p.copy(head); b.v.y -= DROP * dt * (b.seek ? 0 : b.D.rocket ? 0.6 : 1); b.t += dt;
     if (hit.kind === 'none') return b.t < (b.D.life || (b.D.seek ? 6 : b.D.rocket ? 3 : 1.4)) && Math.abs(b.p.x) < HX + 20 && Math.abs(b.p.z) < HZ + 20;
     if (b.D.blast) return this.arrive(b, d, hit); const drop = this.fade(b.D, b.far); hit.distance = b.far; if (hit.motor) { this.clang(b, d, hit, drop); return false; }
-    if (hit.kind === 'soldier') { const n = b.D.dmg * drop * ZONE[hit.zone]; this.fx.hitBody(hit.point, d, 1); this.hooks.struck?.(hit.soldier, n, b.by, { id: b.D.id, zone: hit.zone }); if (b.by.person) this.told(b.by, hit.point, n, hit.zone, hit.soldier.dead, false); } else { if (hit.fighter && b.by.stats) b.by.stats.hits++; this.land(b.by, d, hit, b.D, drop); }
+    if (hit.kind === 'soldier') { const n = b.D.dmg * drop * ZONE[hit.zone]; this.fx.hitBody(hit.point, d, 1); this.hooks.struck?.(hit.soldier, n, b.by, { id: b.D.id, zone: hit.zone }); if (b.by.person) this.told(b.by, hit.point, n, hit.zone, hit.soldier.dead, false); } else { if (hit.fighter && b.by.stats) b.by.stats.hits++; if (hit.box?.tag === 'house') this.map.towers?.peck(hit.box, hit.point, b.D, b.by); this.land(b.by, d, hit, b.D, drop); }
     if (hit.kind === 'ground' && b.p.y < -0.5) this.splash(b.p); return false;
   }
   /** A missile turns after the plane it is locked on, as hard as it can. Flares fool it most of the time. */
   home(b, dt) {
     const T = b.seek, D = b.D, air = T.K.air; if (air ? !T.shown : !T.live) { b.seek = null; return; } if (T.flareT > T.M.now && b.seen !== T.flareT) { b.seen = T.flareT; if (Math.random() < 0.8) { b.seek = null; return; } }       // flares, or a tank's smoke
     const sp = b.v.length(), up = air ? 0 : 1.2; if (!air && !b.warned && b.p.distanceTo(T.pos) < 90) { b.warned = true; if (!T.driver?.human && Math.random() < 0.55) T.veil(); }
-    a.copy(T.pos).addScaledVector(T.vel, Math.min(1.5, b.p.distanceTo(T.pos) / sp) * 0.7).sub(b.p); a.y += up; const l = a.length(); if (l < (air ? 4.5 : 3)) { b.hit_ = T; return; }
+    if (b.off === undefined) b.off = stray(T, b.p, 330); a.copy(T.pos).addScaledVector(T.vel, Math.min(1.5, b.p.distanceTo(T.pos) / sp) * 0.7).sub(b.p); a.y += up; if (b.off) { a.add(b.off); if (a.length() < 5 || (b.p.distanceTo(T.pos) < 26 && a.dot(b.v) < 0)) { b.seek = null; return; } } const l = a.length(); if (!b.off && l < (air ? 4.5 : 3)) { b.hit_ = T; return; }
     a.divideScalar(l); u.copy(b.v).divideScalar(sp); const ang = Math.acos(clamp(u.dot(a), -1, 1)); if (ang > 1e-4) u.lerp(a, Math.min(1, (D.agile * dt) / ang)).normalize(); b.v.copy(u).multiplyScalar(sp);
   }
   /** Whose vehicle: the army sitting in it, or the one it was built for. */
@@ -100,10 +101,18 @@ export class WarWorld extends World {
 
   // --- bombs ---------------------------------------------------------------------------------------------------------------
   /** Let go of one: it keeps the speed of the plane and falls. */
-  drop(by, p, vel, D) { const o = { p: p.clone(), v: vel.clone(), D, by, t: 0 }; this.bombs.push(o); return o; }
+  drop(by, p, vel, D, aim = null) { const o = { p: p.clone(), v: vel.clone(), D, by, t: 0 }; if (D.steer && aim) this.guide(o, aim); this.bombs.push(o); return o; }
+  /** A bomb with fins picks its spot when it is let go: the pointer, or the enemy vehicle next to it, as far as the fins can carry it. */
+  guide(o, aim) {
+    const D = o.D, L = this.lands(o, u), T = this.who(o.by); let m = null, bd = 16; for (const q of this.motors || []) { if (!q.live || q.K.air || !T || !this.foe(q, T)) continue; const d = q.reach(aim); if (d < bd && Math.hypot(q.pos.x - L.x, q.pos.z - L.z) < D.steer + q.K.long) { bd = d; m = q; } }
+    const at = m ? m.pos : aim, dx = at.x - L.x, dz = at.z - L.z, l = Math.hypot(dx, dz), k = m ? 1 : Math.min(1, D.steer / (l || 1)); o.to = { x: L.x + dx * k, z: L.z + dz * k, m };
+  }
+  /** Where it comes down if nothing steers it, and in how many seconds. */
+  lands(o, out) { let t = 1, y = WATER; for (let i = 0; i < 3; i++) { const h = Math.max(0.5, o.p.y - y), v = o.v.y; t = (v + Math.sqrt(v * v + 2 * o.D.fall * h)) / o.D.fall; out.set(o.p.x + o.v.x * t, 0, o.p.z + o.v.z * t); y = Math.max(WATER, terrain.at(clamp(out.x, 2 - HX, HX - 2), clamp(out.z, 2 - HZ, HZ - 2))); } out.y = t; return out; }
   falling(o, dt) {
-    o.t += dt; o.v.y -= o.D.fall * dt; const l = o.v.length() * dt; u.copy(o.v).normalize(); const h = this.solids.ray(o.p.x, o.p.y, o.p.z, u.x, u.y, u.z, l); o.p.addScaledVector(u, h ? h.distance : l); const y = Math.abs(o.p.x) < HX - 2 && Math.abs(o.p.z) < HZ - 2 ? terrain.at(o.p.x, o.p.z) : -3; if (!h && o.p.y > y && o.t < 12) return true; if (y < -2) return false;
-    const D = o.D, p = o.p; p.y = Math.max(p.y, y + 0.25); if (this.eyes.some((e) => Math.hypot(p.x - e.x, p.z - e.z) < 175)) { this.explode(p, { r: D.r, dmg: D.power, by: o.by, id: D.id, steel: D.steel }); for (let i = 0; i < (D.big ? 26 : 12); i++) this.fx.P.add({ p: V(p.x + rand(-1, 1), y + 0.3, p.z + rand(-1, 1)), v: V(rand(-3, 3), rand(6, D.big ? 19 : 13), rand(-3, 3)), life: rand(1, 2.2), size: [0.5, rand(1.2, 2.6)], col: [0.26, 0.21, 0.16], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 1.1, g: 10, fadeIn: 0.04, spin: rand(-1, 1) }); if (p.y < -0.4) for (let i = 0; i < 9; i++) this.splash(p); return false; }
+    o.t += dt; o.v.y -= o.D.fall * dt; if (o.to) { const g = o.to, t = Math.max(0.12, this.lands(o, u).y), m = g.m?.live ? g.m : null, x = m ? m.pos.x + m.vel.x * t : g.x, z = m ? m.pos.z + m.vel.z * t : g.z, k = Math.min(1, 5 * dt); o.v.x += ((x - o.p.x) / t - o.v.x) * k; o.v.z += ((z - o.p.z) / t - o.v.z) * k; } const l = o.v.length() * dt; u.copy(o.v).normalize(); const h = this.solids.ray(o.p.x, o.p.y, o.p.z, u.x, u.y, u.z, l); o.p.addScaledVector(u, h ? h.distance : l); const inside = Math.abs(o.p.x) < HX - 2 && Math.abs(o.p.z) < HZ - 2, bed = inside ? terrain.at(o.p.x, o.p.z) : -3, y = Math.max(bed, WATER), m = o.p.y < y + 7 ? (this.motors || []).find((q) => q.live && !q.K.air && !(q.depth > 2.5) && o.p.y < q.pos.y + (q.K.boat ? 5 : 2.4) && q.reach(o.p) < 0.6) : null; if (!h && !m && o.p.y > y && o.t < 14) return true; if (!inside) return false; const wet = !m && !h && bed < WATER - 0.1; if (m) o.p.y = m.pos.y + (m.K.boat ? 2.5 : 1);
+    const D = o.D, p = o.p; p.y = Math.max(p.y, y + 0.25); if (wet && D.big > 2) for (const q of this.motors || []) if (q.live && q.depth > 2.5 && this.foe(q, this.who(o.by)) && q.reach(p) < 7) q.hurt(D.power * 0.4, this.who(o.by), { id: D.id });      // a big bomb works as a depth charge
+    if (this.eyes.some((e) => Math.hypot(p.x - e.x, p.z - e.z) < 175)) { this.explode(p, { r: D.r, dmg: D.power, by: o.by, id: D.id, steel: D.steel }); if (m?.K.boat && m.live && this.foe(m, this.who(o.by))) m.hurt(D.power * 0.5, this.who(o.by), { id: D.id }); if (wet) { if (D.big > 2) this.spout(p); else this.column(p, D.r * 1.2); return false; } if (D.big > 2 && !m?.K.boat) this.plume(p); else for (let i = 0; i < (D.big ? 26 : 12); i++) this.fx.P.add({ p: V(p.x + rand(-1, 1), y + 0.3, p.z + rand(-1, 1)), v: V(rand(-3, 3), rand(6, D.big ? 19 : 13), rand(-3, 3)), life: rand(1, 2.2), size: [0.5, rand(1.2, 2.6)], col: [0.26, 0.21, 0.16], alpha: 0.5, spr: 5 + ((Math.random() * 3) | 0), drag: 1.1, g: 10, fadeIn: 0.04, spin: rand(-1, 1) }); return false; }
     const by = this.who(o.by); for (const s of this.soldiers) if (s.alive && !s.hidden && s.team !== by.team) { const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < D.r) this.hooks.struck?.(s, D.power * blastAt(d, D.r) * rand(0.35, 0.9), by, { id: D.id, zone: 'blast' }); } for (const m of this.motors) if (m.live && !m.K.air && this.foe(m, by)) { const d = m.reach(p); if (d < D.r * 0.75) m.hurt(D.power * blastAt(d, D.r * 0.75) * (m.K.tank ? 0.39 * D.steel : 0.95), by, { id: D.id }); } return false;
   }
   /** A rocket leaves a shoulder. */

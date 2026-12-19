@@ -64,16 +64,16 @@ export class Player {
       // H: hold to see where the doorway would be, let go to put the charge there, press again to set it off.
       if (input.hit('KeyH') && !w.detonate(f) && this.charges && !f.action && !f.swap && !this.holding) this.sticking = true;
       if (this.sticking) {
-        const at = w.wallAt(f, this.ground); w.showBreach(at); if (input.tap && input.button === 2) { this.sticking = false; input.aim = false; } else if (!input.held('KeyH')) { this.sticking = false; if (!at) this.noWall = 1.6; else if (f.plant(at, () => { this.charges--; w.stick(f, at); })) this.jab = 0; }
+        const at = w.wallAt(f, this.ground); w.showBreach(at); if (input.tap && input.button === 2) { this.sticking = false; input.aim = input.latched = false; } else if (!input.held('KeyH')) { this.sticking = false; if (!at) this.noWall = 1.6; else if (f.plant(at, () => { this.charges--; w.stick(f, at); })) this.jab = 0; }
         if (!this.sticking) w.showBreach(null);
       }
       this.noWall = Math.max(0, (this.noWall || 0) - dt); const T = THROWABLES[this.throwable];
       if (this.holding) {
         const to = this.ground.clone().sub(f.pos).setY(0); if (to.length() > REACH) to.setLength(REACH); to.add(f.pos); to.x = clamp(to.x, -23, 23); to.z = clamp(to.z, -23, 23);
         w.showArc(w.arc(f.hands.target('toss', 'L').pos, to), T.r); I.at = V(to.x, GUN_Y, to.z);
-        if (input.tap && input.button === 2) { this.holding = false; input.keys.delete('KeyG'); input.aim = false; }                // right click cancels
+        if (input.tap && input.button === 2) { this.holding = false; input.keys.delete('KeyG'); input.aim = input.latched = false; }                // right click cancels
         else if (!input.held('KeyG')) { const type = this.throwable; if (f.toss(type, (from) => w.throwItem(type, f, from, to))) { this.bag[type]--; this.throwAt = to; } this.holding = false; }
-      } else { w.showArc(null); I.fire = shoot || (input.tap && input.button === 0); I.pulled = (input.tap && input.button === 0) || (input.pad && shoot); if (input.pad && I.sprint && (r || u)) input.aim = false; I.aim = input.aim || (input.pad && (shoot || this.guide.lock > 0.3) && !I.sprint && Math.hypot(this.cursor.x - f.pos.x, this.cursor.z - f.pos.z) > 8); }
+      } else { w.showArc(null); I.fire = shoot || (input.tap && input.button === 0); I.pulled = (input.tap && input.button === 0) || (input.pad && shoot); if (I.sprint && (r || u)) { input.latched = false; if (input.pad) input.aim = false; } I.aim = input.sights || (input.pad && (shoot || this.guide.lock > 0.3) && !I.sprint && Math.hypot(this.cursor.x - f.pos.x, this.cursor.z - f.pos.z) > 8); }
       if (f.planting && f.action.t < 0.9) I.at = f.action.at.p.clone();
       if (f.throwing && this.throwAt && f.action.t < 0.5) I.at = V(this.throwAt.x, GUN_Y, this.throwAt.z);
       if (input.hit('KeyX') && !this.holding) f.plateUp();

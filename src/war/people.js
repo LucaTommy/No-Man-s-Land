@@ -8,6 +8,7 @@ import { Hands } from './hands.js';
 /** Answers like the keyboard and mouse do. */
 export class Keys {
   constructor() { this.keys = new Set(); this.pressed = new Set(); this.fire = this.aim = this.tap = this.pad = false; this.button = 0; this.slot = -1; }
+  get sights() { return this.aim; }
   press(c) { this.pressed.add(c); }
   held(c) { return this.keys.has(c); }
   hit(c) { return this.pressed.has(c); }

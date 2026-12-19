@@ -112,8 +112,8 @@ export class Boat extends Motor {
   stock() { super.stock(); this.torps?.fill(); this.vls?.fill(); if (this.mortar) this.mortar.left = this.mortar.D.carry; }
   /** Over headquarters' range a ship is never restocked by the trucks, so her own harbour does it. */
   get home_() { const P = this.pad; return !!P && Math.hypot(this.pos.x - P.x, this.pos.z - P.z) < 45; }
-  /** Bullets do not reach a submarine under water. */
-  struck(d, D, by) { if (this.dived) return 0; return super.struck(d, D, by); }
+  /** Bullets do not reach a submarine under water, but the cannon of an aircraft still does, at less than half its strength. */
+  struck(d, D, by) { if (this.dived) { if (!D.hull) return 0; D = { ...D, hull: D.hull * 0.45 }; } return super.struck(d, D, by); }
   /** Out onto a pier, a deck or a beach within reach; out at sea nobody leaves a boat that floats. */
   out(s) {
     const F = this.map.field, i = this.crew.indexOf(s); if (i < 0) return; const near = F.open(this.pos.x, this.pos.z, this.K.long + 9);

@@ -15,6 +15,12 @@ export const locks = (o, team, from) => o.live && !o.K.chute && o.side === 1 - t
 /** Seconds a shell is in the air over `l` metres. */
 export const flight = (l, D) => (D.heads ? clamp(4 + l / 110, 5.5, 15) : clamp(1.8 + l / (D.smart ? 125 : 70), 2.6, 11));
 
+/** How far beside its target a missile will go, if it goes wrong at all: more often against what is small, fast, turning or far away. */
+export function stray(T, from, range = 400) {
+  const K = T.K, sp = Math.hypot(T.vel.x, T.vel.z), l = Math.hypot(T.pos.x - from.x, T.pos.z - from.z), p = (K.air ? 0.26 + 0.16 * clamp01(sp / 60) + 0.2 * clamp01(Math.abs(T.spin || 0) / 1.2) : K.boat ? 0.12 + 0.2 * clamp01(sp / 14) : 0.16 + 0.32 * clamp01(sp / 12)) + 0.16 * clamp01(l / range);
+  if (Math.random() > p) return null; const r = (K.air ? 7 : K.wide + 5) + rand(0, 9), a = rand(0, 6.283); return K.boat ? V(Math.cos(T.yaw) * r, 0, -Math.sin(T.yaw) * r).multiplyScalar(Math.random() < 0.5 ? -1 : 1) : V(Math.cos(a) * r, K.air ? rand(-3, 5) : 0, Math.sin(a) * r);
+}
+
 export class Missiles {
   constructor(fleet) { this.fleet = fleet; this.list = []; }
   /** What somebody at `from` would lock on when pointing at `aim`: the enemy vehicle nearest that spot. */
@@ -50,14 +56,14 @@ export class Missiles {
   fly(o, dt) {
     o.t += dt; const D = o.D, M = o.mark, now = this.fleet.match.now, p = o.p; o.v += (D.speed - o.v) * Math.min(1, dt * 2.4); if (o.t > o.life) return this.end(o);
     if (o.t > o.boost) {
-      if (M) { if (!locks(M, o.team)) o.mark = null; else { if (M.flareT > now && o.fooled !== M.flareT) { o.fooled = M.flareT; if (Math.random() < 0.7) { o.mark = null; o.at.set(M.pos.x + rand(-40, 40), 0, M.pos.z + rand(-40, 40)); } } if (o.mark) { M.threat = now; o.at.copy(M.pos).addScaledVector(M.vel, Math.min(1.6, p.distanceTo(M.pos) / D.speed)); } } }
+      if (M) { if (!locks(M, o.team)) o.mark = null; else { if (M.flareT > now && o.fooled !== M.flareT) { o.fooled = M.flareT; if (Math.random() < 0.7) { o.mark = null; o.at.set(M.pos.x + rand(-40, 40), 0, M.pos.z + rand(-40, 40)); } } if (o.mark) { M.threat = now; if (o.off === undefined) o.off = stray(M, p, D.range); o.at.copy(M.pos).addScaledVector(M.vel, Math.min(1.6, p.distanceTo(M.pos) / D.speed)); if (o.off) { o.at.add(o.off); if (p.distanceTo(o.at) < 5 || (p.distanceTo(M.pos) < 30 && a.copy(o.at).sub(p).dot(o.d) < 0)) { o.mark = null; o.lost = true; o.boost = 1e9; } } } } }
       else if (o.wire) { if (o.boat.live && o.by.ride === o.boat && o.by.alive) { const A = o.boat.aim; if (Number.isFinite(A.x + A.z)) o.at.copy(A); const near = this.find(o.team, o.at, p, D, 12); if (near && Math.hypot(near.pos.x - p.x, near.pos.z - p.z) < 160) { o.mark = near; this.fleet.on.warn?.(near, o); } } else o.wire = false; }
       const air = o.mark?.K.air, dx = o.at.x - p.x, dz = o.at.z - p.z, l = Math.hypot(dx, dz) || 1; if (air) a.copy(o.at).sub(p).normalize();
       else { const to = o.mark ? o.mark.pos.y + Math.min(3, o.mark.K.tall * 0.5) : ground(o.at.x, o.at.z) + 0.3; if (l < 55) a.set(dx, to - p.y, dz).normalize(); else { let g = WATER; for (const q of [0, 14, 30, 48]) g = Math.max(g, ground(p.x + (dx / l) * q, p.z + (dz / l) * q)); const high = g > WATER + 0.4 ? g + 15 : WATER + 5; a.set(dx / l, clamp((high - p.y) / 16, -0.8, 0.9), dz / l).normalize(); } }
       const ang = Math.acos(clamp(o.d.dot(a), -1, 1)); if (ang > 1e-4) { if (ang > 3) o.d.x += 0.05; o.d.lerp(a, Math.min(1, (D.agile * (l < 55 ? 1.8 : 1) * dt) / ang)).normalize(); }
     }
     const go = o.v * dt, S = this.fleet.map.solids; if (o.t > o.boost + 0.2) { S.skip = o.boat; const h = S.ray(p.x, p.y, p.z, o.d.x, o.d.y, o.d.z, go); S.skip = null; if (h) { p.addScaledVector(o.d, h.distance ?? go); let hit = h.box?.vehicle?.live ? h.box.vehicle : null; if (!hit) for (const m of this.fleet.list) if (m.live && m !== o.boat && (m.K.air ? m.shown && m.pos.distanceTo(p) < 6 : m.reach(p) < 1.5)) { hit = m; break; } return this.end(o, hit); } }
-    p.addScaledVector(o.d, go); if (o.t < o.boost) return;
+    p.addScaledVector(o.d, go); if (o.t < o.boost && !o.lost) return;
     for (const m of this.fleet.list) { if (m === o.boat || !m.live || m.hidden || (m.side ?? m.home) === o.team) continue; if (m.K.air ? m.shown && m.pos.distanceTo(p) < 4.5 : m.reach(p) < 0.8 && p.y < m.pos.y + m.K.tall + 2.5) return this.end(o, m); }
     if (p.y < ground(p.x, p.z) + 0.1 || Math.abs(p.x) > HX + 30 || Math.abs(p.z) > HZ + 30) this.end(o);
   }
@@ -114,7 +120,7 @@ export function guided(G, { mine, as, quake, ours }) {
     popped: (o) => { if (!close(o.p)) return; audio.play('flak_burst', { at: o.p, near: 0.4 }); P.add({ p: o.p.clone(), life: 0.16, size: [5, 8], col: [5, 3, 1.1], spr: 18, add: 1 }); for (let i = 0; i < 22; i++) P.add({ p: o.p.clone(), v: V(rand(-9, 9), rand(-5, 9), rand(-9, 9)).addScaledVector(o.d, 14), life: rand(0.5, 1.4), size: [rand(0.5, 1.4), 2.6], col: pick([[2.2, 0.9, 0.2], [0.1, 0.1, 0.1], [0.2, 0.19, 0.18]]), alpha: 0.6, spr: SMOKE(), drag: 1.6 }); },
     strike: (o, hit) => {
       const D = o.D, p = o.p.clone(), y = ground(p.x, p.z), air = o.mode === 3 || hit?.K.air, wet = y <= WATER + 0.05 && !hit; if (!air) p.y = Math.max(p.y, y + 0.2); const [r, n] = air && o.mode === 3 ? [17, 190] : D.blast; world.direct = hit; world.explode(p, { r, dmg: n, by: as(o.by), id: D.id, steel: hit ? 1 : D.steel }); world.direct = null;
-      if (hit && o.by?.human && (hit.side ?? hit.home) !== o.team) { const q = G.of(o.by); q?.hud.note(`${o.core ? 'Leviathan' : o.kind === 'shell' ? 'Mortar' : 'Missile'} hit: ${hit.K.name}`, '', 2); q?.hud.hit?.('head', !hit.live); } if (!close(p)) return; quake(p, o.kind === 'shell' ? 1.5 : 1.1);
+      if (!hit && o.off && o.by?.human) G.of(o.by)?.hud.note('Missile missed', '', 1.6); if (hit && o.by?.human && (hit.side ?? hit.home) !== o.team) { const q = G.of(o.by); q?.hud.note(`${o.core ? 'Leviathan' : o.kind === 'shell' ? 'Mortar' : 'Missile'} hit: ${hit.K.name}`, '', 2); q?.hud.hit?.('head', !hit.live); } if (!close(p)) return; quake(p, o.kind === 'shell' ? 1.5 : 1.1);
       if (o.mode === 3) { for (let i = 0; i < 46; i++) { const an = rand(0, 6.28), q = rand(8, 26); P.add({ p: p.clone(), v: V(Math.cos(an) * q, -rand(8, 20), Math.sin(an) * q), life: rand(0.35, 0.8), size: [0.3, 0.12], col: [7, 3.4, 0.9], spr: 18, add: 1, streak: 0.05 }); } for (let i = 0; i < 14; i++) P.add({ p: p.clone(), v: V(rand(-5, 5), rand(-2, 4), rand(-5, 5)), life: rand(2, 4), size: [2, rand(5, 8)], col: [0.1, 0.095, 0.09], alpha: 0.6, spr: SMOKE(), drag: 1.4 }); }
       else if (wet) { world.column(V(p.x, WATER, p.z), r); if (o.kind === 'shell') world.spout(p); } else if (o.kind === 'shell' && !hit?.K.boat) world.plume(p); if (o.kind === 'shell') world.lobbed?.(p, o);
     },

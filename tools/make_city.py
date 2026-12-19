@@ -2,13 +2,14 @@
 
 python tools/make_city.py
 
-The plan: a port city on a coast, not a box. The sea comes in from the south and wraps the south-east, a river comes down
+The plan: a huge modern port city on a coast. The sea comes in from the south and wraps the south-east, a river comes down
 from the hills in the north and runs out through a marsh into the sea. Round it:
-- the north-west: jungle hills and cliffs, and under them a lagoon of mud water with a village of huts on stilts;
-- the north: downtown, crooked streets, one long avenue held by a checkpoint, and the plaza where the tower fell;
+- the north-west: green hills, and under them a lagoon with the marina;
+- the north: downtown, skyscrapers on a wide grid, the avenue, and Meridian Plaza with its screens;
 - the middle: the big park, lawns, groves, two ponds, winding paths;
-- the south-west: the container port on its quays, cranes over it; the south: a beach, the marsh, boats;
-- across the river: the north-east power plant (cooling towers, chimneys), apartment blocks round green courtyards,
+- the west: midtown, offices and malls between lower towers;
+- the south-west: the container port on its quays; the south: a beach, the marsh, boats;
+- across the river: the north-east power plant, Garden Heights with its tall flats round courtyards,
   and the waterfront: a peninsula of glass towers out into the sea;
 - islands off the coast. The headquarters sit west and east, each behind its walls.
 War didn't fall evenly: some blocks were bombed flat, the next street is untouched.
@@ -132,43 +133,39 @@ HQW, HQE = [-640, -80, -470, 150], [470, -110, 640, 128]
 # Two boulevards from one headquarters to the other, one north of the park, one south, each over its own bridge.
 NB = smoothen([[-640, 30], BASE_W, [-488, -36], [-404, -112], [-300, -150], [-160, -134], [-20, -130], [100, -138], [210, -118], [330, -64], [452, -6], BASE_E, [640, 20]])
 SB = smoothen([BASE_W, [-470, 96], [-380, 166], [-262, 220], [-120, 230], [0, 232], [62, 234], [128, 214], [220, 170], [330, 110], [450, 52], BASE_E])
-road(NB, 6.5); road(SB, 6.5)
+road(NB, 9.5); road(SB, 9.5)
 # The waterfront: round the peninsula, and a street down its spine.
-road(smoothen([[128, 214], [134, 300], [168, 380], [240, 420], [318, 404], [356, 330], [362, 240], [330, 110]]), 5)
-road(smoothen([[150, 206], [230, 260], [270, 340], [246, 410]]), 4.4)
-road(smoothen([[358, 230], [280, 250], [200, 300], [150, 330]]), 4)
-# Downtown: a crooked grid, turned, and the avenue straight through the middle to the plaza.
-TH = 0.32; e1, e2 = (math.cos(TH), math.sin(TH)), (-math.sin(TH), math.cos(TH))
-down = lambda x, z: inside(DOWNTOWN, x, z) and dry(x, z, 10) and river_d(x, z) > 22 and not inside(JUNGLE, x, z, 6)
-for k in range(-6, 7):
-    o = (-70 + e1[0] * k * 62, -310 + e1[1] * k * 62); clip(bend([[o[0] - e2[0] * 400, o[1] - e2[1] * 400], [o[0] + e2[0] * 400, o[1] + e2[1] * 400]]), down, 4)
-for k in range(-6, 7):
-    o = (-70 + e2[0] * k * 46, -310 + e2[1] * k * 46); clip(bend([[o[0] - e1[0] * 400, o[1] - e1[1] * 400], [o[0] + e1[0] * 400, o[1] + e1[1] * 400]]), down, 3.3)
-AVENUE = bend([[-14, -132], [-16, -230], [-18, -290], [-22, -360], [-30, -470]])
-road(AVENUE, 6)
+road(smoothen([[128, 214], [134, 300], [168, 380], [240, 420], [318, 404], [356, 330], [362, 240], [330, 110]]), 7.5)
+road(smoothen([[150, 206], [230, 260], [270, 340], [246, 410]]), 6.5)
+road(smoothen([[358, 230], [280, 250], [200, 300], [150, 330]]), 6.5)
+# Downtown: a wide grid, turned a little, and the avenue straight through the middle to the plaza.
+TH = 0.14; e1, e2 = (math.cos(TH), math.sin(TH)), (-math.sin(TH), math.cos(TH))
+down = lambda x, z: inside(DOWNTOWN, x, z) and dry(x, z, 10) and river_d(x, z) > 24 and not inside(JUNGLE, x, z, 6)
+for k in range(-5, 6):
+    if k == 0: continue                                          # here runs the avenue
+    o = (-18 + e1[0] * k * 94, -290 + e1[1] * k * 94); clip(bend([[o[0] - e2[0] * 400, o[1] - e2[1] * 400], [o[0] + e2[0] * 400, o[1] + e2[1] * 400]]), down, 8)
+for k in (-2, -1, 1, 2):
+    o = (-18 + e2[0] * k * 84, -290 + e2[1] * k * 84); clip(bend([[o[0] - e1[0] * 400, o[1] - e1[1] * 400], [o[0] + e1[0] * 400, o[1] + e1[1] * 400]]), down, 8)
+AVENUE = bend([[-18 - e2[0] * t, -290 - e2[1] * t] for t in (-158, -60, 0, 70, 182)])
+road(AVENUE, 11)
 PLAZA = (-18, -290)                                               # Ground Zero: the plaza where the tower came down
-STAGE = {'x': -40, 'z': -196, 'a': math.pi}                       # the squad poses on the avenue while you choose
+STAGE = {'x': -29, 'z': -214, 'a': math.pi}                       # the squad poses on the avenue while you choose
 # The bridges north: downtown to the power plant.
-road(smoothen([[60, -330], [130, -344], [220, -352], [330, -340], [470, -330], [560, -290], BASE_E]), 5)
-road(smoothen([[-20, -420], [90, -440], [180, -450], [300, -456], [420, -450]]), 4)
+road(smoothen([[60, -330], [130, -344], [220, -352], [330, -340], [470, -330], [560, -290], BASE_E]), 7)
+road(smoothen([[-20, -420], [90, -440], [180, -450], [300, -456], [420, -450]]), 6)
 # The power plant: a yard of roads.
 for x in (290, 420, 540): road(bend([[x, -470], [x + 10, -330]]), 4)
 # The flats: big blocks round green courtyards, a grid turned a little.
-TF = -0.18; f1, f2 = (math.cos(TF), math.sin(TF)), (-math.sin(TF), math.cos(TF))
+TF = -0.12; f1, f2 = (math.cos(TF), math.sin(TF)), (-math.sin(TF), math.cos(TF))
 flats = lambda x, z: inside(FLATS, x, z) and dry(x, z, 10) and river_d(x, z) > 20 and math.hypot(x - BASE_E[0], z - BASE_E[1]) > 70
 for k in range(-3, 5):
-    o = (320 + f1[0] * k * 92, -100 + f1[1] * k * 92); clip(bend([[o[0] - f2[0] * 400, o[1] - f2[1] * 400], [o[0] + f2[0] * 400, o[1] + f2[1] * 400]]), flats, 4)
+    o = (320 + f1[0] * k * 98, -100 + f1[1] * k * 98); clip(bend([[o[0] - f2[0] * 400, o[1] - f2[1] * 400], [o[0] + f2[0] * 400, o[1] + f2[1] * 400]]), flats, 7.5)
 for k in range(-4, 4):
-    o = (320 + f2[0] * k * 74, -100 + f2[1] * k * 74); clip(bend([[o[0] - f1[0] * 400, o[1] - f1[1] * 400], [o[0] + f1[0] * 400, o[1] + f1[1] * 400]]), flats, 4)
-# The old town between the west headquarters and the park: lanes that wander.
-for z0 in (-110, -40, 40, 120, 180):
-    pts, x, z = [], -470, z0 + R.uniform(-10, 10)
-    while x < -236: pts.append([x, z]); x += 16; z += R.uniform(-5, 5)
-    clip(pts, lambda x, z: dry(x, z, 10) and not inside(HQW, x, z, 4), 3)
-for x0 in (-420, -350, -290):
-    pts, x, z = [], x0 + R.uniform(-8, 8), -150
-    while z < 200: pts.append([x, z]); z += 16; x += R.uniform(-5, 5)
-    clip(pts, lambda x, z: dry(x, z, 12), 3)
+    o = (320 + f2[0] * k * 84, -100 + f2[1] * k * 84); clip(bend([[o[0] - f1[0] * 400, o[1] - f1[1] * 400], [o[0] + f1[0] * 400, o[1] + f1[1] * 400]]), flats, 7.5)
+# Midtown, between the west headquarters and the park: a straight grid.
+mid = lambda x, z: inside(OLDTOWN, x, z) and dry(x, z, 12) and not inside(HQW, x, z, 6)
+for z0 in (-92, -18, 56, 130): clip(bend([[-472, z0], [-236, z0]]), mid, 7.5)
+for x0 in (-432, -340, -250): clip(bend([[x0, -150], [x0, 212]]), mid, 7.5)
 # The port: along the quays and down the middle.
 road(bend([[-436, 236], [-206, 236]]), 5); road(bend([[-320, 236], [-320, 392]]), 4.6); road(bend([[-262, 220], [-262, 236]]), 4); road(bend([[-380, 166], [-400, 236]]), 4.4)
 # The jungle: dirt tracks to the village.
@@ -189,32 +186,33 @@ road(smoothen([[-196, 292], [-120, 300], [-50, 296], [0, 276]]), 3)
 
 # --- the places to take -------------------------------------------------------------------------------------------------------
 places = [
-    {'id': 'A', 'name': 'Stilt Village', 'x': -418, 'z': -282, 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'A', 'name': 'Lagoon Marina', 'x': -418, 'z': -282, 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
     {'id': 'B', 'name': 'Container Port', 'x': -318, 'z': 318, 'r': 52, 'up': 0, 'kind': 'town', 'bare': True},
     {'id': 'C', 'name': 'Central Park', 'x': -86, 'z': 48, 'r': 54, 'up': 0, 'kind': 'town', 'bare': True},
-    {'id': 'D', 'name': 'Checkpoint Avenue', 'x': PLAZA[0], 'z': PLAZA[1], 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
-    {'id': 'E', 'name': 'Meridian Towers', 'x': 250, 'z': 318, 'r': 52, 'up': 0, 'kind': 'town', 'bare': True},
-    {'id': 'F', 'name': 'The Courtyards', 'x': 322, 'z': -112, 'r': 52, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'D', 'name': 'Meridian Plaza', 'x': PLAZA[0], 'z': PLAZA[1], 'r': 50, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'E', 'name': 'Glass Harbour', 'x': 250, 'z': 318, 'r': 52, 'up': 0, 'kind': 'town', 'bare': True},
+    {'id': 'F', 'name': 'Garden Heights', 'x': 322, 'z': -112, 'r': 52, 'up': 0, 'kind': 'town', 'bare': True},
 ]
 bases = [
     {'x': BASE_W[0], 'z': BASE_W[1], 'r': 34, 'up': 0, 'name': 'Iron Pact headquarters'},
     {'x': BASE_E[0], 'z': BASE_E[1], 'r': 34, 'up': 0, 'name': 'Coalition headquarters'},
 ]
-# What is built where. The first box a point falls in wins; anything else is row houses.
+# What is built where. The first box a point falls in wins; anything else is midtown.
 zones = [
     ['base', *HQW], ['base', *HQE], ['jungle', *JUNGLE], ['port', *PORT], ['beach', *BEACH], ['park', *PARK], ['power', *POWER],
     ['tower', *WATERFRONT], ['flats', *FLATS],
-    ['tower', -110, -360, 80, -200],                 # round the plaza: the tall ones
-    ['midtown', *DOWNTOWN], ['old', *OLDTOWN],
+    ['square', PLAZA[0] - 62, PLAZA[1] - 58, PLAZA[0] + 62, PLAZA[1] + 58],      # round the plaza: malls and screens
+    ['tower', *DOWNTOWN], ['midtown', *OLDTOWN],
 ]
 # Where the bombs fell: a centre, a reach and how hard. Between them the city is standing.
-hits = [[PLAZA[0], PLAZA[1], 64, 0.8], [-180, -400, 60, 0.55], [-330, 300, 50, 0.4], [-400, 40, 40, 0.4], [300, -170, 36, 0.35], [120, -340, 44, 0.45]]
+hits = [[PLAZA[0] + 40, PLAZA[1] + 30, 60, 0.6], [-180, -400, 60, 0.55], [-330, 300, 50, 0.4], [-400, 40, 40, 0.4], [300, -170, 36, 0.35], [120, -340, 44, 0.45]]
 for _ in range(5):
     x, z = R.uniform(-460, 480), R.uniform(-440, 260)
     if not inside(PARK, x, z) and not inside(WATERFRONT, x, z) and land(x, z) > 20: hits.append([round(x), round(z), round(R.uniform(18, 34)), round(R.uniform(0.6, 0.95), 2)])
 plazas = [[PLAZA[0], PLAZA[1], 26], [322, -112, 16], [250, 318, 18], [-86, 48, 14]]
 city = {
-    'zones': zones, 'hits': hits, 'calm': 0.03, 'paved': [DOWNTOWN, PORT, POWER, HQW, HQE],
+    'peaks': [[-40, -300, 230], [250, 310, 190], [320, -110, 170]],        # where the skyline is highest: x, z, how far it falls off
+    'zones': zones, 'hits': hits, 'calm': 0.03, 'paved': [DOWNTOWN, OLDTOWN, WATERFRONT, PORT, POWER, HQW, HQE],
     'parks': [PARK], 'green': [JUNGLE, BEACH, [-640, -480, 640, -440], [-640, -480, -600, 480]], 'courts': [FLATS],
     'plazas': plazas, 'docks': [[-420, 250, -224, 396]], 'yards': [],
     'landmarks': [
@@ -223,10 +221,7 @@ city = {
         {'name': 'Building_Hospital', 'at': [196, -200], 'yaw': math.pi / 2 - 0.18},
         {'name': 'Building_Museum', 'at': [-120, 18], 'yaw': 0.3},
         {'name': 'Fountain', 'at': [-86, 70], 'yaw': 0},
-        {'name': 'Building_Firestation', 'at': [-380, 120], 'yaw': -0.5},
-        {'name': 'Church_Western', 'at': [-330, -40], 'yaw': 0.2},
-        {'name': 'Water_Tower_Big', 'at': [-470, 200], 'yaw': 0},
-        {'name': 'Building_Office_Tall_Apocalypse_B', 'at': [PLAZA[0] - 46, PLAZA[1] + 4], 'yaw': math.pi / 2},       # what is left of the tower at Ground Zero
+        {'name': 'Building_Firestation', 'at': [-386, 92], 'yaw': 0},
     ],
     'cranes': [[-232, 270, math.pi / 2], [-232, 330, math.pi / 2], [-418, 360, -math.pi / 2]],
     'mobile': [[-300, 352, 0.4], [-380, 262, 2]],
@@ -234,10 +229,23 @@ city = {
     'chimneys': [[460, -360], [600, -380], [250, -360]],
     'lagoon': LAGOON, 'village': [places[0]['x'], places[0]['z']],
     'pylons': smoothen([[600, -470], [460, -470], [230, -440], [100, -400], [-60, -440], [-200, -460], [-320, -420], [-440, -400], [-560, -330], [-610, -200]], 1),
-    'checkpoints': [[-16, -200, 0], [-22, -372, 0], [100, -138, 1.45], [-300, -150, 1.2]],
+    'checkpoints': [[-33, -178, -0.14], [-6, -372, -0.14], [100, -138, 1.45], [-300, -150, 1.2]],
     'islands': ISLANDS, 'marsh': MARSH,
     'front': [[PLAZA[0], PLAZA[1], 40, 120], [-86, 48, 70, 60], [250, 318, 60, 60], [322, -112, 60, 50], [62, 234, 40, 20]],
     'stage': STAGE,
+}
+# The light, one per round: noon on glass, a golden evening, a wet night full of neon, a pale hazy morning, the blue hour.
+MOOD = {'label': 'High noon', 'az': 214, 'el': 58, 'sun': ['#fff4e2', 3.7], 'sky': ['#8fb6ea', 1.45], 'ground': '#7d858c', 'env': ['#7fb0e8', '#e6f0fa', 0.95], 'fog': ['#b4d0ea', 0.0055, 2.6, 0.7], 'lamps': 0, 'wet': 0, 'rain': 0,
+        'dust': 0.15, 'dustCol': '#eef4ff', 'cloud': 0.2, 'wind': [1.3, 0.5], 'sat': 1.08, 'con': 1.1, 'vig': 0.26, 'lift': '#d3e4fa', 'gain': '#fff6e8', 'smoke': 0.85, 'rim': 0.55, 'sky2': ['#2f78cf', '#f2f6fa', 0, 0.9]}
+MOODS = {
+    'gold': {'label': 'Golden hour', 'az': 292, 'el': 24, 'sun': ['#ffb066', 7.2], 'sky': ['#b0a6cc', 1.9], 'ground': '#8a6a58', 'env': ['#6f84c8', '#ffb374', 0.95], 'fog': ['#f0a878', 0.013, 2.4, 0.8], 'lamps': 0.45, 'dust': 0.5, 'dustCol': '#ffc890', 'cloud': 0.15,
+             'sat': 1.12, 'con': 1.08, 'vig': 0.36, 'lift': '#cfd2fa', 'gain': '#ffeacd', 'smoke': 0.9, 'rim': 0.8, 'sky2': ['#4460b4', '#ff9a4c', 0, 0.8]},
+    'neon': {'label': 'Neon rain', 'az': 40, 'el': 52, 'sun': ['#bccaff', 2.3], 'sky': ['#8f93c4', 2.5], 'ground': '#5c5068', 'env': ['#1a2350', '#5a3a78', 0.7], 'fog': ['#2c2a52', 0.02, 2.2, 1.0], 'lamps': 1, 'wet': 0.95, 'rain': 0.75, 'dust': 0, 'cloud': 0.5, 'wind': [1.6, 0.7],
+             'sat': 1.06, 'con': 1.02, 'vig': 0.36, 'lift': '#ccccf2', 'gain': '#fff0f4', 'smoke': 0.35, 'rim': 2.6, 'sky2': ['#0a0e2a', '#5a3480', 0.1, 1.6], 'torch': True, 'far': 'guns'},
+    'haze': {'label': 'Pale morning', 'az': 80, 'el': 34, 'sun': ['#ffe9d6', 4.0], 'sky': ['#b9c6e0', 1.7], 'ground': '#8d8c90', 'env': ['#a9bcdc', '#f6e6dc', 0.85], 'fog': ['#d6d8de', 0.045, 1.5, 1.0], 'lamps': 0.15, 'dust': 0.2, 'cloud': 0.3,
+             'sat': 0.94, 'con': 1.05, 'vig': 0.3, 'lift': '#dde2f2', 'gain': '#fff4ea', 'smoke': 0.85, 'rim': 0.6, 'sky2': ['#8aa6d0', '#ffe6d4', 0, 1.2]},
+    'blue': {'label': 'Blue hour', 'az': 250, 'el': 40, 'sun': ['#d2d0f6', 2.7], 'sky': ['#a2a8dc', 2.4], 'ground': '#6c6474', 'env': ['#33468c', '#e08a6a', 0.75], 'fog': ['#5a6aa8', 0.014, 2.2, 0.9], 'lamps': 1, 'wet': 0.25, 'dust': 0.1, 'cloud': 0.25,
+             'sat': 1.02, 'con': 1.03, 'vig': 0.34, 'lift': '#d4d6f4', 'gain': '#fff0e0', 'smoke': 0.5, 'rim': 1.8, 'sky2': ['#1c2e78', '#ff8a5c', 0.4, 0.7]},
 }
 waste = [[x, z, r * 0.8, r * 0.8, 40] for x, z, r, p in hits if p > 0.6]
 M = {
@@ -246,6 +254,7 @@ M = {
     'hills': {'base': 2.2, 'waves': [[260, 1.4, 3, 1, 1], [90, 0.3, 0, 0, 2]]},
     'coast': COAST, 'islands': ISLANDS, 'ponds': PONDS, 'marsh': MARSH, 'rise': RISE,
     'places': places, 'bases': bases, 'roads': roads, 'cobbles': [], 'squares': [[p[0], p[1], p[2]] for p in plazas] + [[STAGE['x'], STAGE['z'], 12]],
+    'mood': MOOD, 'moods': MOODS, 'rounds': ['field', 'gold', 'neon', 'haze', 'blue'],
     'river': RIVER, 'trenches': [], 'waste': waste, 'sets': {}, 'build': [], 'fires': [], 'fields': 0, 'hedges': 0, 'orchards': [],
     'ruins': [], 'wrecks': [], 'cars': [],
 }

@@ -16,7 +16,7 @@ export const ARMS = {
   bazooka: { id: 'lnch_bazooka', name: 'Tube Rocket', rocket: true, cls: 'Rocket', speed: 78, dmg: 390, blast: [3.8, 150], crater: 'rocket', heavy: true, flash: 1.6 },
 };
 /** Guns of the planes and against them. air: what one hit does to a plane; everything else does a fifth of its damage. `puff`: bursts close to a plane. */
-const WING = { ...MG, carry: Infinity, speed: 340, falloff: 170, spread: 0.45, flash: 1 };
+const WING = { hull: 0.8, ...MG, carry: Infinity, speed: 340, falloff: 170, spread: 0.45, flash: 1 };
 Object.assign(ARMS, {
   mg151: { ...WING, id: 'mg151', name: 'Cannon and machine guns', rpm: 860, mag: 110, load: 3.2, dmg: 34, air: 17 }, mg17: { ...WING, id: 'mg17', name: 'MG 17', rpm: 800, mag: 130, load: 3.4, dmg: 26, air: 11 }, mg131: { ...WING, id: 'mg131', name: 'MG 131', rpm: 560, mag: 90, load: 3.6, dmg: 30, air: 13 }, mg81: { ...WING, id: 'mg81', name: 'MG 81', rpm: 900, mag: 100, load: 3.4, dmg: 22, air: 8, spread: 0.9 },
   m2_six: { ...WING, id: 'm2_six', name: 'Six machine guns', rpm: 960, mag: 120, load: 3.2, dmg: 32, air: 15.5 }, m2_eight: { ...WING, id: 'm2_eight', name: 'Eight machine guns', rpm: 1100, mag: 150, load: 3.6, dmg: 32, air: 14 }, m2_nose: { ...WING, id: 'm2_nose', name: 'Nose guns', rpm: 760, mag: 120, load: 3.6, dmg: 32, air: 14 },
@@ -72,7 +72,7 @@ Object.assign(ARMS, {
 });
 Object.assign(RACKS, {
   gbu: { id: 'bomb', name: 'Bombs', bomb: true, big: true, us: true, n: 2, gap: 0.7, load: 18, fall: 15, r: 10.5, power: 340, steel: 4.4 },
-  carpet: { id: 'bomb', name: 'Bombs', bomb: true, us: true, n: 14, gap: 0.2, load: 20, fall: 15, r: 9, power: 280, steel: 2.6 },
+  carpet: { id: 'bomb', name: 'Bunker busters', bomb: true, big: 2.6, steer: 26, us: true, n: 6, gap: 0.34, load: 20, fall: 19, r: 15, power: 540, steel: 4.4 },
   pike: { id: 'pike', name: 'Guided missiles', n: 6, gap: 1, load: 22, speed: 95, rocket: true, seek: true, agile: 2.8, dmg: 480, air: 420, blast: [4.4, 170], crater: 'rocket', heavy: true, flash: 1.4 },
 });
 ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };

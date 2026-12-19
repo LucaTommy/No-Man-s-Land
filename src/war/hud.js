@@ -18,7 +18,7 @@ import { Chart, Table, View, tell, INK, PAPER, OURS, THEIRS, SQUAD, ME } from '.
 import { unit } from '../fit.js';
 const KEYS = [
   ['Moving', [['WASD', 'Walk'], ['Shift', 'Run'], ['C or Space', 'Crouch; hides you in wheat and corn'], ['Z', 'Lie down'], ['Run or Space', 'Over a low wall or fence'], ['B', 'Roll'], ['C while running', 'Slide']]],
-  ['Fighting', [['Mouse', 'Aim and shoot, right button for the sights'], ['R', 'Reload'], ['1 2 3, Q', 'Change weapon'], ['V', 'Knife'], ['G', 'Hold to aim a throw, let go to throw'], ['F', 'Grenade or smoke'], ['H', 'What your class carries: bandages, ammunition or a flare']]],
+  ['Fighting', [['Mouse', 'Aim and shoot, right button for the sights: hold it, or tap it and they stay up'], ['R', 'Reload'], ['1 2 3, Q', 'Change weapon'], ['V', 'Knife'], ['G', 'Hold to aim a throw, let go to throw'], ['F', 'Grenade or smoke'], ['H', 'What your class carries: bandages, ammunition or a flare']]],
   ['Helping and your squad', [['E', 'Hold next to a fallen soldier to revive'], ['R', 'Hold next to a damaged vehicle to repair it (support and medic)'], ['T', 'Give your squad an order'], ['X', 'Point out an enemy or a place']]],
   ['Map and view', [['M', 'Big map: click for a marker, click a flag to send your squad there'], ['N', 'Small map closer or further'], ['Tab', 'Who is fighting'], ['Wheel, Y', 'Camera closer or further'], ['P', 'Touchpad controls on or off'], ['Esc', 'Pause']]],
   ['Tanks and jeeps', [['E', 'Get in or out'], ['W, S, A, D', 'Forward, back and steer; Space stops'], ['Left button', 'Fire'], ['Right button', 'Machine gun of a tank'], ['G', 'Smoke'], ['1 2 3', 'Change seat'], ['Hold R', 'Repair while standing still']]],

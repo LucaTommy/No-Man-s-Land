@@ -33,7 +33,7 @@ export class Hands {
 
   /** One moment of this person's life. `input` answers like a keyboard, `calling` means the number keys are giving orders. */
   act(dt, input, war, calling = false) {
-    this.aimed = input.aim; const V0 = this.s.ride; if (V0 || !this.s.f) { this.near = this.door = this.blockedAt = null; this.help = 0; this.arc(null); this.holding = false; if (V0) { steer(this, input, war, calling); if (this.s.ride) this.sit(); } return; }
+    const V0 = this.s.ride; if (V0) input.latched = false; this.aimed = input.sights; if (V0 || !this.s.f) { this.near = this.door = this.blockedAt = null; this.help = 0; this.arc(null); this.holding = false; if (V0) { steer(this, input, war, calling); if (this.s.ride) this.sit(); } return; }
     const f = this.f, w = this.world, s = this.s; this.gear = Math.max(0, this.gear - dt); const I = { mx: 0, mz: 0, slot: -1, at: this.cursor }; this.near = null;
     if (!f.dead) {
       const r = (input.held('KeyD') || input.held('ArrowRight') ? 1 : 0) - (input.held('KeyA') || input.held('ArrowLeft') ? 1 : 0), u = (input.held('KeyW') || input.held('ArrowUp') ? 1 : 0) - (input.held('KeyS') || input.held('ArrowDown') ? 1 : 0), l = Math.hypot(r, u) || 1;
@@ -41,11 +41,11 @@ export class Hands {
       // Z lies down and gets up. Running into something low, or Space in front of it, goes over it. Running, rolling and C get you up too.
       if (input.hit('KeyZ') && !f.stunt && !this.holding) { this.flat = !this.flat; this.crouch = true; } else if (this.flat && !f.stunt && (low || (I.sprint && l > 0.5 && (r || u)))) { this.flat = false; this.crouch = low; }
       else if ((low || (f.sprinting && (r || u))) && f.vault(fx, fz)) this.crouch = false; else if (low && f.sprinting && f.perform('slide', I.mx, I.mz)) this.crouch = true; else if (low && !f.stunt) this.crouch = !this.crouch; I.prone = this.flat; if (input.hit('KeyB') && !this.holding && !f.prone) f.perform('roll', I.mx || -Math.sin(f.yaw), I.mz || -Math.cos(f.yaw)); if (I.sprint && (r || u) && !f.stunt && !low) this.crouch = false; I.crouch = this.crouch;
-      if (input.pad && I.sprint && (r || u)) input.aim = false; if (input.hit('KeyF')) this.type = 1 - this.type; if (input.held('KeyG') && this.bag[this.throwable] && !f.action && !f.swap) this.holding = true;
+      if (I.sprint && (r || u)) { input.latched = false; if (input.pad) input.aim = false; } if (input.hit('KeyF')) this.type = 1 - this.type; if (input.held('KeyG') && this.bag[this.throwable] && !f.action && !f.swap) this.holding = true;
       if (this.holding) {
         const to = this.ground.clone().sub(f.pos).setY(0), far = REACH * (f.prone ? 0.5 : f.crouching ? 0.8 : 1); if (to.length() > far) to.setLength(far); to.add(f.pos); this.arc(to); I.at = V(to.x, f.pos.y + GUN_Y, to.z);
-        if (input.tap && input.button === 2) { this.holding = false; input.keys.delete('KeyG'); input.aim = false; } else if (!input.held('KeyG')) { const type = this.throwable; if (f.toss(type, (from) => w.throwItem(type, f, from, to))) { this.bag[type]--; this.throwAt = to; if (!this.bag[type]) this.type = this.bag[KINDS[1 - this.type]] ? 1 - this.type : this.type; } this.holding = false; }
-      } else { this.arc(null); I.fire = this.shoot || (input.tap && input.button === 0); I.pulled = (input.tap && input.button === 0) || ((input.pad || input.pulse) && this.shoot); this.aimed = I.aim = input.aim || (input.pad && (this.shoot || this.guide.lock > 0.3) && !I.sprint && Math.hypot(this.cursor.x - f.pos.x, this.cursor.z - f.pos.z) > 12); }
+        if (input.tap && input.button === 2) { this.holding = false; input.keys.delete('KeyG'); input.aim = input.latched = false; } else if (!input.held('KeyG')) { const type = this.throwable; if (f.toss(type, (from) => w.throwItem(type, f, from, to))) { this.bag[type]--; this.throwAt = to; if (!this.bag[type]) this.type = this.bag[KINDS[1 - this.type]] ? 1 - this.type : this.type; } this.holding = false; }
+      } else { this.arc(null); I.fire = this.shoot || (input.tap && input.button === 0); I.pulled = (input.tap && input.button === 0) || ((input.pad || input.pulse) && this.shoot); this.aimed = I.aim = input.sights || (input.pad && (this.shoot || this.guide.lock > 0.3) && !I.sprint && Math.hypot(this.cursor.x - f.pos.x, this.cursor.z - f.pos.z) > 12); }
       if (f.throwing && this.throwAt && f.action.t < 0.5) I.at = V(this.throwAt.x, f.pos.y + GUN_Y, this.throwAt.z);
       // H: the bag, the box or the flare of your class.
       const kit = CLASSES[s.cls].gear; if (kit && input.hit('KeyH') && this.gear <= 0 && !f.dead) { this.gear = WAIT; if (kit === 'flare') w.flare(this.ground, s.team); else w.put(kit, V(f.pos.x - Math.sin(f.yaw) * 0.9, 0, f.pos.z - Math.cos(f.yaw) * 0.9), s.team); }

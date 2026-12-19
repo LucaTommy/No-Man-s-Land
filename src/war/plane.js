@@ -55,7 +55,7 @@ Object.assign(KINDS, { wasp_1: { ...KINDS.wasp_0, id: 'wasp_1', team: 1 } });
 // Reaper, a heavy helicopter whose missiles find tanks and ships by themselves.
 if (MAP.desert) for (const k of ['krait', 'viper']) Object.assign(KINDS[k], { bomb: RACKS.gbu, about: 'Jet with bombs' });
 for (const t of [0, 1]) Object.assign(KINDS, {
-  [`shade_${t}`]: { ...JET, id: `shade_${t}`, model: 'Shade', name: 'Shade', about: 'Stealth bomber', job: 'bomber', stealth: true, team: t, hp: 620, wide: 2, long: 3, span: 7.7, cruise: 40, fast: 54, slow: 28, turn: 1, agile: 3.4, bank: 0.8, high: 33, low: 18, climb: 12, dive: 18, back_in: 70, nozzle: 0.4, muzzles: [V(-1, -0.3, -2.6), V(1, -0.3, -2.6)], load: RACKS.carpet, engines: [V(-1.5, 0.15, 1.6), V(1.5, 0.15, 1.6)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, -1.5) }] },
+  [`shade_${t}`]: { ...JET, id: `shade_${t}`, model: 'Shade', name: 'Shade', about: 'Stealth bomber', job: 'bomber', stealth: true, team: t, hp: 620, wide: 2, long: 3, span: 7.7, cruise: 40, fast: 54, slow: 28, turn: 1, agile: 3.4, bank: 0.8, high: 33, low: 18, climb: 12, dive: 18, back_in: 70, view: [190, 620], nozzle: 0.4, muzzles: [V(-1, -0.3, -2.6), V(1, -0.3, -2.6)], load: RACKS.carpet, engines: [V(-1.5, 0.15, 1.6), V(1.5, 0.15, 1.6)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, -1.5) }] },
   [`reaper_${t}`]: { ...HELI, id: `reaper_${t}`, model: 'Reaper', name: 'Reaper', about: 'Heavy attack helicopter', team: t, dye: t ? null : [0.1, 0.1, 0.095], hp: 620, long: 7.6, span: 2.6, fast: 23, cruise: 23, turn: 1.35, agile: 3, high: 18, muzzles: [V(0, -1.5, -6.2)], load: RACKS.pike, racks: [V(-2, -0.5, -0.8), V(2, -0.5, -0.8)], engines: [V(-0.8, 0.7, 0.6), V(0.8, 0.7, 0.6)], rotor: V(0.08, 0.8, -1.47), blade: 6.4, seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, -3) }, { name: 'Gunner', role: 'ride', shut: true, at: V(0, 0.1, -4.6) }] },
 });
 const SQUADRON = MAP.squadron || (MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 'falcon', 'hornet_1', 'wasp_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']]);
@@ -63,6 +63,8 @@ const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THRE
 
 /** Bombs, rockets, heavy shells: so many on board, and some time after the last one the racks are full again. */
 /** The highest roof under a point, within `pad` metres of a wall. Trees and fences don't count: an aircraft goes through those. */
+const CITY = !!MAP.city, LONG = [...Array(20)].map((_, i) => i * 0.23);          // over a city of skyscrapers a jet looks four seconds ahead and pulls up hard
+const LIFT = 26;                                                      // how fast a helicopter climbs over a tower
 function roof(S, x, z, pad) {
   let y = -1e9, hit = null; for (const q of S.near(x, z, pad + 2)) { if (q.vehicle || q.tag === 'tree' || q.h < 3) continue; const dx = x - q.x, dz = z - q.z; if (Math.hypot(Math.max(0, Math.abs(dx * q.c - dz * q.s) - q.hw), Math.max(0, Math.abs(dx * q.s + dz * q.c) - q.hd)) < pad && q.y + q.h > y) { y = q.y + q.h; hit = q; } }
   return [y, hit];
@@ -121,14 +123,14 @@ export class Plane extends Motor {
   /** The height to keep: the land ahead, and whatever stands on it. */
   /** What lies ahead: the land and the roofs. It looks further the faster it goes, so it clears the towers in time. */
   survey() {
-    const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), S = this.map.solids; let g = -9, t = -9; const ahead = Math.max(this.K.heli ? 16 : 30, Math.abs(this.v || 0)); for (const k of [0, 0.45, 1, 1.7, 2.5]) { const d = k * ahead, x = clamp(p.x + fx * d, 2 - HX, HX - 2), z = clamp(p.z + fz * d, 2 - HZ, HZ - 2); g = Math.max(g, terrain.base(x, z) - d * 0.03); for (const q of S.near(x, z, 7)) if (!q.vehicle && q.h > 5) t = Math.max(t, q.y + q.h); } this.ground = g; this.tops = t;
+    const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), S = this.map.solids; let g = -9, t = -9; const ahead = Math.max(this.K.heli ? 16 : 30, Math.abs(this.v || 0)); for (const k of CITY && !this.K.heli ? LONG : [0, 0.45, 1, 1.7, 2.5]) { const d = k * ahead, x = clamp(p.x + fx * d, 2 - HX, HX - 2), z = clamp(p.z + fz * d, 2 - HZ, HZ - 2); g = Math.max(g, terrain.base(x, z) - d * 0.03); for (const q of S.near(x, z, 7)) if (!q.vehicle && q.h > 5) t = Math.max(t, q.y + q.h); } this.ground = g; this.tops = CITY ? Math.max(t, (this.tops ?? -9) - 1.1) : t;
   }
   fly(dt) {
     const K = this.K, I = this.I, p = this.pos, hurt = this.health < 0.25 ? 0.85 : 1; if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
     let way = I.way ?? this.yaw, wheel = I.wheel || 0; const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), ox = Math.abs(p.x) > HX - 45 ? Math.sign(p.x) * fx : 0, oz = Math.abs(p.z) > HZ - 45 ? Math.sign(p.z) * fz : 0; if (ox > 0 || oz > 0) this.home_ = 1.1; this.home_ = (this.home_ || 0) - dt; this.edge = this.home_ > 0; if (this.edge) { way = Math.atan2(p.x, p.z); wheel = 0; }      // the battle is the other way
     const turn = wheel ? wheel * 1.1 : clamp(wrap(way - this.yaw) * 2.6, -1, 1); this.spin = damp(this.spin, turn * K.turn * hurt, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); const hard = Math.abs(this.spin) / K.turn, top = (I.gas > 0 ? K.fast : I.gas < 0 ? K.slow : K.cruise) * hurt;
     this.v = damp(this.v, top * (1 - 0.16 * hard), 0.9, dt) - clamp(this.vy, -30, 20) * 0.28 * dt;
-    const dip = this.dip > 0 ? 5 : 0, want = Math.max((this.ground ?? 0) + (I.low ? K.low : K.high - dip) + this.lane, (this.tops ?? -9) + 3.5); this.floor = damp(this.floor, want, 5, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.5, -K.dive, K.climb), 3.4, dt); this.dip = (this.dip || 0) - dt;
+    const dip = this.dip > 0 ? 5 : 0, want = Math.max((this.ground ?? 0) + (I.low ? K.low : K.high - dip) + this.lane, (this.tops ?? -9) + 3.5); this.floor = damp(this.floor, want, 5, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.5, -K.dive, K.climb * (CITY ? 2 : 1)), 3.4, dt); this.dip = (this.dip || 0) - dt;
     p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y = Math.max(p.y + this.vy * dt, terrain.at(p.x, p.z) + 3.5); this.vel.set(fx * this.v, this.vy, fz * this.v); this.went += this.v * dt;
     const wob = Math.sin(this.M.now * 1.3 + this.i * 2) * 0.025; if (this.trick > 0) this.trick = Math.max(0, this.trick - dt / 0.8); const t = this.trick, flip = t > 0 ? (1 - t * t * (3 - 2 * t)) * Math.PI * 2 * this.side_ : 0; this.lean = damp(this.lean || 0, clamp(this.spin / K.turn, -1.1, 1.1) * K.bank + wob, 6, dt); this.roll = this.lean + flip;
     this.pitch = damp(this.pitch, Math.atan2(this.vy, this.v) * 1.05 + hard * 0.06 - (dip ? 0.12 : 0), 5, dt); this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
@@ -146,11 +148,11 @@ export class Plane extends Motor {
     const R = this.rack, D = K.load; if (I.mg && R.ready) { if (D.roll) { this.trick = 1; this.side_ = Math.sign(this.spin || rand(-1, 1)); on.roll?.(this); R.shot(); } else this.release(R, D, s); } if (I.drop && this.bay?.ready) this.release(this.bay, K.bomb, s); else if (I.drop && !this.bay && D.bomb && R.ready) this.release(R, D, s);
   }
   release(R, D, s) {
-    const on = this.fleet.on; R.shot(); s.fired = this.fired = this.M.now; this.lock = D.seek ? this.find() : null; if (D.bomb) { on.bomb?.(this, s, b.set(D.n > 1 ? rand(-0.7, 0.7) : 0, -1.1, 0).applyMatrix4(this.hull).clone(), D); return; } const pair = D.pair || 1; for (let i = 0; i < pair; i++) { const f = b.copy(this.K.racks[this.k++ % this.K.racks.length]).applyMatrix4(this.hull), d = c.copy(this.nose).sub(f).normalize(); on.heavy?.(this, s, f.clone(), d.clone(), D, this.nose); } this.dip = 0.4; if (D.kick) this.v -= D.kick;
+    const on = this.fleet.on; R.shot(); s.fired = this.fired = this.M.now; this.lock = D.seek ? this.find() : null; if (D.bomb) { on.bomb?.(this, s, b.set(D.n > 1 && !D.steer ? rand(-0.7, 0.7) : 0, -1.1, 0).applyMatrix4(this.hull).clone(), D); return; } const pair = D.pair || 1; for (let i = 0; i < pair; i++) { const f = b.copy(this.K.racks[this.k++ % this.K.racks.length]).applyMatrix4(this.hull), d = c.copy(this.nose).sub(f).normalize(); on.heavy?.(this, s, f.clone(), d.clone(), D, this.nose); } this.dip = 0.4; if (D.kick) this.v -= D.kick;
   }
   /** What a missile would go for: the enemy aircraft closest to straight ahead. */
   find() {
-    const T = this.driver?.team ?? this.home; let best = null, bs = 0.6; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o === this || o.side !== 1 - T) continue; a.copy(o.pos).sub(this.pos); const l = a.length(); if (l > 330 || l < 12) continue; const k = Math.acos(clamp(a.dot(this.front) / l, -1, 1)); if (o.K.stealth && l > 130) continue; if (k < bs) { bs = k; best = o; } } if (best) return best;
+    const T = this.driver?.team ?? this.home; let best = null, bs = 0.6; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o === this || o.side !== 1 - T) continue; a.copy(o.pos).sub(this.pos); const l = a.length(); if (l > 330 || l < 12) continue; const k = Math.acos(clamp(a.dot(this.front) / l, -1, 1)); if (o.K.stealth && l > 130) continue; if (k < bs) { bs = k; best = o; } } const E = this.eye; if (E?.live && !E.hidden && !E.K.air && E.side !== T && this.driver?.human) return E; if (best) return best;
     bs = 26; for (const o of this.fleet.list) { if (o.K.air || !o.live || o.side !== 1 - T || o.hidden) continue; const d = o.K.boat ? o.reach(this.aim) * 1.5 : Math.hypot(o.pos.x - this.aim.x, o.pos.z - this.aim.z); if (d < bs) { bs = d; best = o; } } return best;      // else the enemy vehicle nearest the cross
   }
   stock() { this.flare?.fill(); this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); }
@@ -200,11 +202,27 @@ export class Heli extends Plane {
     let mx = this.driver ? I.mx || 0 : 0, mz = this.driver ? I.mz || 0 : 0; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } const top = K.fast * (I.gas > 0 ? 1.3 : 1) * hurt;
     if (Math.abs(p.x) > HX - 40) mx = -Math.sign(p.x) * 0.6; if (Math.abs(p.z) > HZ - 40) mz = -Math.sign(p.z) * 0.6;
     this.vel.x = damp(this.vel.x, mx * top, 1.25, dt); this.vel.z = damp(this.vel.z, mz * top, 1.25, dt);
-    const want = Math.max((this.ground ?? 0) + (I.low ? K.low : K.high), (this.tops ?? -9) + 4); this.floor = damp(this.floor, want, 3, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.2, -K.dive, K.climb), 2.4, dt); this.vel.y = this.vy;
+    const want = Math.max((this.ground ?? 0) + (I.low ? K.low : K.high), (this.tops ?? -9) + 4); this.floor = damp(this.floor, want, CITY ? 8 : 3, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.2, CITY ? -14 : -K.dive, CITY ? LIFT : K.climb), CITY ? 4 : 2.4, dt); this.vel.y = this.vy; if (CITY) this.canyon(dt);
     p.x += this.vel.x * dt; p.z += this.vel.z * dt; p.y = Math.max(p.y + this.vy * dt, terrain.at(p.x, p.z) + 1.6);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), fwd = this.vel.x * fx + this.vel.z * fz, side = this.vel.x * -fz + this.vel.z * fx; this.v = fwd; this.went += Math.hypot(this.vel.x, this.vel.z) * dt;
     const wob = Math.sin(this.M.now * 1.7 + this.i * 2) * 0.02; this.pitch = damp(this.pitch, clamp(-fwd * 0.016, -0.32, 0.22) + wob, 3.5, dt); this.lean = damp(this.lean || 0, clamp(-side * 0.022 + this.spin * 0.08, -0.4, 0.4), 3.5, dt); this.roll = this.lean;
     this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
+  }
+  /** In the city it looks where it is going, not where its nose points: how high the roofs on the way are, and how fast it may go to be over them in time. */
+  survey() {
+    if (!CITY) return super.survey(); const p = this.pos, I = this.I, S = this.map.solids; this.ground = terrain.base(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2));
+    let x = I.mx || 0, z = I.mz || 0, l = Math.hypot(x, z); if (!this.driver || l < 0.15) { x = this.vel.x; z = this.vel.z; l = Math.hypot(x, z); if (l < 3) l = 0; } if (l) { x /= l; z /= l; } this.wx = x; this.wz = z; const sp = Math.hypot(this.vel.x, this.vel.z);
+    let top = roof(S, p.x, p.z, 5)[0], cap = 99; if (l) for (let d = 4; d < 20 + sp * 1.7; d += 4) { const h = roof(S, p.x + x * d, p.z + z * d, 4)[0]; if (h < 4) continue; top = Math.max(top, h); if (h > p.y - 1.5) cap = Math.min(cap, Math.max(0, d - 8) / ((h + 4 - p.y) / LIFT * 1.15 + 0.35)); }
+    this.cap = cap; this.tops = Math.max(top, (this.tops ?? -9) - 1.2);
+  }
+  /** Too close to a tower it slows down until it is above the roof. Whoever holds the throttle open flies into the glass. */
+  canyon(dt) {
+    const p = this.pos, v = this.vel; if (this.driver?.human && this.I.gas > 0) return; const on = v.x * this.wx + v.z * this.wz, cap = this.cap ?? 99; if (on > cap) { const k = (on - cap) * Math.min(1, dt * 6); v.x -= this.wx * k; v.z -= this.wz * k; }
+    for (const q of this.map.solids.near(p.x, p.z, 6)) {
+      if (q.vehicle || q.tag !== 'house' || q.y + q.h < p.y - 0.5) continue; const dx = p.x - q.x, dz = p.z - q.z, lx = dx * q.c - dz * q.s, lz = dx * q.s + dz * q.c, ex = Math.abs(lx) - q.hw, ez = Math.abs(lz) - q.hd; let nx, nz, d;
+      if (ex > 0 || ez > 0) { const a = Math.max(0, ex) * Math.sign(lx), b = Math.max(0, ez) * Math.sign(lz); d = Math.hypot(a, b); nx = a / d; nz = b / d; } else if (ex > ez) { nx = Math.sign(lx); nz = 0; d = ex; } else { nx = 0; nz = Math.sign(lz); d = ez; } if (d > 5) continue;
+      const X = nx * q.c + nz * q.s, Z = -nx * q.s + nz * q.c, into = -(v.x * X + v.z * Z), k = clamp((5 - d) / 2.5, 0, 1); if (into > 0) { v.x += X * into * k; v.z += Z * into * k; } const o = (5 - d) * Math.min(1, dt * 2.5); p.x += X * o; p.z += Z * o;
+    }
   }
   /** Shot down: it spins and drops. */
   fall(dt) {
