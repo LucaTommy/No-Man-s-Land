@@ -47,7 +47,7 @@ export class Land {
   /** The ground itself, under any deck or pier. */
   ground(x, z) { return this.grid(this.h, x, z); }
   /** What a keel meets: the ground, piers and decks low on the water, but not a bridge high enough to sail under. */
-  keel(x, z) { const h = this.grid(this.h, x, z), F = this.floors; if (!F || x < F.x0 || x > F.x1 || z < F.z0 || z > F.z1) return h; const f = floorAt(F, x, z, WATER + 3); return f > h ? f : h; }
+  keel(x, z) { const h = this.grid(this.h, x, z), F = this.floors; if (!F || x < F.x0 || x > F.x1 || z < F.z0 || z > F.z1) return h; const f = floorAt(F, x, z, WATER + 7); return f > h ? f : h; }
   base(x, z) { return this.grid(this.h0 || this.h, x, z); }
   normal(x, z, out = V()) { const e = 0.3; return out.set(this.at(x - e, z) - this.at(x + e, z), 2 * e, this.at(x, z - e) - this.at(x, z + e)).normalize(); }
   /** Distance along a ray (unit length) to the ground, or -1. Takes long steps high up and short ones close to it. */

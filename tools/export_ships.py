@@ -3,14 +3,14 @@
 blender -b --python tools/export_ships.py -- <pack folder> <repo folder>
 
 - copies the rigged destroyer, submarine and landing transport (their turrets turn on bones) and the battleship to public/models/ships/
-- casts rays down on the battleship, every half metre at the size it has in the game, and writes how high the top is at each
+- casts rays down on the battleship, every 70 cm at the size it has in the game, and writes how high the top is at each
   spot to src/war/ship_deck.json. The map builder makes the deck into ground soldiers walk on, and what stands higher into walls.
 """
 import bpy, sys, os, json, shutil
 from mathutils import Vector
 
 pack, repo = sys.argv[sys.argv.index('--') + 1:][:2]
-SCALE, STEP = 0.42, 0.5                            # the battleship is 250 m long in the pack: about 105 m here
+SCALE, STEP = 0.588, 0.7                           # the battleship is 250 m long in the pack: about 148 m here
 out = os.path.join(repo, 'public', 'models', 'ships'); os.makedirs(out, exist_ok=True)
 for n, f in [('destroyer', 'destroyer_rigged.glb'), ('submarine', 'submarine_rigged.glb'), ('landing_transport', 'landing_transport_rigged.glb'), ('battleship', 'battleship_LOD0.glb')]:
     shutil.copy(os.path.join(pack, 'models', n, f), os.path.join(out, n + '.glb'))

@@ -12,7 +12,7 @@ import DECK from './ship_deck.json';
 // their gunners, smoke from the funnels, spray off the bow and a band of foam behind.
 
 const SHIPS = {}, a = V(), b = V(), c = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), Y = V(0, 1, 0), Z = V(0, 0, 1), SMOKE = () => 5 + ((Math.random() * 3) | 0);
-const WALK = 4.7, DECKY = 3.3;                         // over the water line: higher than WALK is a wall, the deck itself lies at DECKY
+const WALK = 6.6, DECKY = 4.6;                         // over the water line: higher than WALK is a wall, the deck itself lies at DECKY
 /** The army's paint: grey-blue for the first, warmer grey for the second, plain grey for the battleship nobody owns. */
 const TINT = [[0.74, 0.8, 0.86], [0.92, 0.88, 0.78], [0.82, 0.83, 0.82]];
 export const ships = (files) => Object.assign(SHIPS, files);

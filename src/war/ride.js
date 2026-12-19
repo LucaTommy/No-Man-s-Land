@@ -3,6 +3,7 @@ import { terrain } from '../ground.js';
 import { RIGHT, UPWARD } from '../player.js';
 import { ROCKET } from './motor.js';
 import { WATER } from './land.js';
+import { charge } from './arms.js';
 
 // What you see, hear and feel of vehicles: flashes, dust, shake, engines. The rules are in motor.js, the looks in garage.js.
 
@@ -24,7 +25,7 @@ export function events(G) {
       for (let i = 0; i < 14; i++) P.add({ p: from.clone().addScaledVector(d, rand(0, 0.6)), v: d.clone().multiplyScalar(rand(2, 11)).add(V(rand(-1.2, 1.2), rand(-0.2, 1.2), rand(-1.2, 1.2))), life: rand(0.7, 1.9), size: [0.3, rand(1, 2)], col: [0.62, 0.59, 0.55], alpha: 0.3, spr: SMOKE(), drag: 3.2, spin: rand(-1, 1), fadeIn: 0.05 });
       for (let i = 0; i < 20; i++) { const a = rand(6.28), q = V(from.x + Math.cos(a) * 0.8, y + 0.15, from.z + Math.sin(a) * 0.8); P.add({ p: q, v: V(Math.cos(a) * rand(2, 5), rand(0.2, 0.8), Math.sin(a) * rand(2, 5)), life: rand(0.8, 1.8), size: [0.4, rand(1.2, 2.2)], col: [0.5, 0.44, 0.35], alpha: 0.2, spr: SMOKE(), drag: 2.8, spin: rand(-0.6, 0.6), fadeIn: 0.1 }); }
     },
-    round: (v, s, from, d, D, at) => { if (!near(v) || !Number.isFinite(from.x + d.x + d.y)) return; if (D.arc && at) { const h = Math.hypot(d.x, d.z) || 1, l = Math.hypot(at.x - from.x, at.z - from.z); d.y += (9.8 * l / (2 * D.speed * D.speed)) * h; d.normalize(); }      // a naval gun lobs its shell
+    round: (v, s, from, d, D, at) => { if (!near(v) || !Number.isFinite(from.x + d.x + d.y)) return; if (D.lob && at) D = { ...D, speed: charge(clamp(Math.hypot(at.x - from.x, at.z - from.z), ...D.range)) }; if (D.arc && at) { const h = Math.hypot(d.x, d.z) || 1, l = Math.hypot(at.x - from.x, at.z - from.z); d.y += (9.8 * l / (2 * D.speed * D.speed)) * h; d.normalize(); }      // a naval gun lobs its shell
     spread(d, (D.spread || 0.5) * (s.human ? 0.8 : 1.15) + (v.K.air ? 0 : Math.abs(v.v) * 0.05)); world.fly(as(s), from, from, d, D, at, v); fx.muzzle(from, d, D, v.vel); audio.shot(D.id, mine(v) ? null : from); if (D.heavy && v.K.boat) { quake(from, mine(v) ? 0.5 * D.kick : 0.35); for (let i = 0; i < 9; i++) fx.P.add({ p: from.clone().addScaledVector(d, rand(0, 4)), v: d.clone().multiplyScalar(rand(3, 9)).add(V(rand(-1, 1), rand(0.5, 2), rand(-1, 1))), life: rand(1.6, 3.2), size: [1.2, rand(3.5, 5.5)], col: [0.42, 0.4, 0.38], alpha: 0.42, spr: 5 + ((Math.random() * 3) | 0), drag: 1.2, spin: rand(-0.3, 0.3) }); } if (mine(v) && s === hud.me) fx.shake = Math.min(0.45, fx.shake + 0.03); },
     rocket: (s, v) => { const from = V().copy(s.chest), to = v.chest.clone(), l = from.distanceTo(to), k = l * (0.02 + 0.035 * (1 - s.skill)); to.addScaledVector(v.vel, (l / ROCKET[s.team].speed) * 0.8).add(V(rand(-k, k), rand(-k, k) * 0.3, rand(-k, k))); const d = to.clone().sub(from).normalize(); from.addScaledVector(d, 0.7); world.fly(s, from, from, d, ROCKET[s.team], to); fx.muzzle(from, d, ROCKET[s.team], s.vel); fx.backblast(from.clone().addScaledVector(d, -1.4), d.clone().negate()); audio.shot(ROCKET[s.team].id, from); },
     veil: (v) => {
@@ -62,7 +63,7 @@ function sky(G, { near, mine, as, quake, ours }) {
     wake: (o, dt) => { if (G.world.motors && Math.hypot(o.p.x - G.me.pos.x, o.p.z - G.me.pos.z) > 220) return; o.foam += dt * 26; while (o.foam > 1) { o.foam--; fx.P.add({ p: V(o.p.x - o.d.x * rand(0.5, 2) + rand(-0.3, 0.3), o.p.y + 0.35, o.p.z - o.d.z * rand(0.5, 2) + rand(-0.3, 0.3)), v: V(rand(-0.3, 0.3), rand(0.2, 0.6), rand(-0.3, 0.3)), life: rand(1.6, 3), size: [0.35, rand(0.9, 1.5)], col: [0.85, 0.88, 0.87], alpha: 0.28, spr: SMOKE(), drag: 1.2 }); } },
     torpedo: (o, hit) => { const p = o.p.clone(); p.y = Math.max(p.y, -0.4); world.explode(p, { r: hit ? 8 : 6, dmg: hit ? 160 : 120, by: o.by, id: 'torpedo' }); if (hit && o.by?.human) G.of(o.by)?.hud.note(`Torpedo hit: ${hit.K.name}`, hit.live ? '' : '+300', 2.4); if (Math.hypot(p.x - G.me.pos.x, p.z - G.me.pos.z) > 260) return; audio.play('torpedo_hit', { at: p }); quake(p, hit ? 2.2 : 1.2);
       for (let i = 0; i < 70; i++) { const a = rand(6.28), r = rand(0, 2.2); fx.P.add({ p: V(p.x + Math.cos(a) * r, -0.4, p.z + Math.sin(a) * r), v: V(Math.cos(a) * rand(0.5, 3), rand(9, 22) * (1 - r / 3.2), Math.sin(a) * rand(0.5, 3)), life: rand(1.4, 2.8), size: [0.6, rand(2.4, 4.2)], col: [0.86, 0.9, 0.9], alpha: 0.42, spr: SMOKE(), g: 9.5, drag: 0.5, fadeIn: 0.04 }); } },
-    stay: (s, v) => { const p = G.of(s); if (p && G.match.now - (v.toldT ?? -9) > 2) { v.toldT = G.match.now; p.G.hud.note('Too far from land', 'Bring her alongside a beach, a pier or the battleship', 2); } },
+    stay: (s, v) => { const p = G.of(s); if (p && G.match.now - (v.toldT ?? -9) > 2) { v.toldT = G.match.now; p.hud.note('Too far from land', 'Bring her alongside a beach, a pier or the battleship', 2); } },
     landed: (s) => { const p = G.of(s); if (p) { p.hud.note('Back on the ground', '', 1.6); p.audio.play('footstep_dirt'); } },
   };
 }

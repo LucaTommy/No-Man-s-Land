@@ -256,7 +256,7 @@ export class Fleet {
   scout() { const F = this.map.field; for (const g of this.match.flags) { g.wide = {}; for (const k of ['tank', 'jeep']) { const o = F.roomy(g.px ?? g.x, g.pz ?? g.z, F.wide[k]); g.wide[k] = F.flow(o.x, o.z, 65000, F.wide[k]); } } }
   reset() { for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } this.early = this.match.now; }
   get ready() { return this.list.filter((v) => v.live); }
-  near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if (v.K.air || !v.room(s)) continue; const d = v.reach(p); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
+  near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if (v.K.air || !v.room(s)) continue; const d = v.reach(p) - (v.K.boat ? 1.6 : 0); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
 
   update(dt) {
     this.torps?.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt; if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);

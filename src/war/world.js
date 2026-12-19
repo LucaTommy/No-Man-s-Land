@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { World, blastAt } from '../combat.js';
 import { Rubble } from '../walls.js';
 import { terrain } from '../ground.js';
-import { V, clamp, clamp01, rand } from '../math.js';
+import { V, clamp, clamp01, rand, pick } from '../math.js';
 import { HX, HZ, WATER } from './land.js';
 import { THROWABLES } from '../combat.js';
 import { ARMIES } from './guns.js';
@@ -85,9 +85,9 @@ export class WarWorld extends World {
   }
   /** A shell arrives. Steel at a flat angle throws it off again. */
   arrive(b, d, hit) {
-    const D = b.D, by = this.who(b.by), m = hit.motor, p = hit.point.clone().addScaledVector(d, -0.25), wet = p.y < WATER + 0.2 && !m; if (wet) p.y = WATER; if (m?.live && m.K.tank && !D.rocket && !b.bounced && hit.normal.dot(d) > -0.4) { b.bounced = true; b.v.addScaledVector(hit.normal, -2 * b.v.dot(hit.normal)).multiplyScalar(0.55); b.v.y = Math.abs(b.v.y) + 14; b.p.copy(p); this.fx.sparks(p, hit.normal, 40); this.audio.play('ricochet', { at: p, near: 0.4 }); if (by && this.foe(m, b.by)) m.hurt(D.dmg * 0.2, by, { id: D.id }); return true; }
+    const D = b.D, by = this.who(b.by), m = hit.motor, p = hit.point.clone().addScaledVector(d, -0.25), wet = p.y < WATER + 0.2 && !m; if (wet) { if (d.y < -0.05) p.addScaledVector(d, (WATER - p.y) / d.y); p.y = WATER; } if (m?.live && m.K.tank && !D.rocket && !b.bounced && hit.normal.dot(d) > -0.4) { b.bounced = true; b.v.addScaledVector(hit.normal, -2 * b.v.dot(hit.normal)).multiplyScalar(0.55); b.v.y = Math.abs(b.v.y) + 14; b.p.copy(p); this.fx.sparks(p, hit.normal, 40); this.audio.play('ricochet', { at: p, near: 0.4 }); if (by && this.foe(m, b.by)) m.hurt(D.dmg * 0.2, by, { id: D.id }); return true; }
     let n = 0; if (m && this.foe(m, b.by)) { n = m.struck(d, D, by); this.fx.sparks(p, hit.normal, 30); this.audio.play('armour_hit', { at: p, near: 0.3 }); if (b.by.person) this.told(b.by, hit.point, n, m.facing(d) === 2 ? 'back' : 'motor', !m.live); }
-    this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id }); this.direct = null; if (wet) this.column(p, D.blast[0]); return false;
+    this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id, steel: D.steel }); this.direct = null; if (wet) this.column(p, D.blast[0]); if (D.lob) { if (wet) this.spout(p); else this.plume(p); this.lobbed?.(p, b); } return false;
   }
   /** A bullet against steel or sheet metal. */
   clang(b, d, hit, drop) { const m = hit.motor; this.fx.hitWall(hit.point, hit.normal, d, 0.7, true); this.audio.play(m.K.tank ? 'ricochet_small' : 'impact_metal', { at: hit.point, vol: 0.7 }); if (!this.foe(m, b.by)) return; const n = m.struck(d, { ...b.D, dmg: b.D.dmg * drop }, this.who(b.by)); if (b.by.person && n) this.told(b.by, hit.point, n, 'motor', !m.live); }
@@ -108,6 +108,25 @@ export class WarWorld extends World {
   }
   /** A rocket leaves a shoulder. */
   launch(by, from, dir) { this.fly(by, from, from, dir, by.def.arm); }
+  /** What a heavy bomb throws up on land: a fountain of earth higher than the houses, balls of fire, dust rolling out along the ground,
+   *  burning pieces, and a dark cloud that stands there for a while. */
+  plume(p) {
+    const P = this.fx.P, y = terrain.at(p.x, p.z), S = () => 5 + ((Math.random() * 3) | 0), dust = this.fx.powder || [0.5, 0.45, 0.38], at = (r, h) => V(p.x + rand(-r, r), y + h, p.z + rand(-r, r));
+    P.add({ p: V(p.x, y + 3, p.z), life: 0.16, size: [26, 46], col: [3.2, 2.5, 1.6], spr: 18, add: 1 }); P.add({ p: V(p.x, y + 4, p.z), life: 0.55, size: [14, 30], col: [2.2, 0.9, 0.25], spr: 15, add: 1 });
+    for (let i = 0; i < 70; i++) { const k = Math.random(); P.add({ p: at(3, 0.4), v: V(rand(-13, 13) * (1.15 - k), 14 + 36 * k, rand(-13, 13) * (1.15 - k)), life: rand(2, 3.8), size: [2.4, rand(5.5, 10)], col: [0.16 + 0.1 * k, 0.13 + 0.085 * k, 0.1 + 0.075 * k], alpha: 0.82, spr: S(), drag: 0.8, g: 13, spin: rand(-1, 1), fadeIn: 0.03 }); }
+    for (let i = 0; i < 40; i++) { const a = rand(6.28), q = rand(4, 30); P.add({ p: at(3.5, rand(0.5, 4)), v: V(Math.cos(a) * q, rand(5, 24), Math.sin(a) * q), life: rand(0.6, 1.5), size: [5, rand(9, 16)], col: pick([[2.2, 0.8, 0.14], [1.5, 0.42, 0.06], [2.8, 1.4, 0.4]]), spr: pick([8, 9]), add: 1, drag: 3, g: -2, spin: rand(-2, 2) }); }
+    for (let i = 0; i < 64; i++) { const a = (i / 64) * 6.283, q = rand(34, 66); P.add({ p: V(p.x + Math.cos(a) * 3, y + 0.8, p.z + Math.sin(a) * 3), v: V(Math.cos(a) * q, rand(0.4, 3), Math.sin(a) * q), life: rand(2.2, 4.6), size: [2.5, rand(8, 14)], col: i % 3 ? [0.3, 0.26, 0.21] : dust, alpha: 0.62, spr: S(), drag: 2.2, spin: rand(-0.8, 0.8), fadeIn: 0.04 }); }
+    for (let i = 0; i < 60; i++) { const a = rand(6.28), q = rand(2, 22); P.add({ p: at(3, rand(1, 6)), v: V(Math.cos(a) * q, rand(6, 26), Math.sin(a) * q), life: rand(3.5, 7.5), size: [5, rand(12, 20)], col: pick([[0.075, 0.07, 0.065], [0.14, 0.125, 0.11], [0.22, 0.19, 0.16]]), alpha: 0.7, spr: S(), drag: 1.5, g: -0.6, spin: rand(-0.4, 0.4), fadeIn: 0.05 }); }
+    for (let i = 0; i < 34; i++) { const a = rand(6.28), q = rand(9, 32); P.add({ p: at(1, 1), v: V(Math.cos(a) * q, rand(16, 38), Math.sin(a) * q), life: rand(1.6, 3.4), size: [1.1, 0.3], col: [6, 2.6, 0.6], spr: 18, add: 1, g: 14, drag: 0.3, streak: 0.04, floor: true }); }
+    for (let i = 0; i < 34; i++) this.fx.after(0.12 + i * 0.08, () => P.add({ p: at(4.5, rand(2, 7)), v: V(rand(-1.4, 1.4), rand(5, 13), rand(-1.4, 1.4)), life: rand(5, 9.5), size: [6, rand(13, 21)], col: pick([[0.07, 0.065, 0.06], [0.13, 0.12, 0.11], [0.2, 0.185, 0.17]]), alpha: 0.5, spr: S(), drag: 0.5, spin: rand(-0.3, 0.3), fadeIn: 0.1 }));
+  }
+  /** The same bomb in the sea: a tower of white water, a ring of spray, and mist that drifts off. */
+  spout(p) {
+    const P = this.fx.P, S = () => 5 + ((Math.random() * 3) | 0), at = (r, h) => V(p.x + rand(-r, r), WATER + h, p.z + rand(-r, r));
+    for (let i = 0; i < 80; i++) { const k = Math.random(); P.add({ p: at(3.4, 0.3), v: V(rand(-10, 10) * (1.1 - k), 14 + 34 * k, rand(-10, 10) * (1.1 - k)), life: rand(2, 3.8), size: [2.6, rand(6, 10.5)], col: [0.84, 0.9, 0.93], alpha: 0.75, spr: S(), drag: 0.7, g: 13, spin: rand(-0.5, 0.5), fadeIn: 0.03 }); }
+    for (let i = 0; i < 56; i++) { const a = (i / 56) * 6.283, q = rand(28, 50); P.add({ p: V(p.x + Math.cos(a) * 3, WATER + 0.6, p.z + Math.sin(a) * 3), v: V(Math.cos(a) * q, rand(1, 6), Math.sin(a) * q), life: rand(1.6, 3.2), size: [2, rand(6, 10)], col: [0.8, 0.87, 0.9], alpha: 0.5, spr: S(), drag: 2.2, fadeIn: 0.04 }); }
+    for (let i = 0; i < 20; i++) this.fx.after(0.4 + i * 0.1, () => P.add({ p: at(6, rand(2, 9)), v: V(rand(-1, 1), rand(0.4, 2), rand(-1, 1)), life: rand(3, 6), size: [6, rand(12, 18)], col: [0.74, 0.8, 0.84], alpha: 0.28, spr: S(), drag: 0.6, fadeIn: 0.2 }));
+  }
   /** A shell into the sea: a white column of water as tall as a house, and spray falling back. */
   column(p, r) { const P = this.fx.P, k = r / 6; for (let i = 0; i < 26; i++) P.add({ p: V(p.x + rand(-1, 1) * k, WATER + 0.2, p.z + rand(-1, 1) * k), v: V(rand(-1.6, 1.6) * k, rand(7, 16) * Math.sqrt(k), rand(-1.6, 1.6) * k), life: rand(1.3, 2.4), size: [rand(0.8, 1.4) * k, rand(2.4, 3.8) * k], col: [0.82, 0.88, 0.9], alpha: 0.62, spr: 5 + ((Math.random() * 3) | 0), g: 9, spin: rand(-0.4, 0.4) }); for (let i = 0; i < 10; i++) P.add({ p: V(p.x, WATER + 0.3, p.z), v: V(rand(-6, 6) * k, rand(1, 3), rand(-6, 6) * k), life: rand(1.4, 2.6), size: [1.4 * k, 3.6 * k], col: [0.78, 0.84, 0.86], alpha: 0.4, spr: 5, drag: 1.4 }); this.audio.play('splash', { at: p, near: 0.4 }); }
   splash(p) { for (let i = 0; i < 5; i++) this.fx.P.add({ p: V(p.x, -0.6, p.z), v: V(rand(-0.6, 0.6), rand(1.5, 4), rand(-0.6, 0.6)), life: rand(0.3, 0.6), size: [0.06, 0.16], col: [0.6, 0.66, 0.7], alpha: 0.5, spr: 5, g: 9 }); }

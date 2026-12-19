@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { V, clamp, clamp01, damp, rand, wrap } from '../math.js';
 import { Motor, KINDS, MAKERS, Arm } from './motor.js';
 import { Crew } from './crew.js';
-import { ARMS } from './arms.js';
+import { ARMS, charge } from './arms.js';
 import { HX, HZ, WATER } from './land.js';
 import { MAP } from './maps/index.js';
 import { swell, calm, clock } from './waves.js';
@@ -14,29 +14,33 @@ import { swell, calm, clock } from './waves.js';
 
 const a = V(), b = V(), c = V(), q = new THREE.Quaternion(), TUBE = { id: 'torpedo', name: 'Torpedo', dmg: 1500 };
 
-/** The destroyer: fifty metres of steel. Two 10.5 cm turrets fore and aft, two flak guns amidships, two torpedoes. Slow to answer the
- *  helm, slow to stop: it carries its way like a ship and not like a car. Built on the pack's destroyer at 0.42 of its size. */
-const torpedo = (t) => ({
+/** The same boat, bigger: the hull and everything that is bolted to it. The people and the small guns stay as they are. */
+const grow = (K, s) => ({ ...K, size: K.size.map((n) => n * s), wide: K.wide * s, long: K.long * s, tall: K.tall * s, draft: K.draft * s, torps: { ...K.torps, from: K.torps.from.map((p) => p.map((n) => n * s)) }, ...(K.mortar ? { mortar: { at: K.mortar.at.map((n) => n * s) } } : {}), seats: K.seats.map((S) => ({ ...S, at: S.at.clone().multiplyScalar(s), ...(S.mount ? { mount: S.mount.clone().multiplyScalar(s) } : {}), ...(S.reach ? { reach: S.reach * s } : {}) })) });
+
+/** The destroyer: seventy metres of steel. Two 10.5 cm turrets fore and aft, two flak guns amidships, two torpedoes. Slow to answer the
+ *  helm, slow to stop: it carries its way like a ship and not like a car. The measures below are for
+ *  the pack's destroyer at 0.42 of its size; it sails 1.4 times as big, like the battleship, so men look like men beside it. */
+const torpedo = (t) => grow({
   id: `torpedo_${t}`, make: 'boat', boat: true, model: 'destroyer', size: [0.42, 0.42, 0.42], name: 'Destroyer', team: t, tank: false, hp: 2600, wide: 2.6, long: 24, tall: 3.2, road: 15, off: 15, back: 3.5, turn: 0.2, gain: 0.75, weight: 40, face: [0.4, 0.4, 0.4], back_in: 60,
-  draft: 1.7, bob: [2.4, 1.7], lift: 0.025, lean: 0.05, yawLag: 0.7, glide: 0.22, torps: { n: 2, load: 14, speed: 27, range: 520, from: [[-1.7, 0.8, -2.5], [1.7, 0.8, 10.9]] }, smoke: ['Smoke_01', 'Smoke_02'],
+  draft: 1.7, bob: [2.4, 1.7], lift: 0.025, lean: 0.05, yawLag: 0.7, glide: 0.22, torps: { n: 2, load: 14, speed: 30, range: 760, from: [[-1.7, 0.8, -2.5], [1.7, 0.8, 10.9]] }, smoke: ['Smoke_01', 'Smoke_02'],
   mortar: { at: [0, 1.6, 4.5] },
   seats: [
     { name: 'Bridge', role: 'drive', shut: true, at: V(0, 2.67, 0.76) },
-    { name: 'Fore turret', role: 'gun', shut: true, at: V(0, 2.77, -18.5), mount: V(0, 3.09, -18.98), arm: 'navy105', bone: ['Turret_A_Yaw', 'Guns_A_Pitch'], tilt: [-0.12, 0.5], reach: 3.4, range: 420 },
-    { name: 'Aft turret', role: 'gun', shut: true, at: V(0, 2.67, 17.75), mount: V(0, 2.98, 18.14), arm: 'navy105', bone: ['Turret_Y_Yaw', 'Guns_Y_Pitch'], face: Math.PI, tilt: [-0.12, 0.5], reach: 3.4, range: 420 },
+    { name: 'Fore turret', role: 'gun', shut: true, at: V(0, 2.77, -18.5), mount: V(0, 3.09, -18.98), arm: 'navy105', bone: ['Turret_A_Yaw', 'Guns_A_Pitch'], tilt: [-0.12, 0.5], reach: 3.4, range: 560 },
+    { name: 'Aft turret', role: 'gun', shut: true, at: V(0, 2.67, 17.75), mount: V(0, 2.98, 18.14), arm: 'navy105', bone: ['Turret_Y_Yaw', 'Guns_Y_Pitch'], face: Math.PI, tilt: [-0.12, 0.5], reach: 3.4, range: 560 },
     { name: 'Flak, port', role: 'gun', at: V(-2.1, 2.6, 4), mount: V(-2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
     { name: 'Flak, starboard', role: 'gun', at: V(2.1, 2.6, 4), mount: V(2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
   ],
-});
-/** The submarine: forty-five metres, slow, four torpedoes, dives out of sight (C). The 8.8 cm deck gun only works on the surface. */
-const submarine = (t) => ({
+}, 1.4);
+/** The submarine: fifty-six metres, slow, four torpedoes, dives out of sight (C). The 8.8 cm deck gun only works on the surface. */
+const submarine = (t) => grow({
   id: `sub_${t}`, make: 'boat', boat: true, model: 'submarine', size: [0.55, 0.55, 0.55], name: 'Submarine', team: t, tank: false, hp: 2000, wide: 2.8, long: 21, tall: 2.3, road: 9, off: 9, back: 2.5, turn: 0.16, gain: 0.5, weight: 45, face: [0.4, 0.4, 0.4], back_in: 70,
-  draft: 2, bob: [2, 1.6], lift: 0.01, lean: 0.03, yawLag: 0.55, glide: 0.18, dive: 3.6, under: 6.5, torps: { n: 4, load: 16, speed: 24, range: 600, from: [[-0.55, -0.42, -20.7], [0.55, -0.42, -20.7]] },
+  draft: 2, bob: [2, 1.6], lift: 0.01, lean: 0.03, yawLag: 0.55, glide: 0.18, dive: 3.6, under: 6.5, torps: { n: 4, load: 16, speed: 27, range: 800, from: [[-0.55, -0.42, -20.7], [0.55, -0.42, -20.7]] },
   seats: [
     { name: 'Captain', role: 'drive', shut: true, at: V(0, 2.67, 0) },
-    { name: 'Deck gun', role: 'gun', shut: true, at: V(0, 1.33, -7.17), mount: V(0, 1.35, -7.52), arm: 'navy88', bone: ['DeckGun_Yaw', 'DeckGun_Pitch'], tilt: [-0.12, 0.6], reach: 2.4, range: 380, dry: true },
+    { name: 'Deck gun', role: 'gun', shut: true, at: V(0, 1.33, -7.17), mount: V(0, 1.35, -7.52), arm: 'navy88', bone: ['DeckGun_Yaw', 'DeckGun_Pitch'], tilt: [-0.12, 0.6], reach: 2.4, range: 500, dry: true },
   ],
-});
+}, 1.3);
 /** The landing boat: twenty-three metres of flat-bottomed steel, a machine gun on the bow, room for six who jump out when the ramp
  *  goes down on a beach. */
 const lander = (t) => ({
@@ -75,6 +79,8 @@ export class Boat extends Motor {
     super(fleet, K, i); this.brain = new Helm(this); this.torps = K.torps ? new Arm({ id: 'torpedo', mag: K.torps.n, carry: K.torps.n * 3, load: K.torps.load, rpm: 90 }) : null; this.mortar = K.mortar ? new Arm(ARMS.mortar81) : null; this.still = true; this.depth = 0; this.ramp = 0; this.drift = 0; this.heave = { y: 0, v: 0, p: 0, pv: 0, r: 0, rv: 0 };
     fleet.torps ||= new Torps(fleet); this.r = K.wide; const n = Math.max(4, Math.ceil((K.long * 1.7) / (K.wide * 1.4))); this.discs = [...Array(n)].map((_, i) => (i / (n - 1) - 0.5) * K.long * 1.7);      // circles all along the hull, so no pier slips between them
   }
+  /** The bridge sees further than a man: whatever happens within this of somebody's view really happens, shot by shot. */
+  get far() { return this.M.away(this.pos) > 300; }
   get dived() { return this.depth > 1.2; }
   get hidden() { return this.dived; }
   get chest() { return this.mid.set(this.pos.x, this.pos.y + 1.2, this.pos.z); }
@@ -164,10 +170,10 @@ export class Boat extends Motor {
     // The mortar on the after deck fires only while the ship lies still: a rolling, moving deck throws the bomb anywhere.
     const R = this.mortar; if (R) { R.update(dt); this.still = Math.abs(this.v) < 0.8; const T = this.mortarAt; if (T && (!D0?.alive || !this.still)) this.mortarAt = null; else if (T && R.ready) { this.mortarAt = null; this.lob(D0, R, T); } }
   }
-  /** One bomb, high: the steep one of the two arcs that land on the pointer. */
+  /** One bomb, high: just enough powder for the distance, and the steep one of the two arcs that land on the pointer. */
   lob(s, R, T) {
-    const D = R.D, from = a.set(...this.K.mortar.at).applyMatrix4(this.hull).clone(), g = 9.8, v = D.speed; let hx = T.x - from.x, hz = T.z - from.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l;
-    const x = clamp(l, ...D.range), y = Math.max(WATER, this.map.land.at(T.x, T.z)) - from.y, disc = v ** 4 - g * (g * x * x + 2 * y * v * v), up = disc > 0 ? Math.atan((v * v + Math.sqrt(disc)) / (g * x)) : Math.PI / 4;
+    const D = R.D, from = a.set(...this.K.mortar.at).applyMatrix4(this.hull).clone(), g = 9.8; let hx = T.x - from.x, hz = T.z - from.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l;
+    const x = clamp(l, ...D.range), v = charge(x), y = Math.max(WATER, this.map.land.at(T.x, T.z)) - from.y, disc = v ** 4 - g * (g * x * x + 2 * y * v * v), up = disc > 0 ? Math.atan((v * v + Math.sqrt(disc)) / (g * x)) : Math.PI / 4;
     R.shot(); this.fired = s.fired = this.M.now; this.fleet.on.round?.(this, s, from, V(hx * Math.cos(up), Math.sin(up), hz * Math.cos(up)), D, V(T.x, 0, T.z)); this.bomb = { x: T.x, z: T.z, t: this.M.now, T: x / (v * Math.cos(up)) };
   }
 }
@@ -184,7 +190,7 @@ export class Helm extends Crew {
     if (!foe && (!this.goal || this.age > 40)) { const list = shores.filter((f) => f.owner !== T || f.near[1 - T]); this.goal = list[(Math.random() * list.length) | 0] || shores[0] || null; this.age = 0; }
   }
   /** Turrets look for boats first, then people on the shore within reach. */
-  look(d) { const m = this.m; this.foe = null; for (const v of m.fleet.list) { if (v === m || !v.live || v.side !== 1 - d.team || v.hidden) continue; if (Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z) < 160) { this.foe = v; return; } } }
+  look(d) { const m = this.m; this.foe = null; for (const v of m.fleet.list) { if (v === m || !v.live || v.side !== 1 - d.team || v.hidden) continue; if (Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z) < 240) { this.foe = v; return; } } }
   /** Which way is water: straight at the target if that is clear, otherwise the nearest heading that is. */
   steer(to, keel, near) {
     const m = this.m, p = m.pos, want = Math.atan2(-(to.x - p.x), -(to.z - p.z)), far = Math.max(20, Math.abs(m.v) * 3.4) + m.K.long, w = m.K.wide + 1.2;

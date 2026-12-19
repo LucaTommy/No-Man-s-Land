@@ -111,7 +111,8 @@ export class AudioBus {
   async load() {
     const get = (bank, key, url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => (bank[key] = bank[key] || []).push(b)).catch(() => {});
     const jobs = []; for (const k in FILES) for (const f of FILES[k]) jobs.push(get(this.raw, k, `sfx/${f}.ogg`));
-    this.rawMine = {}; for (const p in CUSTOM) jobs.push(get(this.rawMine, p.split('/').pop().replace(/\.\w+$/, '').replace(/[_-]?\d+$/, '').toLowerCase().replace(/^single_/, '').replace('footstep_concrete', 'footstep'), CUSTOM[p]));
+    // The wind beds are long: each is fetched when its weather comes, and only then.
+    this.rawMine = {}; this.beds = {}; for (const p in CUSTOM) { const bed = p.match(/\/amb_([a-z]+)[_-]?\d*\.\w+$/i); if (bed) { (this.beds[bed[1].toLowerCase()] ||= []).push(CUSTOM[p]); continue; } jobs.push(get(this.rawMine, p.split('/').pop().replace(/\.\w+$/, '').replace(/[_-]?\d+$/, '').toLowerCase().replace(/^single_/, '').replace('footstep_concrete', 'footstep'), CUSTOM[p])); }
     await Promise.all(jobs);
   }
 
@@ -132,12 +133,14 @@ export class AudioBus {
   }
 
   /** Both 0..1; 0.8 is how loud everything was mixed. */
-  level(all, bed) { this.volume = all; this.bedVol = (bed / 0.8) * 0.35; if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(all, t, 0.03); if (this.bed) this.bed.g.gain.setTargetAtTime(this.bedVol * this.bed.gain, t, 0.05); }
-  /** Background loop of a mood ("amb_night"), faded over the last one. Silent until you add the file. */
+  level(all, bed) { this.volume = all; this.bedVol = (bed / 0.8) * 0.35; if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(all, t, 0.03); if (this.bed?.g) this.bed.g.gain.setTargetAtTime(this.bedVol * this.bed.gain, t, 0.05); }
+  /** Background loop of a mood ("amb_night"), faded over the last one. Several recordings ("amb_night2"): one of them, never the same twice running. Silent until you add the file. */
   ambience(name) {
-    this.scene = name; if (!this.ctx) return; const c = this.mine[`amb_${name}`]?.[0]; if (this.bed?.name === name) return; const t = this.ctx.currentTime, old = this.bed; this.bed = null;
-    if (old) { old.g.gain.setTargetAtTime(0, t, 1.2); old.s.stop(t + 7); } if (!c) return;
-    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = c.b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime((this.bedVol ?? 0.35) * c.gain, t, 1.6); s.connect(g).connect(this.out); s.start(); this.bed = { name, s, g, gain: c.gain };
+    this.scene = name; if (!this.ctx || this.bed?.name === name) return; const old = this.bed, t = this.ctx.currentTime, bed = (this.bed = { name }); if (old?.g) { old.g.gain.setTargetAtTime(0, t, 1.2); old.s.stop(t + 7); }
+    const all = this.beds?.[name]; if (!all) return; const last = (this.lastBed ||= {}), url = (last[name] = pick(all.length > 1 ? all.filter((u) => u !== last[name]) : all));
+    fetch(url).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => {
+      const c = normLoop(b, `amb_${name}`); if (!c || this.bed !== bed) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = c.b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime((this.bedVol ?? 0.35) * c.gain, this.ctx.currentTime, 1.6); s.connect(g).connect(this.out); s.start(); Object.assign(bed, { s, g, gain: c.gain });
+    }).catch(() => {});
   }
 
   /** Keeps a loop going for `id` (an engine, say) where it is now. Whatever is not called for any more fades out in sweep(). */
@@ -155,7 +158,7 @@ export class AudioBus {
     if (!b || !this.ctx || this.ctx.state !== 'running') return;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = clamp(rate * (0.35 + 0.65 * (this.slow ?? 1)), 0.1, 4); let v = vol, pan = 0;
     if (at && this.listener.pos) { const dx = at.x - this.listener.pos.x, dz = at.z - this.listener.pos.z, d = Math.hypot(dx, dz); v *= 1 / (1 + d * 0.1 * near); pan = clamp((dx * this.listener.right.x + dz * this.listener.right.z) / 14, -0.75, 0.75); }
-    g.gain.value = v; if (muffle) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = muffle; s.connect(f).connect(g); } else s.connect(g); if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out);
+    if (!Number.isFinite(v + pan)) return; g.gain.value = v; if (muffle) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = muffle; s.connect(f).connect(g); } else s.connect(g); if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out);
     const t = this.ctx.currentTime + delay; if (dur) { const r = s.playbackRate.value, e = dur / r; g.gain.setValueAtTime(v, t + e * 0.75); g.gain.linearRampToValueAtTime(0, t + e); s.start(t, from, dur); } else s.start(t);
   }
 

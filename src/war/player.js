@@ -12,7 +12,7 @@ import { Guide, GRIP, gripOf } from '../pad.js';
 
 /** How close and how far the camera can be: it depends on what you hold or drive. A scope sees furthest. */
 const lensOf = (d, v) => (MAP.city ? lens(d, v).map((x) => x * 1.2) : lens(d, v));          // in a city the camera stands back further: the streets are deep and the houses tall
-const lens = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.heli ? [72, 172] : v.K.air ? (v.K.job === 'bomber' ? [120, 262] : [100, 240]) : v.K.still || v.K.aa ? [85, 170] : v.K.tank ? [46, 98] : v.K.boat ? (v.K.long > 18 ? [88, 205] : v.K.long > 10 ? [72, 165] : [56, 120]) : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
+const lens = (d, v) => (v ? (v.K.chute ? [56, 112] : v.K.heli ? [72, 172] : v.K.air ? (v.K.job === 'bomber' ? [120, 262] : [100, 240]) : v.K.still || v.K.aa ? [85, 170] : v.K.tank ? [46, 98] : v.K.boat ? (v.K.long > 18 ? [120, 390] : v.K.long > 10 ? [84, 260] : [56, 120]) : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
 const GUN_Y = 1.3;
 export { WAIT };
 
@@ -28,7 +28,7 @@ export class WarPlayer extends Hands {
   /** Planes are far away and quick: pointing near one is enough, and the guns aim ahead of it. */
   flyer(input, W, H) {
     const f = this.f, v = this.s?.ride, seat = v?.K.seats[this.s.seat]; this.pip = null; if (v?.K.tank && !v.K.aa && seat.role === 'drive') return false; const D = !v ? f.def.arm || f.def : seat.role === 'drive' ? (v.gun || v.cannon)?.D : v.arms[this.s.seat]?.D || f.def; if (!D || D.melee) return false;
-    const from = v ? (seat.role === 'drive' ? v.pos : v.mounts[this.s.seat].p) : f.chest, far = v?.K.air && !v.K.chute ? 330 : v?.K.aa ? 480 : v ? 190 : 120, near = (v?.K.air ? 105 : v ? 85 : 44) * (H / 810), L = V(); let best = null, bd = near; const px = (p) => { const q = L.copy(p).project(this.camera); return Math.hypot((q.x * 0.5 + 0.5) * W - input.x, (0.5 - q.y * 0.5) * H - input.y); };
+    const from = v ? (seat.role === 'drive' ? v.pos : v.mounts[this.s.seat].p) : f.chest, far = v?.K.air && !v.K.chute ? 330 : v?.K.aa ? 480 : v?.K.boat ? 330 : v ? 190 : 120, near = (v?.K.air ? 105 : v ? 85 : 44) * (H / 810), L = V(); let best = null, bd = near; const px = (p) => { const q = L.copy(p).project(this.camera); return Math.hypot((q.x * 0.5 + 0.5) * W - input.x, (0.5 - q.y * 0.5) * H - input.y); };
     for (const m of this.world.planes || []) { if (!m.shown || m === v || m.side === f.team || m.side === null || from.distanceTo(m.pos) > far) continue; const at = lead(from, m, D.speed || 250, V()), d = Math.min(px(m.pos), px(at)) - (m === this.was_ ? 25 : 0); if (d < bd) { bd = d; best = { m, at }; } } this.was_ = best?.m; if (!best) return false; this.mark = best.m; this.pip = best.at; this.cursor.copy(best.at); return true;
   }
   aim(input, W, H) {
@@ -66,12 +66,12 @@ export class WarPlayer extends Hands {
 
   /** Follows you, leans towards the mouse, and when you arrive it comes down from the sky. */
   updateCamera(dt) {
-    const f = this.f, v = this.s.ride, half = this.off * Math.tan((FOV * Math.PI) / 360), k = f.dead || (!v && !this.s.f) ? 0 : v ? (v.K.tank ? 0.8 : v.K.air && !v.K.chute ? 0.36 : 0.55) : lerp(0.42, f.def.scope ? 2.6 : f.def.bipod ? 1.35 : 1.1, f.ads), want = V().addScaledVector(RIGHT, this.ndc.x * half * this.camera.aspect * k).addScaledVector(UPWARD, ((this.ndc.y * half) / Math.sin(PITCH)) * k);
+    const f = this.f, v = this.s.ride, half = this.off * Math.tan((FOV * Math.PI) / 360), k = f.dead || (!v && !this.s.f) ? 0 : v ? (v.K.tank ? 0.8 : v.K.air && !v.K.chute ? 0.36 : v.K.boat ? 0.85 : 0.55) : lerp(0.42, f.def.scope ? 2.6 : f.def.bipod ? 1.35 : 1.1, f.ads), want = V().addScaledVector(RIGHT, this.ndc.x * half * this.camera.aspect * k).addScaledVector(UPWARD, ((this.ndc.y * half) / Math.sin(PITCH)) * k);
     // Looking for a place to send a bomb (mortar.js): the edge of the screen is the edge of its range, however far up you are.
     const spy = this.spy; if (spy) want.set(0, 0, 0).addScaledVector(RIGHT, this.ndc.x * Math.max(0, spy.reach - half * this.camera.aspect)).addScaledVector(UPWARD, this.ndc.y * Math.max(0, spy.reach - half / Math.sin(PITCH)));
     const wing = v?.K.air && !v.K.chute; if (v && !v.K.tank) { want.x += v.vel.x * (wing ? 0.45 : 0.55); want.z += v.vel.z * (wing ? 0.45 : 0.55); }
     this.look.lerp(want, 1 - Math.exp(-5.5 * dt)); const at = this.watch || (f.dead && f.ragdoll ? f.ragdoll.p.H.x : f.pos), quick = this.watch ? 2.4 : 14; this.focus.x = damp(this.focus.x, at.x, quick, dt); this.focus.z = damp(this.focus.z, at.z, quick, dt);      // watch: whoever got you, while you are dead
-    const c = this.camera, p = c.position.copy(this.focus).add(this.look), y = terrain.base(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)); this.focus.y = damp(this.focus.y, wing ? at.y - 5 : lerp(at.y, y, 0.6), wing ? 7 : 4, dt); this.flying = !!wing || !!v?.K.still;
+    const c = this.camera, p = c.position.copy(this.focus).add(this.look), y = terrain.base(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)); this.focus.y = damp(this.focus.y, wing ? at.y - 5 : v?.K.chute ? lerp(at.y, y, 0.6) : Math.max(at.y - 3, lerp(at.y, y, 0.6)), wing ? 7 : 4, dt); this.flying = !!wing || !!v?.K.still;
     const fx = this.world.fx; fx.shake = Math.max(0, fx.shake - dt * 2.6 * (0.3 + fx.shake)); const s = (fx.shake * fx.shake * 0.4 + (f.dead ? 0 : f.pressed) * 0.02) * this.shakeMul; this.up = Math.max(0, this.up - dt / 1.5); if (!f.def.melee || !this.jab) this.rim = spy ? spy.rim : lensOf(f.def, v); this.off = damp(this.off, lerp(...this.rim, spy ? spy.zoom : this.zoom), v ? 4 : 7, dt); this.dist = this.off + 115 * (1 - smooth(1 - this.up)) ** 1.4; const far = wing || this.dist > 130 ? Math.ceil((this.dist + 190) / 40) * 40 : 260; if (c.far !== far) { c.far = far; c.updateProjectionMatrix(); }
     this.view = V(p.x, this.focus.y + 0.9, p.z); p.copy(this.view).addScaledVector(TO_CAM, this.dist); c.lookAt(p.x - TO_CAM.x, p.y - TO_CAM.y, p.z - TO_CAM.z); p.addScaledVector(RIGHT, rand(-s, s)).addScaledVector(UPWARD, rand(-s, s)); c.updateMatrixWorld();
   }

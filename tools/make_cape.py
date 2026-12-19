@@ -41,7 +41,7 @@ def pier_x(x0, x1, z, y=0.5, w=3.2):
     """A pier east-west from x0 (land) to x1."""
     return {'x': (x0 + x1) / 2, 'z': z, 'len': abs(x1 - x0), 'w': w, 'yaw': 0, 'y0': y, 'y1': y}
 
-def bridge(a, b, h=7.5, ramp=42, w=6):
+def bridge(a, b, h=12.4, ramp=58, w=6):
     """A road bridge from a to b: a ramp up off each island and a high span between them, high enough for a ship to pass under."""
     dx, dz = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dz); ux, uz = dx / L, dz / L; yaw = math.atan2(-uz, ux)
     part = lambda t0, t1, y0, y1, **k: {'x': a[0] + ux * (t0 + t1) / 2, 'z': a[1] + uz * (t0 + t1) / 2, 'len': t1 - t0, 'w': w, 'yaw': yaw, 'y0': y0, 'y1': y1, 'rail': True, **k}
@@ -58,8 +58,8 @@ PIERS = [-90, -20, 25]            # three harbour piers on each headquarters isl
 
 def harbour(e):
     """Moorings, in the order of the fleet's boats: two destroyers, two submarines, two landing boats, each alongside a pier, bows out."""
-    yaw = PI / 2 if e > 0 else -PI / 2; x = e * 370
-    return [[x, PIERS[0] - 5.4, yaw], [x, PIERS[1] - 5.4, yaw], [x, PIERS[0] + 5.9, yaw], [x, PIERS[1] + 5.9, yaw], [x - e * 8, PIERS[2] - 5.3, yaw], [x - e * 8, PIERS[2] + 5.3, yaw]]
+    yaw = PI / 2 if e > 0 else -PI / 2; x = e * 350
+    return [[x, PIERS[0] - 6.4, yaw], [x, PIERS[1] - 6.4, yaw], [x + e * 2, PIERS[0] + 6.9, yaw], [x + e * 2, PIERS[1] + 6.9, yaw], [e * 362, PIERS[2] - 5.3, yaw], [e * 362, PIERS[2] + 5.3, yaw]]
 
 M = {
     'id': 'cape-anvil', 'name': 'Cape Anvil', 'size': [1280, 960], 'naval': True, 'swell': True,
@@ -91,13 +91,13 @@ M = {
         {'id': 'C', 'name': 'The Village', 'x': 70, 'z': 10, 'r': 46, 'up': 1, 'kind': 'village', 'shore': [150, 70]},
         {'id': 'D', 'name': 'Anvil Beach', 'x': -280, 'z': 215, 'r': 38, 'up': -0.6, 'kind': 'village', 'bare': True, 'shore': toward(-280, 215, 0, 0, 64)},
         {'id': 'E', 'name': 'The Ridge', 'x': 285, 'z': 218, 'r': 36, 'up': 7, 'kind': 'bunker', 'bare': True, 'shore': toward(285, 218, 0, 0, 66)},
-        {'id': 'F', 'name': 'The Battleship', 'x': SHIP['x'], 'z': SHIP['z'], 'r': 46, 'up': 0, 'kind': 'ship', 'bare': True, 'afloat': True, 'stand': [8, 0], 'shore': [0, 170]},
+        {'id': 'F', 'name': 'The Battleship', 'x': SHIP['x'], 'z': SHIP['z'], 'r': 60, 'up': 0, 'kind': 'ship', 'bare': True, 'afloat': True, 'stand': [11, 0], 'shore': [0, 176]},
     ],
     'bases': [{'x': -505, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'German headquarters'}, {'x': 505, 'z': -14, 'r': 30, 'up': 1.5, 'name': 'American headquarters'}],
     'fleet': [['tiger'] + [k + '_0' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')], ['sherman'] + [k + '_1' for k in ('torpedo', 'torpedo', 'sub', 'sub', 'lander', 'lander')]],
     'squadron': [['bf109', 'stuka'], ['mustang', 'thunderbolt']],
     'harbours': [harbour(-1), harbour(1)],
-    'piers': [pier_x(e * 442, e * 330, z) for e in (-1, 1) for z in PIERS] + [ pier_z(0, 104, 138), pier_z(0, 138, 146, 0.5, 2.45, 2.6, True)] + [p for a, b in BRIDGES for p in bridge(a, b)],
+    'piers': [pier_x(e * 442, e * 330, z) for e in (-1, 1) for z in PIERS] + [ pier_z(0, 99.5, 130.4), pier_z(0, 130.4, 143.2, 0.5, 3.6, 2.8, True)] + [p for a, b in BRIDGES for p in bridge(a, b)],
     'roads': [
         {'w': 3, 'p': [[-520, -100], [-510, -60], [-505, -14], [-500, 40], [-490, 62], [-445, 62]]}, {'w': 3, 'p': [[520, -100], [510, -60], [505, -14], [500, 40], [490, 62], [445, 62]]},
         *[{'w': 3, 'p': [[e * 505, -14], [e * 442, z]]} for e in (-1, 1) for z in PIERS],

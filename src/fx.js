@@ -4,7 +4,7 @@ import { terrain } from './ground.js';
 import { V, rand, pick, clamp01, lerp } from './math.js';
 
 const SPR = { muzzle: [0, 1, 2, 3, 4], smoke: [5, 6, 7], fire: [8, 9], dirt: [10, 11, 12], burst: [13, 14, 15], star: 16, ring: 19, glow: 18, light: 17 };
-const MAX = 3200, HOT = [7, 3.4, 1.1];
+const MAX = 4200, HOT = [7, 3.4, 1.1];
 
 /** Every sprite in one instanced draw. Premultiplied output lets additive and alpha sprites share it. */
 class Particles {
