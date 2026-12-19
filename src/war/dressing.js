@@ -3,6 +3,7 @@ import { lerp } from '../math.js';
 import { terrain } from '../ground.js';
 import { grassLook } from '../look.js';
 import { HX, HZ, WATER, hash, noise, seeded } from './land.js';
+import { MAP as FIELD } from './maps/index.js';
 
 // What makes the land look lived in: crops in rows, hedges, orchards, avenues with telegraph wires, ruins, wrecks, boats.
 // Nothing here changes where the roads, flags and trenches are.
@@ -139,9 +140,10 @@ export class Green {
       }
     }
     for (let k = 0; k < 84; k++) {
-      const h1 = hash(I * 3.1 + k, J * 1.7, 1), h2 = hash(I * 2.3 + k, J * 4.9, 2), h3 = hash(I + k * 1.3, J, 3), h4 = hash(I * 1.9, J + k * 2.1, 4), x = (I + h1) * size, z = (J + h2) * size, g = at(x, z); if (!g || g.crop || g.raw > 60 || g.pave > 60 || g.road > 90 || g.y < WATER - 0.5) continue; const wet = M.wetness(x, z), thick = noise(x / 15, z / 15, 31) * 0.5 + 0.5 - g.mud / 330, lush = noise(x / 60, z / 60, 32) * 0.5 + 0.5;
-      if (wet < 3.2) { if (g.y < WATER + 0.55 && M.road(x, z) > 2.5 && noise(x / 11, z / 11, 35) > -0.12 && h3 < 0.8) { c.setHSL(0.19 + 0.04 * h4, 0.36, 0.16 + 0.07 * h3); put(5, x, g.y - 0.1, z, 0.8 + h4 * 0.5, 0.75 + h3 * 0.5, h1 * 40); } continue; }
-      if (g.y < WATER + 0.12 || h3 > thick * 1.25 + 0.05 || !bare(x, z)) continue; const deep = Math.min(1, thick * 1.3); c.setHSL(0.145 + 0.09 * lush + 0.018 * h1, 0.34 + 0.14 * h2, 0.15 + 0.085 * h4 + 0.04 * (1 - lush)); const tall = noise(x / 9, z / 9, 33), q = h4 > 0.94 ? 2 : tall > 0.12 ? 1 : 0; put(q, x, g.y - 0.02, z, (q === 1 ? 0.85 : 0.95) * (0.75 + 0.5 * deep) * (0.85 + 0.35 * h2), 0.85 + h4 * 0.4, h3 * 40);
+      const h1 = hash(I * 3.1 + k, J * 1.7, 1), h2 = hash(I * 2.3 + k, J * 4.9, 2), h3 = hash(I + k * 1.3, J, 3), h4 = hash(I * 1.9, J + k * 2.1, 4), x = (I + h1) * size, z = (J + h2) * size, g = at(x, z); if (!g || g.crop || g.raw > 60 || g.pave > 60 || g.road > 90 || g.y < WATER - 0.5) continue; const wet = M.wetness(x, z), thick = (noise(x / 15, z / 15, 31) * 0.5 + 0.5 - g.mud / 330) * (FIELD.snow ? 0.34 : 1), lush = noise(x / 60, z / 60, 32) * 0.5 + 0.5;
+      if (wet < 3.2) { if (g.y < WATER + 0.55 && M.road(x, z) > 2.5 && noise(x / 11, z / 11, 35) > -0.12 && h3 < 0.8) { c.setHSL(FIELD.snow ? 0.12 : 0.19 + 0.04 * h4, 0.36, 0.16 + 0.07 * h3); put(5, x, g.y - 0.1, z, 0.8 + h4 * 0.5, 0.75 + h3 * 0.5, h1 * 40); } continue; }
+      if (g.y < WATER + 0.12 || h3 > thick * 1.25 + 0.05 || !bare(x, z)) continue; if (FIELD.snow) { if (thick < 0.17 || h1 + h4 > 1.05) continue; c.setHSL(0.115 + 0.02 * h1, 0.3, 0.2 + 0.1 * h4); put(h4 > 0.8 ? 2 : 1, x, g.y - 0.04, z, 0.7 + 0.4 * h2, 0.75 + h4 * 0.4, h3 * 40); continue; }      // dry stalks that stick out of the snow
+      const deep = Math.min(1, thick * 1.3); c.setHSL(0.145 + 0.09 * lush + 0.018 * h1, 0.34 + 0.14 * h2, 0.15 + 0.085 * h4 + 0.04 * (1 - lush)); const tall = noise(x / 9, z / 9, 33), q = h4 > 0.94 ? 2 : tall > 0.12 ? 1 : 0; put(q, x, g.y - 0.02, z, (q === 1 ? 0.85 : 0.95) * (0.75 + 0.5 * deep) * (0.85 + 0.35 * h2), 0.85 + h4 * 0.4, h3 * 40);
       const patch = noise(x / 19, z / 19, 34); if (patch > 0.3 && h2 < 0.18 + (patch - 0.3) * 1.3 && out[4].m.length < 26 * 16) { const kind = noise(x / 70, z / 70, 36) + (h4 - 0.5) * 0.35; if (kind < -0.2) c.setRGB(0.75, 0.06, 0.03); else if (kind < 0.08) c.setRGB(0.85, 0.82, 0.74); else if (kind < 0.3) c.setRGB(0.9, 0.58, 0.05); else c.setRGB(0.22, 0.24, 0.78); put(4, x + h3 * 0.6 - 0.3, g.y - 0.02, z + h4 * 0.6 - 0.3, 0.85 + h1 * 0.4, 0.9 + h2 * 0.3, h3 * 40); }
     }
     this.lists[t] = out.map((l) => (l.m.length ? { m: new Float32Array(l.m), c: new Float32Array(l.c) } : null));

@@ -6,7 +6,7 @@ import { CAMP } from './lobby.js';
 /**
  * A mood is every number that decides how the place feels. Angles in degrees, `az` = where on the screen the light comes from: 0 top, 90 right, 180 bottom, 270 left.
  * sun / sky / ground: light colours and strength. env: what shiny things reflect. fog: colour, thickness, height, and how much hides the land outside.
- * lamps 0-1, wet 0-1, rain 0-1. grade: saturation, contrast, vignette, tint of the shadows, tint of the highlights.
+ * lamps 0-1, wet 0-1, rain 0-1, snow 0-1 (falling), aurora 0-1. grade: saturation, contrast, vignette, tint of the shadows, tint of the highlights.
  */
 export const MOODS = {
   dusk: { label: 'Last light', az: 296, el: 25, sun: ['#ffb266', 6.2], sky: ['#7f97c9', 1.6], ground: '#80685a', env: ['#62718f', '#f0b070', 0.7], fog: ['#c98a5e', 0.03, 1.5, 0.75], lamps: 0.55, wet: 0.12, rain: 0, dust: 0.9, dustCol: '#ffc27a', cloud: 0.3, wind: [1, 0.35], sat: 1.08, con: 1.06, vig: 0.42, lift: '#d9e4fa', gain: '#fff3dc', smoke: 0.85, rim: 0.5, sky2: ['#2f3f70', '#ff9a52', 0.15, 1], key: 9 },
@@ -15,7 +15,7 @@ export const MOODS = {
   dawn: { label: 'Cold dawn', az: 62, el: 21, sun: ['#ffcf9e', 4.2], sky: ['#a9bddb', 1.35], ground: '#6f6a70', env: ['#8ea4c6', '#ffd6bd', 0.7], fog: ['#b4bccb', 0.17, 1.1, 1.3], lamps: 0.25, wet: 0.5, rain: 0, dust: 0.45, dustCol: '#fff2e2', cloud: 0.15, wind: [0.45, 0.2], sat: 0.9, con: 0.98, vig: 0.4, lift: '#d6defa', gain: '#fff6e6', smoke: 0.85, rim: 0.4, sky2: ['#6f8fc0', '#ffd0a6', 0.05, 0.8], key: 7 },
 };
 export const ORDER = Object.keys(MOODS);
-const SPOTS = 4, POINTS = 3, SHADOW = 48, RES = 4096, FLASH = new THREE.Color('#dfe9ff'), GUNS = new THREE.Color('#ff9a52');
+const SPOTS = 4, POINTS = 3, SHADOW = 48, RES = 4096, FLASH = new THREE.Color('#dfe9ff'), GUNS = new THREE.Color('#ff9a52'), VIOLET = new THREE.Color('#7a62c8');
 
 /** Owns every light in the map and moves the whole place from one mood to the next. */
 export class Mood {
@@ -50,13 +50,13 @@ export class Mood {
   /** A mood as plain numbers, colours and vectors that can be blended. */
   read(k) {
     const m = MOODS[k], C = (c) => new THREE.Color(c);
-    return { dir: this.angle(m.az, m.el), sunC: C(m.sun[0]), sunI: m.sun[1], skyC: C(m.sky[0]), skyI: m.sky[1], groundC: C(m.ground), envI: m.env[2], fogC: C(m.fog[0]), fogD: m.fog[1], fogH: m.fog[2], edge: m.fog[3], lamps: m.lamps, wet: m.wet, rain: m.rain, dust: m.dust, dustC: C(m.dustCol), cloud: m.cloud, wx: m.wind[0], wz: m.wind[1], sat: m.sat, con: m.con, vig: m.vig, lift: C(m.lift), gain: C(m.gain), smoke: m.smoke, rim: m.rim, zenith: C(m.sky2[0]), sunGlow: C(m.sky2[1]), stars: m.sky2[2], clouds: m.sky2[3], key: m.key };
+    return { dir: this.angle(m.az, m.el), sunC: C(m.sun[0]), sunI: m.sun[1], skyC: C(m.sky[0]), skyI: m.sky[1], groundC: C(m.ground), envI: m.env[2], fogC: C(m.fog[0]), fogD: m.fog[1], fogH: m.fog[2], edge: m.fog[3], lamps: m.lamps, wet: m.wet, rain: m.rain, dust: m.dust, dustC: C(m.dustCol), cloud: m.cloud, wx: m.wind[0], wz: m.wind[1], sat: m.sat, con: m.con, vig: m.vig, lift: C(m.lift), gain: C(m.gain), smoke: m.smoke, rim: m.rim, zenith: C(m.sky2[0]), sunGlow: C(m.sky2[1]), stars: m.sky2[2], clouds: m.sky2[3], key: m.key, snow: m.snow || 0, aurora: m.aurora || 0 };
   }
   mix(a, b, t) { const o = {}; for (const k in a) o[k] = typeof a[k] === 'number' ? lerp(a[k], b[k], t) : a[k].clone().lerp(b[k], t); o.dir.normalize(); return o; }
   apply(c) {
     const A = Air.uniforms; this.dir.copy(c.dir); this.sx.crossVectors(this.up, this.dir).normalize(); this.sy.crossVectors(this.dir, this.sx).normalize(); this.sun.color.copy(c.sunC); this.hemi.color.copy(c.skyC); this.hemi.groundColor.copy(c.groundC);
     A.fogCol.value.copy(c.fogC); A.fogD.value = c.fogD; A.fogH.value = c.fogH; A.edge.value = c.edge; A.cloud.value = c.cloud; A.sat.value = c.sat; A.con.value = c.con; A.vig.value = c.vig; A.lift.value.copy(c.lift); A.gain.value.copy(c.gain);
-    const K = this.skyU; K.top.value.copy(c.zenith); K.glow.value.copy(c.sunGlow); K.sun.value.copy(c.dir); K.stars.value = c.stars; K.clouds.value = c.clouds; U.rim.value.copy(c.skyC).multiplyScalar(c.rim); U.wet.value = c.wet; U.rain.value = c.rain; U.wind.value.set(c.wx, c.wz); this.weather.dust.value = c.dust; this.weather.dustCol.value.copy(c.dustC); this.weather.col.value.copy(c.skyC).lerp(FLASH, 0.4); this.fx.P.ambient.value.copy(c.skyC).lerp(c.sunC, 0.35).lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(c.smoke); this.scene.background.copy(c.fogC);
+    const K = this.skyU; K.top.value.copy(c.zenith); K.glow.value.copy(c.sunGlow); K.sun.value.copy(c.dir); K.stars.value = c.stars; K.clouds.value = c.clouds; U.rim.value.copy(c.skyC).multiplyScalar(c.rim); U.wet.value = c.wet; U.rain.value = c.rain; U.snow.value = c.snow; U.glow.value = c.lamps; if (this.weather.flake) this.weather.flake.value.copy(c.skyC).lerp(c.sunC, 0.5).lerp(FLASH, 0.5).multiplyScalar(0.35 + 0.65 * clamp01((c.sunI + c.skyI) / 6)); U.wind.value.set(c.wx, c.wz); this.weather.dust.value = c.dust; this.weather.dustCol.value.copy(c.dustC); this.weather.col.value.copy(c.skyC).lerp(FLASH, 0.4); this.fx.P.ambient.value.copy(c.skyC).lerp(c.sunC, 0.35).lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(c.smoke); this.scene.background.copy(c.fogC);
   }
   /** Drift into another mood over `time` seconds (0 = at once). */
   go(name, time = 9) { if (!MOODS[name] || (name === this.name && this.k >= 1)) return; this.from = this.mix(this.cur, this.cur, 0); this.to = this.read(name); this.name = name; this.k = 0; this.rate = 1 / Math.max(0.001, time); this.next = rand(4, 8); this.audio.ambience(name); }
@@ -79,6 +79,7 @@ export class Mood {
     if (m.far && this.k >= 1 && (this.next -= dt) < 0) { const near = rand(); this.strike = 1; this.power = lerp(0.35, 1, near); this.next = rand(7, 19); const ev = m.far === 'thunder' ? 'thunder' : 'distant_boom'; this.fx.after(lerp(2.6, 0.5, near), () => this.audio.play(ev, { vol: lerp(0.35, 1, near) })); }
     this.strike = Math.max(0, this.strike - dt * 2.2); const s = this.strike, f = (s > 0 ? Math.max(0, Math.sin(s * 9)) * s : 0) * (this.power || 0), storm = m.far === 'thunder'; this.flashA = f;
     this.sun.intensity = c.sunI + f * (storm ? 2.6 : 0); this.hemi.intensity = c.skyI + f * (storm ? 1.5 : 0.55); this.scene.environmentIntensity = c.envI * dip * (1 + f * 1.5); if (f > 0.01) this.hemi.color.copy(c.skyC).lerp(storm ? FLASH : GUNS, f * 0.8); else this.hemi.color.copy(c.skyC);
+    if (c.aurora > 0.01) { const w = 0.5 + 0.5 * Math.sin(this.t * 0.31) * Math.cos(this.t * 0.17 + 1); this.hemi.color.lerp(VIOLET, w * 0.6 * c.aurora); this.hemi.intensity *= 1 + 0.22 * c.aurora * Math.sin(this.t * 0.53); }      // northern lights: green and violet, never still
 
     for (const p of this.arena.lamps) {                                    // mains lamps hum and sometimes drop out; fires never sit still
       if (p.kind === 'lamp') { p.trip = (p.trip ?? rand(3, 30)) - dt; if (p.trip < 0 && !p.steady) { p.out = p.bad ? rand(0.2, 1.1) : rand(0.04, 0.16); p.trip = p.bad ? rand(0.4, 5) : rand(12, 50); } p.out = Math.max(0, (p.out || 0) - dt); p.now = damp(p.now ?? 0, (p.steady ? (0.45 + 0.55 * c.lamps) * (p.dim ?? 1) : c.lamps) * (p.out > 0 ? (Math.sin(this.t * 70) > 0 ? 0.35 : 0.05) : 1), p.steady ? 6 : 30, dt); }

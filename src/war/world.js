@@ -14,6 +14,8 @@ const DROP = 9.8, ZONE = { head: 2.1, body: 1, legs: 0.7 }, a = V(), u = V();
 export class WarWorld extends World {
   /** Bare earth or grass underfoot, not a road. */
   soft(p) { const i = (Math.floor(p.z + HZ) * HX * 2 + Math.floor(p.x + HX)) * 4, S = this.map.splat; return !(S[i] > 90 || S[i + 1] > 60); }
+  /** Deep snow slows you down; a path that was trodden or driven does not. */
+  drag(p) { return this.map.snow ? this.map.snow.drag(p.x, p.z) : 1; }
   constructor(scene, map, fx, audio, items, makeProps) {
     const rubble = new Rubble(scene, map.src.Brick || map.src.Crate_Box);
     const walls = { list: [], rubble, shot() {}, breach() {}, update: (dt) => rubble.update(dt), reset: () => { rubble.clear(); return false; }, blast: (p, r, k) => { map.props.blast(p.x, p.z, r * 2.6, k * 1.9, (P, K) => this.shatter(P, K, p)); return true; } };
@@ -44,7 +46,7 @@ export class WarWorld extends World {
   // --- bullets -----------------------------------------------------------------------------------------------------------
   /** A round leaves the barrel. It falls on the way, so it starts out a little high: it lands where the gun was pointed. */
   fly(by, muzzle, from, d, D, at = by.aimPoint || by.want, skip = null) {
-    const v = D.speed || 200, l = at ? Math.min(D.reach || 160, at.distanceTo(from)) : 30; d = d.clone(); d.y += (0.5 * DROP * l) / (v * v); d.normalize();
+    const v = D.speed || 200, l = at ? Math.min(D.reach || 160, at.distanceTo(from)) : 30; d = d.clone(); if (!D.lob) d.y += (0.5 * DROP * l) / (v * v); d.normalize();      // a mortar's arc is already worked out
     this.bullets.push({ p: from.clone(), v: d.multiplyScalar(v), by, D, t: 0, far: 0, from: muzzle.clone(), col: ARMIES[by.team].tracer, skip, w: D.blast ? (D.rocket ? 1.4 : 3.2) : D.scope ? 1.7 : D.cls === 'Pistol' ? 0.9 : 1.15 });
   }
   fly1(b, dt) {

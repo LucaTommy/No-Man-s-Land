@@ -4,6 +4,7 @@ import { V, clamp, clamp01, damp, rand } from '../math.js';
 import { WATER } from './land.js';
 import { MAP } from './maps/index.js';
 import { swell, calm } from './waves.js';
+import { capped } from './winter.js';
 import DECK from './ship_deck.json';
 
 // What floats: the anchored battleship (flag F of Cape Anvil, a deck to fight on), the piers, and how every boat looks: the WW2 naval
@@ -62,14 +63,14 @@ export function piers(scene) {
     if (!P.span) for (let u = -P.len / 2 + 0.3; u <= P.len / 2; u += 3.2) for (const s of [-1, 1]) { const y = y0 + (y1 - y0) * (u / P.len + 0.5); m1.compose(a.set(u, (y - 4.4) / 2, s * (P.w / 2 - 0.15)), q1.identity(), b.set(0.28, y + 4.4, 0.28)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
     if (P.rail) for (const s of [-1, 1]) { const y = (y0 + y1) / 2; m1.compose(a.set(0, y + 0.9, s * (P.w / 2 - 0.05)), q1.setFromEuler(e1.set(0, 0, slope)), b.set(P.len, 0.07, 0.07)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
   }
-  if (!parts.length) return null; const mat = new THREE.MeshStandardMaterial({ color: '#5b4a39', roughness: 0.9 }), M = new THREE.InstancedMesh(plank, mat, parts.length); parts.forEach((m, i) => M.setMatrixAt(i, m)); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; scene.add(M); return M;
+  if (!parts.length) return null; const mat = capped(new THREE.MeshStandardMaterial({ color: '#5b4a39', roughness: 0.9 }), 0.85), M = new THREE.InstancedMesh(plank, mat, parts.length); parts.forEach((m, i) => M.setMatrixAt(i, m)); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; scene.add(M); return M;
 }
 const m2 = (x, z, yaw) => new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(Y, yaw), V(1, 1, 1));
 
 /** The battleship at anchor: heavy enough that the swell hardly moves it. Smoke from the funnel, chains down to the sea. */
 export class Moored {
   constructor(scene) {
-    const S = MAP.ship, G = SHIPS.battleship; this.S = S; this.root = G.scene.clone(true); repaint(this.root, TINT[2]); this.root.scale.setScalar(DECK.scale); this.root.position.set(S.x, WATER, S.z); this.root.rotation.y = S.yaw || 0; scene.add(this.root);
+    const S = MAP.ship, G = SHIPS.battleship; this.S = S; this.root = G.scene.clone(true); repaint(this.root, TINT[2]); if (MAP.snow) { const done = new Map(); this.root.traverse((o) => { if (!o.isMesh) return; const one = (m) => { if (!done.has(m)) done.set(m, capped(m.clone(), 0.72)); return done.get(m); }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); } this.root.scale.setScalar(DECK.scale); this.root.position.set(S.x, WATER, S.z); this.root.rotation.y = S.yaw || 0; scene.add(this.root);
     this.root.updateMatrixWorld(true); this.funnel = []; this.root.traverse((o) => { if (/Funnel.*Smoke/.test(o.name)) this.funnel.push(o.getWorldPosition(V())); }); this.t = 0; this.puff = 0;
   }
   update(dt, fx, near) { this.t += dt; this.root.rotation.z = Math.sin(this.t * 0.31) * 0.004; if (!near) return; this.puff += dt * 3; while (this.puff > 1) { this.puff--; for (const p of this.funnel) fx.P.add({ p: p.clone().add(V(rand(-0.6, 0.6), 0, rand(-0.6, 0.6))), v: V(rand(0.4, 1.2), rand(1.6, 2.6), rand(-0.3, 0.3)), life: rand(3, 6), size: [1.2, rand(4, 7)], col: [0.16, 0.155, 0.15], alpha: 0.22, spr: SMOKE(), drag: 0.3, spin: rand(-0.3, 0.3), fadeIn: 0.2 }); } }

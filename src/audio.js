@@ -35,7 +35,7 @@ export const SHOT = { rifle_m4a1_sopmod: 'm4a1_shot', rifle_ak47_akm: 'akm_shot'
   mg151: 'fighter_guns', mg17: 'fighter_guns', mg131: 'fighter_guns', m2_six: 'fighter_guns_us', m2_eight: 'fighter_guns_us', m2_nose: 'fighter_guns_us', mg81: 'mg81_shot', flak38: 'flak_shot', twin20: 'flak_shot', navy105: 'ship_gun', mortar81: 'mortar_shot', navy88: 'ship_gun' };
 /** Until something in the war mode has its own recording, it borrows the closest one, a little higher or lower. */
 const BORROW = { mortar_shot: ['rpg_launch', 0.55], torpedo_launch: ['rpg_launch', 0.7], torpedo_hit: ['explosion', 0.62], ship_gun: ['explosion', 1.25], splash: ['none', 1], sub_dive: ['none', 1], ship_horn: ['none', 1], thompson_shot: ['mp5_shot', 0.86], mp40_shot: ['mp5_shot', 0.94], garand_shot: ['winchester_shot', 1.08], gewehr43_shot: ['winchester_shot', 1.14], bar_shot: ['akm_shot', 0.9], mg42_shot: ['m249_shot', 1.1], kar98k_shot: ['awm_shot', 1.12], enfield_shot: ['awm_shot', 1.2], p38_shot: ['m1911_shot', 1.1], whistle: ['wave_start', 1], flag_ours: ['wave_clear', 1], flag_lost: ['wave_start', 0.8],
-  footstep_dirt: ['footstep', 0.88], rocket_flare: ['rpg_launch', 1.35],
+  footstep_dirt: ['footstep', 0.88], footstep_snow: ['footstep', 0.7], rocket_flare: ['rpg_launch', 1.35],
   tiger_shot: ['explosion', 1.35], sherman_shot: ['explosion', 1.6], mg34_shot: ['m249_shot', 1], browning30_shot: ['akm_shot', 0.95], browning50_shot: ['awm_shot', 0.95], panzerfaust_shot: ['rpg_launch', 1.1], bazooka_shot: ['rpg_launch', 1.25], tank_loaded: ['bolt_slap', 0.6], ricochet: ['impact_metal', 0.7], ricochet_small: ['impact_metal', 1.3], armour_hit: ['impact_armour', 0.5], tank_crush: ['debris', 0.9], vehicle_in: ['latch', 0.6], vehicle_out: ['latch', 0.5],
   fighter_guns: ['m249_shot', 0.8], fighter_guns_us: ['akm_shot', 0.82], mg81_shot: ['m249_shot', 1.15], flak_shot: ['awm_shot', 0.8], flak_burst: ['explosion', 1.9], bk37_shot: ['explosion', 1.8], air_rocket: ['rpg_launch', 1.2], bomb_whistle: ['none', 1], plane_hit: ['impact_armour', 0.6], plane_fall: ['none', 1], plane_roll: ['none', 1] };
 /** Loops that run while something runs. Until there is a recording the engines borrow a burner, slowed down; tracks stay silent. */
@@ -61,7 +61,7 @@ const LEVEL = {
   shell_drop: 0.03, shotgun_shell_drop: 0.035, mag_drop: 0.06, clip_ping: 0.09, latch: 0.05, dry_fire: 0.07, weapon_swap: 0.06,
   tank_loaded: 0.14, vehicle_in: 0.11, vehicle_out: 0.11, knife_swing: 0.11, knife_hit: 0.18,
   // Impacts, people & feedback
-  footstep: 0.18, footstep_dirt: 0.16, impact_concrete: 0.08, impact_metal: 0.1, impact_wood: 0.09, impact_body: 0.12, impact_armour: 0.13,
+  footstep: 0.18, footstep_dirt: 0.16, footstep_snow: 0.16, impact_concrete: 0.08, impact_metal: 0.1, impact_wood: 0.09, impact_body: 0.12, impact_armour: 0.13,
   ricochet: 0.2, ricochet_small: 0.12, armour_hit: 0.22, plate_in: 0.11, plate_break: 0.17, bullet_whiz: 0.09,
   hit_marker: 0.07, headshot: 0.11, hurt: 0.14, death: 0.17, enemy_alert: 0.18, heal: 0.1, pickup: 0.1,
   wave_start: 0.16, wave_clear: 0.15, whistle: 0.18, flag_ours: 0.17, flag_lost: 0.16,

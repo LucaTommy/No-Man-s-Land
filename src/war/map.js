@@ -9,6 +9,7 @@ import { weld } from '../weld.js';
 import { MAP, check } from './maps/index.js';
 import { buildCity } from './city.js';
 import { decks } from './ship.js';
+import { Beacon, coat, topping, twin } from './winter.js';
 import { Land, floors, river, sea, noise, hash, seeded, HX, HZ, WATER, GRID } from './land.js';
 import { WarSolids, Field } from './field.js';
 
@@ -32,7 +33,7 @@ class Props {
     const src = this.src[name]; if (!src) throw new Error(`No piece called ${name}`); if (this.kinds[name]) return this.kinds[name]; src.updateWorldMatrix(true, true); const inv = src.matrixWorld.clone().invert(), parts = [];
     src.traverse((o) => {
       if (!o.isMesh) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); g.morphAttributes = {}; g.applyMatrix4(inv.clone().multiply(o.matrixWorld));
-      const c = o.material.color.clone(), n = g.attributes.position.count; if (c.g > c.r * 2.4 && c.g > c.b * 2.4 && /^(Tree|Bush|Fence|Shrub|Corn|Sun)/.test(name)) c.setRGB(0.046, 0.142, 0.038); else if (name === 'Corn_Plant' && c.r > 0.9) c.setRGB(0.42, 0.28, 0.05); const  a = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = clamp(c.r, 0, 1) * 255; a[i * 3 + 1] = clamp(c.g, 0, 1) * 255; a[i * 3 + 2] = clamp(c.b, 0, 1) * 255; } g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); parts.push(g);
+      const c = o.material.color.clone(), n = g.attributes.position.count; if (c.g > c.r * 2.4 && c.g > c.b * 2.4 && /^(Tree|Bush|Fence|Shrub|Corn|Sun)/.test(name)) c.setRGB(0.046, 0.142, 0.038); else if (/^Tree_(Fir|Spruce|Conifer)_Snow/.test(name) && c.r > 0.6) c.setRGB(0.03, 0.095, 0.045); else if (name === 'Corn_Plant' && c.r > 0.9) c.setRGB(0.42, 0.28, 0.05); const  a = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = clamp(c.r, 0, 1) * 255; a[i * 3 + 1] = clamp(c.g, 0, 1) * 255; a[i * 3 + 2] = clamp(c.b, 0, 1) * 255; } g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); parts.push(g);
     });
     const geo = mergeGeometries(parts); geo.computeBoundingBox(); const b = geo.boundingBox;
     // Some houses were modelled beside their own origin: put them in the middle, where their collision box is.
@@ -41,6 +42,7 @@ class Props {
   }
   /** `solid`: [w, h, d], true for its own size, or nothing. `hp`: how much of a blast it takes. */
   add(name, x, z, yaw = 0, o = {}) {
+    if (MAP.snow) { [name, o] = twin(name, o); if (!name) return {}; }
     const K = this.kind(name), s = o.s || 1, sx = s * (o.wide || 1), sy = s * (o.tall || 1), y = (o.at ?? terrain.at(x, z)) + (o.y || 0), P = { name, x, y, z, yaw, sx, sy, hp: o.hp ?? 1, tint: o.tint, tree: !!o.tree, dust: o.dust, car: !!o.car, burnt: !!o.burnt, burnt0: !!o.burnt, hp0: o.hp ?? 1 };
     if (o.solid) { const S = o.solid === true ? [K.w * sx * 0.92, K.h * sy, K.d * sx * 0.92] : o.solid; P.b = this.solids.put(x, z, S[0], S[2], S[1], yaw, y, o.tag || 'prop'); P.b.soft = true; P.b.prop = P; const m = !o.y && !/Barricade/.test(name) && MASS.find(([re]) => re.test(name))?.[1]; if (m) Object.assign(P, { mob: true, mass: m, vx: 0, vz: 0, vy: 0, h: 0, w: 0 }); }
     this.all.push(P); const k = `${Math.floor(x / 64)},${Math.floor(z / 64)}`, g = `${k},${name}`; if (!this.groups.has(g)) this.groups.set(g, []); this.groups.get(g).push(P); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(P); return P;
@@ -198,7 +200,7 @@ export class WarMap {
   /** The picture that says what covers the ground: road, cobbles, ploughed field, mud. */
   paint() {
     const W = HX * 2, H = HZ * 2, S = (this.splat = new Uint8Array(W * H * 4)); this.fields = [];
-    const R = seeded(MAP.seeds.fields); for (let i = 0; i < 900 && this.fields.length < MAP.fields; i++) { const x = (R() - 0.5) * (HX * 2 - 140), z = (R() - 0.5) * (HZ * 2 - 120), w = 16 + R() * 26, d = 14 + R() * 20, yaw = noise(x / 300, z / 300, 8) * 1.6, wheat = R() < 0.55; if (this.road(x, z) < Math.max(w, d) * 0.8 || this.wetness(x, z) < 40 || this.grove(x, z) > 0.05 || [...PLACES, ...BASES].some((p) => Math.hypot(p.x - x, p.z - z) < p.r * 0.7 + w) || WASTE.some(([a, b, c, e]) => ((x - a) / (c + w)) ** 2 + ((z - b) / (e + w)) ** 2 < 1) || this.wetness(x, z) < w + 8 || this.fields.some((f) => Math.hypot(f.x - x, f.z - z) < f.w + w + 2)) continue; this.fields.push({ x, z, w, d, c: Math.cos(yaw), s: Math.sin(yaw), yaw, wheat, crop: wheat ? ['wheat', 'wheat', 'wheat', 'corn', 'corn', 'sun'][this.fields.length % 6] : ['bare', 'cabbage', 'sheaves', 'vine'][this.fields.length % 4] }); }
+    const R = seeded(MAP.seeds.fields); for (let i = 0; i < 900 && this.fields.length < MAP.fields; i++) { const x = (R() - 0.5) * (HX * 2 - 140), z = (R() - 0.5) * (HZ * 2 - 120), w = 16 + R() * 26, d = 14 + R() * 20, yaw = noise(x / 300, z / 300, 8) * 1.6, wheat = R() < 0.55; if (this.road(x, z) < Math.max(w, d) * 0.8 || this.wetness(x, z) < 40 || this.grove(x, z) > 0.05 || [...PLACES, ...BASES].some((p) => Math.hypot(p.x - x, p.z - z) < p.r * 0.7 + w) || WASTE.some(([a, b, c, e]) => ((x - a) / (c + w)) ** 2 + ((z - b) / (e + w)) ** 2 < 1) || this.wetness(x, z) < w + 8 || this.fields.some((f) => Math.hypot(f.x - x, f.z - z) < f.w + w + 2)) continue; this.fields.push({ x, z, w, d, c: Math.cos(yaw), s: Math.sin(yaw), yaw, wheat, crop: MAP.snow ? ['bare', 'sheaves'][this.fields.length % 2] : wheat ? ['wheat', 'wheat', 'wheat', 'corn', 'corn', 'sun'][this.fields.length % 6] : ['bare', 'cabbage', 'sheaves', 'vine'][this.fields.length % 4] }); }
     if (MAP.city) {                                           // a city: asphalt, pavements along it, squares, a park, and bare lots between the houses
       const box = (r, x, z) => x > r[0] && x < r[2] && z > r[1] && z < r[3]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const x = i + 0.5 - HX, z = j + 0.5 - HZ, o = (j * W + i) * 4, d = this.roadD[j * W + i], on = smooth(1 - (d + 0.4) / 1.5), walk = d > -0.3 && d < 3.4, sq = MAP.squares.some(([a, b, e]) => Math.max(Math.abs(x - a), Math.abs(z - b)) < e), park = MAP.city.parks.some((r) => box(r, x, z)) || MAP.city.green?.some((r) => box(r, x, z)), yard = MAP.city.yards.some((r) => box(r, x, z));
@@ -222,7 +224,8 @@ export class WarMap {
   /** A house or anything else that stays put: merged into one big mesh per 64 m square. */
   house(name, x, z, yaw, o = {}) {
     const K = this.props.kind(name), s = o.s || 1, w = K.w * s, h = K.h * s, d = K.d * s, c = Math.cos(yaw), q = Math.sin(yaw), T = this.land; let lo = 1e9; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) lo = Math.min(lo, T.at(x + (a * w * c + b * d * q) / 2, z + (-a * w * q + b * d * c) / 2));
-    const y = lo + (o.y || 0), g = K.geo.clone(), dye = name === 'Fountain' ? g.attributes.color.array.forEach((v, i, a) => { if (i % 3) return; const [r, q, b] = [a[i], a[i + 1], a[i + 2]], wet = b > r * 1.6 && b > 40, l = (r + q + b) / 3; a[i] = wet ? l * 0.42 : l * 0.95; a[i + 1] = wet ? l * 0.6 : l * 0.88; a[i + 2] = wet ? l * 0.56 : l * 0.78; }) : o.tint && g.attributes.color.array.forEach((v, i, a) => (a[i] = v * o.tint[i % 3])), m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(s, s, s)), n = g.attributes.position.count, foot = new Float32Array(n), p = g.attributes.position; for (let i = 0; i < n; i++) foot[i] = p.getY(i) * s; g.setAttribute('foot', new THREE.BufferAttribute(foot, 1)); g.applyMatrix4(m); this.geo.push(g);
+    const y = lo + (o.y || 0), g = K.geo.clone(), dye = name === 'Fountain' ? g.attributes.color.array.forEach((v, i, a) => { if (i % 3) return; const [r, q, b] = [a[i], a[i + 1], a[i + 2]], wet = b > r * 1.6 && b > 40, l = (r + q + b) / 3; a[i] = wet ? l * 0.42 : l * 0.95; a[i + 1] = wet ? l * 0.6 : l * 0.88; a[i + 2] = wet ? l * 0.56 : l * 0.78; }) : o.tint && g.attributes.color.array.forEach((v, i, a) => (a[i] = v * o.tint[i % 3])), m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(s, s, s)), n = g.attributes.position.count, foot = new Float32Array(n), p = g.attributes.position; if (MAP.snow) coat(g, o.paint);
+    for (let i = 0; i < n; i++) foot[i] = p.getY(i) * s; g.setAttribute('foot', new THREE.BufferAttribute(foot, 1)); g.applyMatrix4(m); this.geo.push(g);
     if (o.solid !== false) { const S = o.solid || [w * 0.96, h * 0.86, d * 0.96], b = this.solids.put(x, z, S[0], S[2], S[1], yaw, y, 'house'); if (!o.small) this.houses.push(b); return b; }
   }
   free(x, z, r) { return !this.solids.near(x, z, r).some((b) => { const rx = x - b.x, rz = z - b.z; return Math.hypot(Math.max(0, Math.abs(rx * b.c - rz * b.s) - b.hw), Math.max(0, Math.abs(rx * b.s + rz * b.c) - b.hd)) < r; }); }
@@ -236,7 +239,7 @@ export class WarMap {
   fill() {
     const R = seeded(MAP.seeds.places), r = (a, b) => a + R() * (b - a), of = (a) => a[Math.floor(R() * a.length)], A = (...a) => this.props.add(...a), P = Object.fromEntries(PLACES.map((p) => [p.id, p])), H = Math.PI / 2;
     const thing = (name, x, z, yaw, o = {}) => { const K = this.props.kind(name), s = o.s || 1; return this.fits(x, z, K.w * s, K.d * s, yaw, o.gap ?? 0.5) ? A(name, x, z, yaw, { solid: true, ...(name[0] === 'R' ? { tint: [0.5, 0.48, 0.45] } : {}), ...o }) : null; };
-    const build = (name, x, z, yaw, o = {}) => { const K = this.props.kind(name); return this.fits(x, z, K.w, K.d, yaw, o.gap ?? 1.4) && this.house(name, x, z, yaw, o); };
+    const build = (name, x, z, yaw, o = {}) => { const K = this.props.kind(name); return this.fits(x, z, K.w, K.d, yaw, o.gap ?? 1.4) && this.house(name, x, z, yaw, MAP.paint ? { paint: MAP.paint[Math.floor(hash(x, z, 77) * MAP.paint.length)], ...o } : o); };
     // The bridges: a stone deck with low walls you can duck behind.
     for (const b of this.bridges) {
       const c = Math.cos(b.yaw), s = Math.sin(b.yaw), box = (u, v, w, h, d, y, col, solid) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const n = g.attributes.position.count, a = new Uint8Array(n * 3), f = new Float32Array(n).fill(1.4), x = b.x + u * c + v * s, z = b.z - u * s + v * c; for (let i = 0; i < n; i++) a.set(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); g.setAttribute('foot', new THREE.BufferAttribute(f, 1)); g.applyMatrix4(new THREE.Matrix4().compose(V(x, y + h / 2, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), b.yaw), V(1, 1, 1))); this.geo.push(g); if (solid) this.solids.put(x, z, w, d, y + h - b.y, b.yaw, b.y, 'house'); };
@@ -301,7 +304,7 @@ export class WarMap {
   look(instanced) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, roughness: 0.86, flatShading: true, envMapIntensity: 0.6 }); staticLook(mat); const first = mat.onBeforeCompile;
     mat.onBeforeCompile = (s) => {
-      first(s); s.uniforms.foci = this.foci; s.uniforms.camDir = { value: TO_CAM };
+      first(s); if (MAP.snow) topping(s, !instanced); s.uniforms.foci = this.foci; s.uniforms.camDir = { value: TO_CAM };
       s.vertexShader = s.vertexShader.replace('varying vec3 wPos;', `varying vec3 wPos; varying float vFt; ${instanced ? '' : 'attribute float foot;'}`).replace('wPos=(modelMatrix*vec4(position,1.)).xyz;', instanced ? 'wPos=(instanceMatrix*vec4(position,1.)).xyz; vFt=position.y*length(instanceMatrix[1].xyz);' : 'wPos=(modelMatrix*vec4(position,1.)).xyz; vFt=foot;');
       s.fragmentShader = s.fragmentShader.replaceAll('wPos.y', 'vFt').replace('varying vec3 wPos;', `varying vec3 wPos; varying float vFt; uniform vec4 foci[${FOCI}]; uniform vec3 camDir;`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -322,9 +325,9 @@ export class WarMap {
     const tex = (d) => { const t = new THREE.DataTexture(d, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }; this.land.start(this.scene, tex(this.splat), tex(shade));
     const blocks = new Map(); for (const g of this.geo) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), k = `${Math.round(c.x / 48)},${Math.round(c.z / 48)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(g); } this.geo.length = 0; const mat = this.look(false);
     for (const list of blocks.values()) { const m = new THREE.Mesh(weld(mergeGeometries(list)), mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); } for (const m of this.spin) { m.material = mat; m.castShadow = true; this.scene.add(m); }
-    this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this);
+    this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this); if (MAP.beacon) this.beacon = new Beacon(this.scene, this);
   }
-  update(dt, focus, reach) { this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }
+  update(dt, focus, reach) { this.beacon?.update(dt, focus); this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }
   mow(c) { this.grass.mow(c); }
-  reset() { this.props.reset(); this.towers?.reset(); }
+  reset() { this.props.reset(); this.towers?.reset(); this.snow?.clear(); }
 }

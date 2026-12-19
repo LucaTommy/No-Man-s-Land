@@ -19,7 +19,7 @@ function noiseTexture() {
 
 /** Shared by every patched material; change a value here and the whole map follows. */
 export const U = {
-  rim: { value: new THREE.Color(0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, rain: { value: 0 }, wind: { value: new THREE.Vector2(1, 0.4) }, noiseT: { value: null }, wallT: { value: null } };
+  rim: { value: new THREE.Color(0, 0, 0) }, time: { value: 0 }, wet: { value: 0 }, rain: { value: 0 }, glow: { value: 0 }, snow: { value: 0 }, wind: { value: new THREE.Vector2(1, 0.4) }, noiseT: { value: null }, wallT: { value: null } };
 
 /** Distance to the nearest obstacle: darkness (R) and drifted dirt (G) gather at the foot of things. Baked once, and again for an `area` { x0, x1, z0, z1 } where a wall came down. */
 export function bakeWalls(solids, area = null) {
@@ -183,5 +183,12 @@ export class Weather {
       a=dust*(.35+.65*sin(time*(.7+seed.w)+seed.z*40.)*.5+.3)*smoothstep(0.,.6,p.y-at.y)*smoothstep(6.,4.,p.y-at.y); vec4 mv=viewMatrix*vec4(p,1.); mv.xy+=position.xy*(.035+.06*seed.w*seed.w); gl_Position=projectionMatrix*mv; }`,
     'uniform vec3 col; void main(){ gl_FragColor=vec4(col,a*smoothstep(1.,.0,length(q))); }', { col: this.dustCol, dust: this.dust });
   }
-  update(at) { this.at.value.set(at.x, at.y, at.z); this.drops.visible = this.splash.visible = U.rain.value > 0.01; this.motes.visible = this.dust.value > 0.01; }
+  /** Falling snow: soft flakes that tumble with the wind. `span`: metres across, as wide as the camera sees. Made when a map first needs it. */
+  flurry() {
+    const n = 7000, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, () => rand()), 4)); g.instanceCount = n; this.span = { value: 60 };
+    this.flakes = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { time: U.time, wind: U.wind, snow: U.snow, at: this.at, span: this.span, col: this.flake = { value: new THREE.Color(1, 1, 1) } }, vertexShader: `attribute vec4 seed; uniform float time, snow, span; uniform vec3 at; uniform vec2 wind; varying vec2 q; varying float a;
+      void main(){ q=position.xy*2.; float s=span/60.; vec3 v=vec3(wind.x*2.4,-2.2-seed.w*1.9,wind.y*2.4)*(.8+.5*seed.x), box=vec3(60.,20.,60.)*s, p=mod(seed.xyz*box+v*time+vec3(sin(time*(.9+seed.w)+seed.y*40.),0.,cos(time*(.7+seed.x)+seed.z*40.))*.5-at,box)+at-vec3(30.,1.,30.)*s; a=step(seed.w*.97+.02,snow)*smoothstep(20.*s,16.*s,p.y-at.y);
+        vec4 mv=viewMatrix*vec4(p,1.); mv.xy+=position.xy*(.07+.1*seed.y*seed.y)*(1.+.7*snow)*sqrt(s)*max(1.,-mv.z/75.); gl_Position=projectionMatrix*mv; }`, fragmentShader: 'uniform vec3 col; varying vec2 q; varying float a; void main(){ gl_FragColor=vec4(col,a*smoothstep(1.,.25,length(q))*.85); }' })); this.flakes.frustumCulled = false; this.flakes.renderOrder = 12; return this.flakes;
+  }
+  update(at) { if (this.flakes) this.flakes.visible = U.snow.value > 0.01; this.at.value.set(at.x, at.y, at.z); this.drops.visible = this.splash.visible = U.rain.value > 0.01; this.motes.visible = this.dust.value > 0.01; }
 }

@@ -134,7 +134,7 @@ export class Motor {
   // --- driving ---------------------------------------------------------------------------------------------------------------
   drive(dt) {
     const K = this.K, I = this.I, on = this.driver?.alive, p = this.pos, road = this.map.road(p.x, p.z) < 0.6, deep = WATER - terrain.at(p.x, p.z), m = on ? Math.hypot(I.mx, I.mz) : 0, hurt = this.health < 0.3 ? 0.72 : 1;
-    let top = (road ? K.road : K.off) * hurt * (deep > 0.15 ? (K.tank ? 0.55 : 0.4) : 1), want = 0, turn = 0;
+    let top = (road ? K.road : K.off) * hurt * (deep > 0.15 ? (K.tank ? 0.55 : 0.4) : 1) * (this.map.snow ? this.map.snow.drag(p.x, p.z, K.tank ? 'tracks' : 'wheels') : 1), want = 0, turn = 0;
     if (I.hand && on) {
       // Your own hands: W is forward for the vehicle, whatever way it faces on the screen. A and D steer, the wheel takes a moment to turn.
       const v = this.v, q = Math.abs(v), gas = I.gas; this.helm = damp(this.helm || 0, I.wheel, Math.abs(I.wheel) > Math.abs(this.helm || 0) ? 7 : 15, dt); want = I.stop ? 0 : gas > 0 ? top : gas < 0 ? (v > 1 ? 0 : -K.back) : 0; this.rev = v < -0.2;
@@ -143,7 +143,7 @@ export class Motor {
       let w = wrap(Math.atan2(-I.mx, -I.mz) - this.yaw); if (Math.abs(w) > 2.25 && !I.fwd) this.rev = true; else if (I.fwd) this.rev = false; else if (Math.abs(w) < 1.75) this.rev = false; const back = this.rev; if (back) w = wrap(w + Math.PI); const k = Math.cos(w), side = clamp(w * 2.8, -1, 1);
       want = (back ? -K.back : top) * m * (K.tank ? clamp01((k - 0.25) / 0.7) : Math.max(0.3, k)); turn = K.tank ? side * K.turn * (1 - 0.35 * clamp01(Math.abs(this.v) / K.road)) : side * Math.min(K.turn, Math.abs(this.v) / 4.2, 8.5 / Math.max(1, Math.abs(this.v)));
     } else if (on && I.face && K.tank) turn = clamp(wrap(Math.atan2(-(I.face.x - p.x), -(I.face.z - p.z)) - this.yaw) * 2, -1, 1) * K.turn * 0.8;
-    want *= 1 - clamp(Math.sin(this.pitch) * Math.sign(want || 1), -0.15, 0.6) * (K.tank ? 1 : 1.2); const was = this.v, rate = Math.abs(want) > Math.abs(this.v) && want * this.v >= 0 ? K.gain * (1 - 0.45 * clamp01(Math.abs(this.v) / Math.abs(want || 1))) : I.hand && !want && !I.stop && I.gas >= 0 ? (K.tank ? 3.2 : 4) : K.tank ? 6.5 : on ? 11 : 4;
+    want *= 1 - clamp(Math.sin(this.pitch) * Math.sign(want || 1), -0.15, 0.6) * (K.tank ? 1 : 1.2); const was = this.v, rate = Math.abs(want) > Math.abs(this.v) && want * this.v >= 0 ? K.gain * (1 - 0.45 * clamp01(Math.abs(this.v) / Math.abs(want || 1))) : I.hand && !want && !I.stop && I.gas >= 0 ? (K.tank ? 3.2 : 4) : K.tank ? 6.5 : on ? (this.map.snow && !K.boat ? 7.5 : 11) : 4;
     this.v += clamp(want - this.v, -rate * dt, rate * dt); this.spin = damp(this.spin, turn, K.tank ? 5 : 8, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.rock.v += ((this.v - was) / Math.max(dt, 1e-3)) * (K.tank ? 0.02 : 0.013) * dt * 9; if (!K.tank) this.sway.v += this.spin * this.v * 0.02 * dt * 9;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += (fx * this.v + this.slip.x) * dt; p.z += (fz * this.v + this.slip.z) * dt; this.slip.multiplyScalar(Math.exp(-4 * dt)); this.vel.set(fx * this.v + this.slip.x, 0, fz * this.v + this.slip.z); this.went += Math.abs(this.v) * dt; if (this.map.deep?.(p.x, p.z)) { if (this.dry) { p.x = this.dry.x; p.z = this.dry.z; } this.v *= -0.15; } else if (this.dry) { this.dry.x = p.x; this.dry.z = p.z; } else this.dry = { x: p.x, z: p.z }; this.bump(dt); p.x = clamp(p.x, 9 - HX, HX - 9); p.z = clamp(p.z, 9 - HZ, HZ - 9);
   }

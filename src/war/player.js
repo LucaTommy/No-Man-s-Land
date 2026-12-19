@@ -43,7 +43,7 @@ export class WarPlayer extends Hands {
   }
 
   /** Scrolling, or Y for close, middle and far. 0 is as close as it gets, 1 as far as what you hold allows. */
-  scroll(input) { let z = this.zoom; if (input.hit('KeyY')) z = z < 0.35 ? START : z < 0.8 ? 1 : 0.1; z = clamp01(z + input.zoom); if (z !== this.zoom) { this.zoom = z; clearTimeout(this.save); this.save = setTimeout(() => localStorage.setItem('war.scroll', z.toFixed(3)), 400); } }
+  scroll(input) { if (this.spy) { this.spy.zoom = clamp01(this.spy.zoom + input.zoom); return; } let z = this.zoom; if (input.hit('KeyY')) z = z < 0.35 ? START : z < 0.8 ? 1 : 0.1; z = clamp01(z + input.zoom); if (z !== this.zoom) { this.zoom = z; clearTimeout(this.save); this.save = setTimeout(() => localStorage.setItem('war.scroll', z.toFixed(3)), 400); } }
   /** On a touchpad the crosshair helps you. */
   assist(dt, input, W, H, war) {
     const f = this.f, s = this.s, v = s.ride, S = this.world.solids, list = [], eye = v ? V(v.pos.x, v.pos.y + 2.2, v.pos.z) : f.head; const wing = v?.K.air && !v.K.chute, reach = wing ? 190 : v?.K.still ? 170 : v?.K.tank ? 75 : f.def.scope && !v ? 80 : f.def.melee ? 12 : 52, gun = v && v.K.seats[s.seat].role !== 'drive', rocket = f.def.projectile && !v;
@@ -55,7 +55,7 @@ export class WarPlayer extends Hands {
   /** Which way on the screen something is heading. */
   seen(yaw) { const x = -Math.sin(yaw), z = -Math.cos(yaw); return [x * RIGHT.x + z * RIGHT.z, x * UPWARD.x + z * UPWARD.z]; }
   update(dt, input, W, H, war) {
-    this.scroll(input); this.shoot = input.fire; if (!input.pad) this.guide.lock = 0; if (input.pad && !this.f.dead && (this.s.ride || this.s.f)) this.assist(dt, input, W, H, war);
+    this.scroll(input); this.shoot = input.fire; if (!input.pad) this.guide.lock = 0; if (input.pad && !this.f.dead && (this.s.ride || this.s.f) && !this.spy) this.assist(dt, input, W, H, war);
     this.aim(input, W, H); this.act(dt, input, war, war.calling); this.updateCamera(dt);
   }
   /** The curve a throw would take, and how far it reaches. */
@@ -67,10 +67,12 @@ export class WarPlayer extends Hands {
   /** Follows you, leans towards the mouse, and when you arrive it comes down from the sky. */
   updateCamera(dt) {
     const f = this.f, v = this.s.ride, half = this.off * Math.tan((FOV * Math.PI) / 360), k = f.dead || (!v && !this.s.f) ? 0 : v ? (v.K.tank ? 0.8 : v.K.air && !v.K.chute ? 0.36 : 0.55) : lerp(0.42, f.def.scope ? 2.6 : f.def.bipod ? 1.35 : 1.1, f.ads), want = V().addScaledVector(RIGHT, this.ndc.x * half * this.camera.aspect * k).addScaledVector(UPWARD, ((this.ndc.y * half) / Math.sin(PITCH)) * k);
+    // Looking for a place to send a bomb (mortar.js): the edge of the screen is the edge of its range, however far up you are.
+    const spy = this.spy; if (spy) want.set(0, 0, 0).addScaledVector(RIGHT, this.ndc.x * Math.max(0, spy.reach - half * this.camera.aspect)).addScaledVector(UPWARD, this.ndc.y * Math.max(0, spy.reach - half / Math.sin(PITCH)));
     const wing = v?.K.air && !v.K.chute; if (v && !v.K.tank) { want.x += v.vel.x * (wing ? 0.45 : 0.55); want.z += v.vel.z * (wing ? 0.45 : 0.55); }
     this.look.lerp(want, 1 - Math.exp(-5.5 * dt)); const at = this.watch || (f.dead && f.ragdoll ? f.ragdoll.p.H.x : f.pos), quick = this.watch ? 2.4 : 14; this.focus.x = damp(this.focus.x, at.x, quick, dt); this.focus.z = damp(this.focus.z, at.z, quick, dt);      // watch: whoever got you, while you are dead
     const c = this.camera, p = c.position.copy(this.focus).add(this.look), y = terrain.base(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)); this.focus.y = damp(this.focus.y, wing ? at.y - 5 : lerp(at.y, y, 0.6), wing ? 7 : 4, dt); this.flying = !!wing || !!v?.K.still;
-    const fx = this.world.fx; fx.shake = Math.max(0, fx.shake - dt * 2.6 * (0.3 + fx.shake)); const s = (fx.shake * fx.shake * 0.4 + (f.dead ? 0 : f.pressed) * 0.02) * this.shakeMul; this.up = Math.max(0, this.up - dt / 1.5); if (!f.def.melee || !this.jab) this.rim = lensOf(f.def, v); this.off = damp(this.off, lerp(...this.rim, this.zoom), v ? 4 : 7, dt); this.dist = this.off + 115 * (1 - smooth(1 - this.up)) ** 1.4; const far = wing || this.dist > 130 ? Math.ceil((this.dist + 190) / 40) * 40 : 260; if (c.far !== far) { c.far = far; c.updateProjectionMatrix(); }
+    const fx = this.world.fx; fx.shake = Math.max(0, fx.shake - dt * 2.6 * (0.3 + fx.shake)); const s = (fx.shake * fx.shake * 0.4 + (f.dead ? 0 : f.pressed) * 0.02) * this.shakeMul; this.up = Math.max(0, this.up - dt / 1.5); if (!f.def.melee || !this.jab) this.rim = spy ? spy.rim : lensOf(f.def, v); this.off = damp(this.off, lerp(...this.rim, spy ? spy.zoom : this.zoom), v ? 4 : 7, dt); this.dist = this.off + 115 * (1 - smooth(1 - this.up)) ** 1.4; const far = wing || this.dist > 130 ? Math.ceil((this.dist + 190) / 40) * 40 : 260; if (c.far !== far) { c.far = far; c.updateProjectionMatrix(); }
     this.view = V(p.x, this.focus.y + 0.9, p.z); p.copy(this.view).addScaledVector(TO_CAM, this.dist); c.lookAt(p.x - TO_CAM.x, p.y - TO_CAM.y, p.z - TO_CAM.z); p.addScaledVector(RIGHT, rand(-s, s)).addScaledVector(UPWARD, rand(-s, s)); c.updateMatrixWorld();
   }
 }

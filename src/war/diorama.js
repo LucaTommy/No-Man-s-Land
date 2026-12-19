@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp } from '../math.js';
 import { HX, HZ, WATER, hash } from './land.js';
 import { atlas } from './atlas.js';
+import { MAP } from './maps/index.js';
 import { Chart, View, PAPER, INK } from './bigmap.js';
 
 // The big map is a model on a table: the staff officer's sheet laid over the real hills, with every house and tree standing on it.
@@ -24,10 +25,10 @@ export class Diorama {
     // Trees and houses, a little bigger than life so they can be read from above.
     const many = (g, col, list, put, tint) => { if (!list.length) return; const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#fff', flatShading: true }), list.length), c = new THREE.Color(); list.forEach((b, i) => { m.setMatrixAt(i, put(b)); m.setColorAt(i, c.set(tint ? tint(b) : col)); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; S.add(m); };
     const trees = map.solids.list.filter((b) => b.tag === 'tree'), at = (b, y, sx, sy, sz, yaw = 0) => M4.compose(v.set(b.x, this.h(b.x, b.z) + y, b.z), QT.setFromAxisAngle(AX, yaw), q.set(sx, sy, sz)), R = (b, n) => hash(b.x, b.z, n);
-    many(new THREE.CylinderGeometry(0.5, 0.7, 1, 5), '#5b4330', trees, (b) => at(b, 1.5, 1, 4, 1)); many(new THREE.IcosahedronGeometry(1, 0), '', trees, (b) => { const k = 3 + R(b, 1) * 1.5; return at(b, 5.2 + k * 0.5, k, k * 1.25, k, R(b, 2) * 6); }, (b) => ['#647a42', '#75874f', '#586d3c', '#7f8a4c'][(R(b, 3) * 4) | 0]);
+    many(new THREE.CylinderGeometry(0.5, 0.7, 1, 5), '#5b4330', trees, (b) => at(b, 1.5, 1, 4, 1)); many(new THREE.IcosahedronGeometry(1, 0), '', trees, (b) => { const k = 3 + R(b, 1) * 1.5; return at(b, 5.2 + k * 0.5, k, k * 1.25, k, R(b, 2) * 6); }, (b) => (MAP.snow ? ['#5d7d74', '#e8eff5', '#4c6b62', '#cfdde4'] : ['#647a42', '#75874f', '#586d3c', '#7f8a4c'])[(R(b, 3) * 4) | 0]);
     const roof = new THREE.BufferGeometry(); roof.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 1, 0, 1, 1, 0], 3)); roof.setIndex([1, 2, 5, 1, 5, 4, 3, 0, 4, 3, 4, 5, 0, 1, 4, 2, 3, 5]); const prism = roof.toNonIndexed(); prism.computeVertexNormals();
-    const tall = (b) => clamp((b.h || 6) * 0.95, 4, 18), long = (b) => b.hw >= b.hd; many(new THREE.BoxGeometry(2, 1, 2), '', map.houses, (b) => at(b, tall(b) * 0.5 - 1.5, b.hw * 1.12, tall(b) + 3, b.hd * 1.12, b.yaw ?? Math.atan2(b.s, b.c)), (b) => ['#d9c7a2', '#cdb590', '#e0d2b4', '#b99f7d'][(R(b, 4) * 4) | 0]);
-    many(prism, '', map.houses, (b) => at(b, tall(b), (long(b) ? b.hw : b.hd) * 1.25, Math.min(b.hw, b.hd) * 0.95, (long(b) ? b.hd : b.hw) * 1.3, (b.yaw ?? Math.atan2(b.s, b.c)) + (long(b) ? 0 : Math.PI / 2)), (b) => (b.hw * b.hd > 70 ? '#7a3b2c' : ['#8f4c38', '#9a5740', '#7f5a45'][(R(b, 5) * 3) | 0]));
+    const tall = (b) => clamp((b.h || 6) * 0.95, 4, 18), long = (b) => b.hw >= b.hd; many(new THREE.BoxGeometry(2, 1, 2), '', map.houses, (b) => at(b, tall(b) * 0.5 - 1.5, b.hw * 1.12, tall(b) + 3, b.hd * 1.12, b.yaw ?? Math.atan2(b.s, b.c)), (b) => (MAP.snow ? ['#8e3226', '#c08a3c', '#e2ded2', '#3f5f7c'] : ['#d9c7a2', '#cdb590', '#e0d2b4', '#b99f7d'])[(R(b, 4) * 4) | 0]);
+    many(prism, '', map.houses, (b) => at(b, tall(b), (long(b) ? b.hw : b.hd) * 1.25, Math.min(b.hw, b.hd) * 0.95, (long(b) ? b.hd : b.hw) * 1.3, (b.yaw ?? Math.atan2(b.s, b.c)) + (long(b) ? 0 : Math.PI / 2)), (b) => (MAP.snow ? '#f2f6fa' : b.hw * b.hd > 70 ? '#7a3b2c' : ['#8f4c38', '#9a5740', '#7f5a45'][(R(b, 5) * 3) | 0]));
     many(new THREE.BoxGeometry(2, 1, 2), '#8d7a66', map.ruins || [], (b) => at(b, 1, b.hw, 4, b.hd, b.yaw ?? Math.atan2(b.s, b.c)));
     // Evening light from the upper left. Nothing on the table moves, so the shadows are made once.
     S.add(new THREE.HemisphereLight('#e8ecf2', '#8a7458', 2.1)); const sun = new THREE.DirectionalLight('#ffe2b4', 3.1); sun.position.set(-900, 620, 260); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -860, right: 860, top: 620, bottom: -620, near: 100, far: 2400 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 2; sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true; S.add(sun);

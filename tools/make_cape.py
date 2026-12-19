@@ -4,7 +4,8 @@ import math
 Mostly sea. A central island with a fort on its hill, a village and a creek, and the battleship moored at its quay; a north island with
 a gun battery; a beach island to the south-west and a ridge island to the south-east. Each army holds an island at its end of the map
 with a harbour pier (torpedo boat, submarine, two landing boats). Shallow reefs join the islands: soldiers and the tank wade across,
-boats have to go round. Small rocks and islets give the boats cover.
+boats have to go round. Small rocks and islets give the boats cover. It is the winter map: snow that boots, tracks and shells tear up,
+painted wooden houses, a lighthouse, ice along the shores, and its own four times of day.
 
 python tools/make_cape.py
 """
@@ -33,6 +34,7 @@ ISLANDS = [
     blob(-190, -250, 26, 18, 7, 16, 0.25), blob(200, -240, 30, 20, 8, 16, 0.25), blob(-120, 300, 22, 16, 9, 14, 0.3), blob(130, 330, 24, 15, 10, 14, 0.3),
     blob(-380, 40, 20, 26, 11, 14, 0.3), blob(380, 50, 22, 24, 12, 14, 0.3), blob(0, 390, 30, 14, 13, 14, 0.3), blob(-400, -330, 34, 22, 14, 16, 0.25), blob(400, -330, 32, 24, 15, 16, 0.25),
 ]
+LIGHT = (84, 78)                  # the lighthouse, on the south shore of the main island: the village lies behind it, the battleship in front
 SHIP = {'x': 0, 'z': 152, 'yaw': 0}
 
 def pier_x(x0, x1, z, y=0.5, w=3.2):
@@ -61,10 +63,22 @@ def harbour(e):
 
 M = {
     'id': 'cape-anvil', 'name': 'Cape Anvil', 'size': [1280, 960], 'naval': True, 'swell': True,
-    # A cold North Sea morning: low pale sun through a grey sky, blue-grey haze over the water, colours washed out by salt.
-    'mood': {'label': 'North Sea morning', 'az': 128, 'el': 40, 'sun': ['#f4f1ea', 5.0], 'sky': ['#a9bfd6', 1.95], 'ground': '#7c8478', 'env': ['#7d8fa3', '#d9dfe4', 0.7],
-             'fog': ['#a7b6c2', 0.009, 2.1, 0.85], 'dust': 0.2, 'dustCol': '#dfe8f0', 'cloud': 0.6, 'wind': [1.7, 0.7], 'sat': 0.92, 'con': 1.06, 'vig': 0.4,
-             'lift': '#cfdcea', 'gain': '#f2f5f8', 'smoke': 0.75, 'rim': 0.8, 'sky2': ['#5b6f86', '#e2e6ea', 0, 1.3]},
+    'snow': True, 'beacon': {'x': LIGHT[0], 'z': LIGHT[1], 'y': 21.5},
+    # Paint for the wooden houses, linear: oxide red twice, ochre, white, sea blue, tarred wood.
+    'paint': [[0.34, 0.035, 0.022], [0.3, 0.028, 0.02], [0.5, 0.25, 0.045], [0.58, 0.57, 0.53], [0.07, 0.15, 0.24], [0.11, 0.06, 0.035]],
+    # Round 1: a low winter sun, gold light and long blue shadows on the snow. Then a snowstorm, a pink dusk with lamps in the windows, and a night under northern lights.
+    'mood': {'label': 'Winter morning', 'az': 290, 'el': 20, 'sun': ['#ffd6a8', 4.6], 'sky': ['#9ab6e0', 1.95], 'ground': '#a3b0c6', 'env': ['#7f9cc8', '#ffe2c4', 0.6],
+             'fog': ['#b4c6de', 0.008, 2.2, 0.85], 'dust': 0.0, 'dustCol': '#eef4ff', 'cloud': 0.25, 'wind': [0.9, 0.4], 'sat': 1.0, 'con': 1.06, 'vig': 0.32,
+             'lift': '#d3dff4', 'gain': '#fff1df', 'smoke': 0.85, 'rim': 0.5, 'sky2': ['#4f7fc4', '#ffd09a', 0, 0.8], 'snow': 0.12, 'lamps': 0.12},
+    'moods': {
+        'blizzard': {'label': 'Snowstorm', 'az': 240, 'el': 58, 'sun': ['#ccd6e2', 1.5], 'sky': ['#a6b5c9', 2.0], 'ground': '#8b96a5', 'env': ['#8c9aab', '#b9c4d0', 0.5], 'fog': ['#b3bfcd', 0.06, 3.2, 1.3], 'cloud': 0.1, 'wind': [3.4, 1.3],
+                     'sat': 0.78, 'con': 1.02, 'vig': 0.42, 'lift': '#c6d3e4', 'gain': '#f1f5fb', 'smoke': 0.7, 'rim': 1.0, 'sky2': ['#6e7d8e', '#aab6c4', 0, 1.6], 'snow': 1, 'lamps': 0.7},
+        'bluehour': {'label': 'Pink dusk', 'az': 250, 'el': 13, 'sun': ['#ffa184', 4.4], 'sky': ['#8c9cc8', 1.9], 'ground': '#7f84a0', 'env': ['#68779f', '#ffb39c', 0.6], 'fog': ['#a99ab4', 0.014, 1.8, 0.95], 'cloud': 0.15, 'wind': [0.6, 0.2],
+                     'sat': 0.94, 'con': 1.06, 'vig': 0.42, 'lift': '#ccd2ee', 'gain': '#ffece2', 'smoke': 0.8, 'rim': 0.9, 'sky2': ['#3a3f86', '#ff8a70', 0.15, 0.8], 'snow': 0.0, 'lamps': 0.85},
+        'aurora': {'label': 'Northern lights', 'az': 52, 'el': 46, 'sun': ['#a9d6ff', 1.6], 'sky': ['#3fb894', 1.5], 'ground': '#2b4a66', 'env': ['#123244', '#3f9c86', 0.5], 'fog': ['#12303c', 0.02, 1.8, 1.0], 'cloud': 0.1, 'wind': [0.5, 0.2],
+                   'sat': 1.08, 'con': 1.04, 'vig': 0.46, 'lift': '#aee6dc', 'gain': '#f2fff8', 'smoke': 0.3, 'rim': 3.2, 'sky2': ['#04121c', '#3fd6a0', 1, 0.5], 'snow': 0.05, 'lamps': 1, 'aurora': 1, 'far': 'guns'},
+    },
+    'rounds': ['field', 'blizzard', 'bluehour', 'aurora'],
     'seeds': {'craters': 17, 'fields': 23, 'places': 41, 'country': 1943},
     'hills': {'base': 2.4, 'waves': [[150, 3.2, 3, 7, 4], [64, 1.8, 0, 0, 5], [28, 0.7, 0, 0, 6]]},
     'coast': CENTRAL, 'islands': ISLANDS, 'ship': SHIP,
@@ -103,15 +117,20 @@ M = {
     ],
     'waste': [[-280, 220, 60, 30, 36], [285, 218, 56, 36, 28], [-60, -72, 46, 40, 20], [0, -345, 50, 26, 18], [70, 10, 40, 30, 10]],
     'sets': {
-        'town': ['House_Medieval_Medium', 'House_Medieval_Big', 'House_Pirate_Medium', 'Building_House_Middle', 'House_Pirate_New', 'Building_House_Block_Apocalypse_Main'],
-        'village': ['House_Medieval_Small', 'House_Medieval_Medium', 'House_Pirate_New', 'House_Pirate_Medium', 'Farm_House'],
+        'town': ['Building_House_Family_Small', 'Building_Cabin_Small', 'Building_Cabin_Big', 'Building_Cabin_Small'],
+        'village': ['Building_Cabin_Small', 'Building_Cabin_Small', 'Building_House_Family_Small', 'Building_Cabin_Big', 'Farm_House'],
     },
     'build': [
-        {'do': 'house', 'by': 'C', 'at': [-6, -26], 'name': 'Church_Medieval', 'yaw': 0, 'sure': True},
+        {'do': 'house', 'by': 'C', 'at': [-6, -26], 'name': 'Church_Western', 'yaw': 0, 'sure': True, 'with': {'s': 1.35, 'paint': [0.62, 0.61, 0.57]}},
+        {'do': 'house', 'by': 'C', 'at': [LIGHT[0] - 70, LIGHT[1] - 10], 'name': 'Lighthouse', 'yaw': 0, 'sure': True, 'with': {'s': 1.5}},
+        {'do': 'house', 'by': 'C', 'at': [-98, 66], 'name': 'Building_Warehouse', 'yaw': 0.15, 'with': {'paint': [0.34, 0.035, 0.022]}},
+        {'do': 'piece', 'by': 'C', 'at': [-96, 104], 'name': 'Boat_Fishing', 'yaw': 1.2, 'with': {'at': -2.3, 's': 0.72, 'solid': [5, 5, 14], 'hp': 12}},
+        {'do': 'piece', 'by': 'C', 'at': [-38, 102], 'name': 'Boat_Fishing', 'yaw': -1.35, 'with': {'at': -2.3, 's': 0.72, 'solid': [5, 5, 14], 'hp': 12}},
+        {'do': 'piece', 'by': 'C', 'at': [13, -3], 'name': 'Snowman', 'yaw': 2.4, 'with': {'s': 0.8, 'solid': True, 'hp': 0.2}},
         {'do': 'piece', 'by': 'C', 'at': [8, 6], 'name': 'Well', 'yaw': 0, 'with': {'solid': True, 'hp': 3}},
         {'do': 'street', 'by': 'C', 'names': 'town', 'reach': 70, 'gap': 1.2, 'skip': 0.15, 'clear': 14},
         {'do': 'blocks', 'by': 'C', 'n': 80, 'ring': [22, 56], 'names': 'village', 'gap': 2.4},
-        {'do': 'scatter', 'by': 'C', 'n': 110, 'ring': [8, 52], 'names': ['Crate_Box', 'Crate_Supply', 'Barrel_Old', 'Wagon_Base', 'Logs', 'Sandbags_Straight', 'Sandbags_Straight', 'Barricade_Tank', 'Boat'], 'hp': 0.8, 'gap': 1},
+        {'do': 'scatter', 'by': 'C', 'n': 110, 'ring': [8, 52], 'names': ['Crate_Box', 'Crate_Supply', 'Barrel_Old', 'Logs', 'Logs', 'Sandbags_Straight', 'Sandbags_Straight', 'Barricade_Tank', 'Boat', 'Crane_Wood', 'Anchor', 'Fence_Classic_Snow', 'Cabin_Beach'], 'hp': 0.8, 'gap': 1},
         {'do': 'ring', 'by': 'B', 'n': 32, 'r': 25, 'name': 'Wall_Stone_3x3_B', 'hp': 4, 'gap': 0.1, 'tint': [0.7, 0.66, 0.6]},
         {'do': 'house', 'by': 'B', 'at': [0, -4], 'name': 'Bunker_Big', 'yaw': PI, 'sure': True},
         {'do': 'house', 'by': 'B', 'at': [-14, 14], 'name': 'Bunker_Medium001', 'yaw': PI},
@@ -124,16 +143,16 @@ M = {
         {'do': 'scatter', 'by': 'D', 'n': 60, 'box': [30, -20, 50, 24], 'names': ['Barricade_Tank', 'Barricade_Tank', 'Barricade_Tank', 'Trenches_Wire', 'Rock_Large', 'Rocks_Small'], 'hp': 2, 'gap': 1.6},
         {'do': 'house', 'by': 'D', 'at': [-30, 10], 'name': 'Bunker_Medium001', 'yaw': -2.4},
         {'do': 'house', 'by': 'D', 'at': [-6, 24], 'name': 'Bunker_Big', 'yaw': -2.4},
-        {'do': 'street', 'by': 'D', 'names': ['House_Pirate_Medium', 'House_Pirate_New'], 'reach': 46, 'gap': 3, 'skip': 0.5, 'clear': 20},
-        {'do': 'scatter', 'by': 'D', 'n': 40, 'ring': [6, 36], 'names': ['Sandbags_Straight', 'Sandbags_Straight', 'Crate_Box', 'Boat', 'Logs', 'Barrel_Old'], 'hp': 1.2, 'gap': 1.2},
+        {'do': 'street', 'by': 'D', 'names': ['Building_Cabin_Small', 'Building_Cabin_Small', 'Building_Cabin_Big'], 'reach': 46, 'gap': 2, 'skip': 0.35, 'clear': 20},
+        {'do': 'scatter', 'by': 'D', 'n': 40, 'ring': [6, 36], 'names': ['Sandbags_Straight', 'Sandbags_Straight', 'Crate_Box', 'Boat', 'Logs', 'Barrel_Old', 'Crane_Wood', 'Cabin_Beach'], 'hp': 1.2, 'gap': 1.2},
         {'do': 'house', 'by': 'E', 'at': [10, -12], 'name': 'Bunker_Big', 'yaw': 2.4},
         {'do': 'house', 'by': 'E', 'at': [-18, 4], 'name': 'Bunker_Medium001', 'yaw': PI / 2},
         {'do': 'house', 'by': 'E', 'at': [12, 20], 'name': 'Bunker_Medium001', 'yaw': 0.2},
         {'do': 'scatter', 'by': 'E', 'n': 80, 'ring': [6, 40], 'names': ['Sandbags_Straight', 'Sandbags_Straight', 'Sandbags_Straight', 'Barricade_Tank', 'Crate_Supply', 'Crate_Army_A', 'Cannon_Pounder'], 'hp': 1.5, 'gap': 1.1},
     ],
     'fires': [[-50, -66], [72, 2], [0, -340], [-280, 210], [285, 210], [20, 90]],
-    'fields': 8, 'hedges': 26,
-    'orchards': [[120, -60, 5, 4], [-130, 40, 4, 5], [-500, 80, 3, 3], [500, 80, 3, 3]],
+    'fields': 4, 'hedges': 14,
+    'orchards': [[120, -60, 4, 3]],
     'ruins': [[-130, -60], [130, 50], [-300, 250], [300, 250]],
     'wrecks': [['Sherman', -250, 200, 1], ['Tiger', 260, 190], ['Sherman', 100, -40], ['Tiger', -100, 30, 1]],
     'cars': [[40, 40], [-505, 40], [505, 40]],

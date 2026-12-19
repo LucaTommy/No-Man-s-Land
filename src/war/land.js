@@ -4,6 +4,7 @@ import { terrain } from '../ground.js';
 import { MAP } from './maps/index.js';
 import { U, HEAD, share, worldPos } from '../look.js';
 import { SWELL_GLSL, calm } from './waves.js';
+import { FLOES, GROUND } from './winter.js';
 
 // The ground of the war map: hills, a river, trenches and craters. Heights are kept every half metre. A block
 // of ground that nothing ever dug into is drawn with one point every two metres; blocks with a trench or a crater get them all.
@@ -126,9 +127,9 @@ export class Land {
 /** Grass, roads, cobbles, ploughed fields, mud and blown-up earth, all from one small picture of the map and the shared noise. */
 function warGround(mat, splat) {
   mat.onBeforeCompile = (s) => {
-    share(s, { splatT: { value: splat } }); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dug; varying vec2 vDug; varying vec3 vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDug=dug; vUp=normal;');
+    share(s, { splatT: { value: splat }, ...(MAP.snow ? { snowT: U.snowT, falling: U.snow } : {}) }); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dug; varying vec2 vDug; varying vec3 vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDug=dug; vUp=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 wPos, vUp; varying vec2 vDug; ${HEAD} uniform sampler2D splatT; float pud, damp, open;`)
+      varying vec3 wPos, vUp; varying vec2 vDug; ${HEAD} uniform sampler2D splatT${MAP.snow ? ', snowT; uniform float falling' : ''}; float pud, damp, open, snowy=0., tread=0.; vec2 groove=vec2(0.);`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 gp=wPos.xz, mp=gp/vec2(${HX * 2}.,${HZ * 2}.)+.5; vec4 n0=texture2D(noiseT,gp*.0043), n1=texture2D(noiseT,gp*.031), n2=texture2D(noiseT,vec2(gp.x*.94+gp.y*.34,gp.y*.94-gp.x*.34)*.137+.37), n3=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*.53)*.5+texture2D(noiseT,vec2(gp.x*.8-gp.y*.6,gp.x*.6+gp.y*.8)*.197+.2)*.5; n3=clamp((n3-.5)*1.35+.5,0.,1.);
         vec4 sp=texture2D(splatT,mp+(n2.rg-.5)*vec2(.0011,.0014)); vec4 wx=texture2D(wallT,mp); vec2 wl=wx.rg; float steep=1.-smoothstep(.72,.93,normalize(vUp).y);
@@ -147,16 +148,17 @@ ${MAP.city ? `{ float lot=smoothstep(.25,.55,sp.g), walk=smoothstep(.8,.95,sp.g)
           float ln=exp(-pow((off-.2)/.07,2.))*step(.3,n2.r)*smoothstep(.2,.5,n1.g); asp=mix(asp,vec3(.58,.52,.3),ln*.75); cc=mix(cc,asp,asf);
           cc=mix(cc,vec3(.16,.14,.12)*(.5+.6*n3.r+.4*n2.b),mud*.85); c=cc; rut=0.; }` : ''}
         c=mix(c,dirt*.9,smoothstep(.45,.95,wl.g+(n2.r-.5)*.5)*.7);
+${MAP.snow ? GROUND : ''}
         open=0.; if(vDug.x+vDug.y>.004){                                                                           // dug out or blown open: raw earth and soot
           float rag=(n3.r-.5)*.5+(n2.b-.5)*.35; open=smoothstep(.36,.5,vDug.x+rag*vDug.x); float lip=smoothstep(.16,.4,vDug.x+rag*vDug.x)*(1.-open); vec4 n4=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*1.1)*.5+texture2D(noiseT,vec2(gp.x*.6-gp.y*.8,gp.x*.8+gp.y*.6)*.43)*.5;
-          vec3 earth=mix(vec3(.205,.14,.085),vec3(.12,.084,.056),smoothstep(.25,.75,n2.g))*(.55+.5*n3.g+.5*n4.r); earth=mix(earth,vec3(.3,.27,.235)*(.7+.5*n4.g),smoothstep(.64,.72,n4.b)*.6); c=mix(c,earth,open); c*=1.-.35*lip;
-          float so=smoothstep(.06,.75,vDug.y+(n2.g-.5)*.4*step(.02,vDug.y)+(n3.b-.5)*.25*step(.02,vDug.y)); c=mix(c,vec3(.022,.019,.017),so*.78); }
-        float shore=smoothstep(${(WATER + 0.75).toFixed(2)},${(WATER + 0.02).toFixed(2)},wPos.y+(n2.r-.5)*.5); c=mix(c,vec3(.19,.155,.11)*(.6+.6*n3.r),shore*.9);${MAP.naval ? ` float sand=smoothstep(${(WATER + 1.7).toFixed(2)},${(WATER + 0.6).toFixed(2)},wPos.y+(n2.g-.5)*.8)*(1.-steep*.8); c=mix(c,mix(vec3(.36,.33,.25),vec3(.27,.25,.19),n3.r),sand*.85); c=mix(c,vec3(.27,.26,.24)*(.55+.7*n3.b),steep*smoothstep(.3,.7,n1.r)*.9);` : ''} c*=1.-.45*smoothstep(${(WATER + 0.08).toFixed(2)},${(WATER - 0.05).toFixed(2)},wPos.y);
+          vec3 earth=mix(vec3(.205,.14,.085),vec3(.12,.084,.056),smoothstep(.25,.75,n2.g))*(.55+.5*n3.g+.5*n4.r); earth=mix(earth,vec3(.3,.27,.235)*(.7+.5*n4.g),smoothstep(.64,.72,n4.b)*.6); ${MAP.snow ? 'float fresh=smoothstep(.6,.95,tread); open*=mix(.22+.5*smoothstep(.5,.7,n2.b),1.,fresh);' : ''} c=mix(c,earth,open); c*=1.-.35*lip;
+          float so=smoothstep(.06,.75,vDug.y+(n2.g-.5)*.4*step(.02,vDug.y)+(n3.b-.5)*.25*step(.02,vDug.y)); c=mix(c,vec3(.022,.019,.017),so*${MAP.snow ? 'mix(.16,.78,fresh)' : '.78'}); }
+        float shore=smoothstep(${(WATER + (MAP.snow ? 0.5 : 0.75)).toFixed(2)},${(WATER + 0.02).toFixed(2)},wPos.y+(n2.r-.5)*.5); c=mix(c,vec3(.19,.155,.11)*(.6+.6*n3.r),shore*.9);${MAP.naval ? ` float sand=smoothstep(${(WATER + (MAP.snow ? 1.15 : 1.7)).toFixed(2)},${(WATER + (MAP.snow ? 0.55 : 0.6)).toFixed(2)},wPos.y+(n2.g-.5)*.8)*(1.-steep*.8); c=mix(c,${MAP.snow ? 'mix(vec3(.085,.088,.095),vec3(.16,.16,.165),n3.r)' : 'mix(vec3(.36,.33,.25),vec3(.27,.25,.19),n3.r)'},sand*.85); snowy*=1.-sand; c=mix(c,vec3(.27,.26,.24)*(.55+.7*n3.b),steep*smoothstep(.3,.7,n1.r)*${MAP.snow ? '.45' : '.9'});` : ''} c*=1.-.45*smoothstep(${(WATER + 0.08).toFixed(2)},${(WATER - 0.05).toFixed(2)},wPos.y);
         float level=texture2D(noiseT,gp*.026,2.5).b*.8+texture2D(noiseT,gp*.11,2.).g*.2+rd*.1+mud*.12; pud=smoothstep(0.,.012,level-mix(1.04,.6,wet))*step(.01,wet)*(1.-steep)*smoothstep(.96,.985,normalize(vUp).y);
         pud=max(pud,rut*smoothstep(.6,.66,n1.b*.6+n2.g*.4)*(1.-open)*smoothstep(.97,.99,normalize(vUp).y)); damp=wet*(.65+.35*smoothstep(.2,.7,n2.r)); c*=1.-.45*max(damp,pud); c*=wl.r; diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.62,damp),.17,smoothstep(.55,1.,pud));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec2 b=(texture2D(noiseT,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)*.9).rg*.6+texture2D(noiseT,vec2(gp.x*.45-gp.y*.89,gp.x*.89+gp.y*.45)*.57).gr*.4-.5)*(.28+.6*smoothstep(.3,.6,vDug.x)); vec2 q=(texture2D(noiseT,gp*.23+vec2(time*.021,time*.013)).rg-.5)*.06; vec3 nw=normalize(mix(normalize(vUp)+vec3(b.x,0.,b.y),vec3(q.x,1.,q.y),pud)); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`)
+        { vec2 b=(texture2D(noiseT,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)*.9).rg*.6+texture2D(noiseT,vec2(gp.x*.45-gp.y*.89,gp.x*.89+gp.y*.45)*.57).gr*.4-.5)*(.28+.6*smoothstep(.3,.6,vDug.x))*(1.-.6*snowy)+groove*snowy*.75; vec2 q=(texture2D(noiseT,gp*.23+vec2(time*.021,time*.013)).rg-.5)*.06; vec3 nw=normalize(mix(normalize(vUp)+vec3(b.x,0.,b.y),vec3(q.x,1.,q.y),pud)); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=q*min(1.,.9/max(max(q.r,max(q.g,q.b)),1e-4)); }');
   };
 }
@@ -169,7 +171,7 @@ export function river(scene, course) {
   m.onBeforeCompile = (s) => {
     share(s); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float bank; varying float vBank;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBank=bank;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wPos; varying float vBank; ${HEAD}`).replace('#include <map_fragment>', `#include <map_fragment>
-        { vec2 p=wPos.xz; float e=abs(vBank), a=texture2D(noiseT,p*.05+vec2(0.,time*.012)).g, b=texture2D(noiseT,p*.31+vec2(time*.02,-time*.03)).r, f=texture2D(noiseT,p*.9+vec2(-time*.03,time*.05)).b; vec3 c=mix(vec3(.05,.085,.072),vec3(.15,.145,.08),smoothstep(.3,1.,e+(a-.5)*.4)); c*=.7+.7*b;
+        { vec2 p=wPos.xz; float e=abs(vBank), a=texture2D(noiseT,p*.05+vec2(0.,time*.012)).g, b=texture2D(noiseT,p*.31+vec2(time*.02,-time*.03)).r, f=texture2D(noiseT,p*.9+vec2(-time*.03,time*.05)).b; vec3 c=mix(vec3(.05,.085,.072),vec3(.15,.145,.08),smoothstep(.3,1.,e+(a-.5)*.4)); c*=.7+.7*b; ${MAP.snow ? 'float frozen=smoothstep(.34,.46,e+(a-.5)*.9+(b-.5)*.25); c=mix(c*.6,vec3(.46,.56,.65)*(.8+.35*b),frozen);' : ''}
           float foam=smoothstep(.9,.99,e+(b-.5)*.22)*smoothstep(.42,.62,f); c=mix(c,vec3(.42,.44,.38),foam*.55); diffuseColor.rgb=c; }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 p=wPos.xz; vec2 q=(texture2D(noiseT,p*.06+vec2(time*.004,time*.022)).rg-texture2D(noiseT,p*.13+vec2(-time*.008,time*.03)).gr)*.16; normal=normalize((viewMatrix*vec4(normalize(vec3(q.x,1.,q.y)),0.)).xyz); diffuseColor.a=mix(.93,.6,smoothstep(.6,1.,abs(vBank)))-.1+.2*texture2D(noiseT,p*.05+vec2(0.,time*.02)).r; }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=q*min(1.,1.6/max(max(q.r,max(q.g,q.b)),1e-4)); }');
@@ -184,15 +186,15 @@ function waves() {
   m.onBeforeCompile = (s) => {
     share(s); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float calm; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; uniform float time; ${SWELL_GLSL}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 p=(modelMatrix*vec4(position,1.)).xz; float k=clamp((calm-.5)/2.6,0.,1.), h=swell(p,time); transformed.y+=h*k; vSlope=slope(p,time)*k; vCalm=k; vCrest=h*k; vDepth=calm; }');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wPos; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; ${HEAD}`).replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wPos; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; float plate=0.; ${HEAD}`).replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 p=wPos.xz; float a=texture2D(noiseT,p*.021+vec2(time*.006,time*.011)).g, b=texture2D(noiseT,p*.17+vec2(time*.03,-time*.02)).r, f=texture2D(noiseT,p*.55+vec2(-time*.05,time*.07)).b;
-          ${MAP.naval ? 'vec3 deep=vec3(.025,.06,.09), mid=vec3(.05,.13,.15), shoal=vec3(.17,.27,.25);' : 'vec3 deep=vec3(.035,.075,.085), mid=vec3(.07,.13,.12), shoal=vec3(.2,.21,.15);'} vec3 c=mix(shoal,mid,smoothstep(.2,1.6,vDepth)); c=mix(c,deep,smoothstep(.45,1.,vCalm)*(.75+.5*a)); c*=.8+.45*b;
+          ${MAP.snow ? 'vec3 deep=vec3(.011,.03,.048), mid=vec3(.026,.072,.092), shoal=vec3(.085,.14,.15);' : MAP.naval ? 'vec3 deep=vec3(.025,.06,.09), mid=vec3(.05,.13,.15), shoal=vec3(.17,.27,.25);' : 'vec3 deep=vec3(.035,.075,.085), mid=vec3(.07,.13,.12), shoal=vec3(.2,.21,.15);'} vec3 c=mix(shoal,mid,smoothstep(.2,1.6,vDepth)); c=mix(c,deep,smoothstep(.45,1.,vCalm)*(.75+.5*a)); c*=.8+.45*b;${MAP.snow ? FLOES : ''}
           float cap=smoothstep(.5,.64,vCrest+(f-.5)*.12)*smoothstep(.72,.9,b*.6+f*.6);
           float run=fract(vDepth*.9-time*.11+a*.5), surf=smoothstep(.15,.5,vDepth)*(1.-smoothstep(1.,2.2,vDepth))*smoothstep(.72,.97,run+f*.25)*smoothstep(.3,.65,b)*.55;
           float edge=smoothstep(-.05,.06,vDepth)*(1.-smoothstep(.12,.3,vDepth+(f-.5)*.12)); float foam=clamp(cap*.7+surf+edge*smoothstep(.3,.7,f),0.,1.);
-          diffuseColor.rgb=mix(c,vec3(.7,.72,.68),foam*.75); diffuseColor.a=mix(.38,.94,smoothstep(.1,1.4,vDepth))*smoothstep(-.05,.05,vDepth)+foam*.25; }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec2 p=wPos.xz; vec2 q=(texture2D(noiseT,p*.07+vec2(time*.01,time*.03)).rg-texture2D(noiseT,p*.19+vec2(-time*.02,time*.04)).gr)*.13; vec3 n=normalize(vec3(-vSlope.x+q.x,1.,-vSlope.y+q.y)); normal=normalize((viewMatrix*vec4(n,0.)).xyz); }`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=q*min(1.,1.8/max(max(q.r,max(q.g,q.b)),1e-4)); }');
+          diffuseColor.rgb=mix(c,vec3(.7,.72,.68),foam*.75); diffuseColor.a=mix(.38,.94,smoothstep(.1,1.4,vDepth))*smoothstep(-.05,.05,vDepth)+foam*.25;${MAP.snow ? ' diffuseColor.a=mix(diffuseColor.a,.97,ice); plate=ice;' : ''} }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 p=wPos.xz; vec2 q=(texture2D(noiseT,p*.07+vec2(time*.01,time*.03)).rg-texture2D(noiseT,p*.19+vec2(-time*.02,time*.04)).gr)*.13; q*=1.-.85*plate; vec3 n=normalize(vec3(-vSlope.x+q.x,1.,-vSlope.y+q.y)); normal=normalize((viewMatrix*vec4(n,0.)).xyz); }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=(1.-.8*plate)*q*min(1.,1.8/max(max(q.r,max(q.g,q.b)),1e-4)); }');
   }; m.customProgramCacheKey = () => 'waves'; return m;
 }
 

@@ -244,7 +244,7 @@ export class Fighter {
     const trig = !!I.fire && this.stun <= 0, aimBtn = I.aim, pulled = !!I.pulled, any = I.mx || I.mz;
     this.crouching = this.prone || (!!I.crouch && !I.sprint && !((trig || aimBtn) && this.lowCover()));
     this.sprinting = !!(!this.prone && I.sprint && any && !aimBtn && !trig && !this.throwing && !this.planting);
-    const sp = (this.prone ? 1.15 : this.sprinting ? (this.reloading || this.plating ? 4.6 : 6) : this.crouching ? 1.9 : lerp(3.9, 2.3, this.ads)) * this.speed * (this.stun > 0 ? 0.35 : 1) * (this.planting ? 0.35 : 1) * (this.def.move || 1) * this.gear;
+    const sp = (this.prone ? 1.15 : this.sprinting ? (this.reloading || this.plating ? 4.6 : 6) : this.crouching ? 1.9 : lerp(3.9, 2.3, this.ads)) * this.speed * (this.stun > 0 ? 0.35 : 1) * (this.planting ? 0.35 : 1) * (this.def.move || 1) * this.gear * (this.world.drag?.(this.pos) ?? 1);
     let gx = I.mx || 0, gz = I.mz || 0; if (any && terrain.uneven) { const up = terrain.normal(this.pos.x, this.pos.z), climb = -(up.x * gx + up.z * gz); gx *= 1 - clamp(climb, 0, 0.5) * 0.7; gz *= 1 - clamp(climb, 0, 0.5) * 0.7; }          // uphill is slower
     const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n;
     if (this.sprinting) {
@@ -283,7 +283,7 @@ export class Fighter {
       pos: this.pos, vel: this.vel, aim: this.yaw + Math.PI, pitch: this.gunPitch * upW, blade: D.hold.blade, sprinting: this.sprinting, crouching: this.crouching, duck: pit, airborne: false, vy: 0,
       ads: this.ads, relax: this.relax, recoil: this.body.x, bank: clamp(this.steer * 0.045, -0.3, 0.3), cheek: D.hold.two ? 0.05 : D.projectile ? 0 : 0.2,
     });
-    if (this.char.stepped) { this.audio.play(this.world.soft?.(this.pos) ? 'footstep_dirt' : 'footstep', { vol: this.sprinting ? 0.42 : this.crouching ? 0.08 : 0.22, at: this.ear }); this.world.heard(this, this.sprinting ? 'run' : this.crouching ? 'sneak' : 'walk'); if (this.sprinting) this.world.noise(this, 11 * this.loud); }
+    if (this.char.stepped) { this.audio.play(this.world.drag?.(this.pos) < 0.96 ? 'footstep_snow' : this.world.soft?.(this.pos) ? 'footstep_dirt' : 'footstep', { vol: this.sprinting ? 0.42 : this.crouching ? 0.08 : 0.22, at: this.ear }); this.world.heard(this, this.sprinting ? 'run' : this.crouching ? 'sneak' : 'walk'); if (this.sprinting) this.world.noise(this, 11 * this.loud); }
     this.placeGun(dt, upW, kind, tracks, turn); this.measure(); this.hands.aim = this.yaw + Math.PI;
 
     // Moving parts first, then the hands on top of them; fire last, so the flash leaves the barrel where it is drawn.
