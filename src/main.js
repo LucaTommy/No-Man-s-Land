@@ -30,6 +30,7 @@ import { Sight } from './sight.js';
 import { Lobby } from './lobby.js';
 import { dress, options } from './attachments.js';
 import { Menu, LEVELS, VESTS, loadSave } from './menu.js';
+import { chosen } from './hub.js';
 import { V, rand, damp, clamp, pick } from './math.js';
 
 const $ = (s) => document.querySelector(s), status = $('#status');
@@ -63,7 +64,7 @@ async function boot() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, 1, 12, 120), loader = new GLTFLoader(), audio = new AudioBus(); await Promise.all([300, 400, 500, 600].map((w) => document.fonts.load(`${w} 40px "Barlow Condensed"`)));
 
   let done = 0; const total = WEAPONS.length + 11, tick = (p) => p.then((r) => { status.textContent = `Loading ${Math.round((++done / total) * 100)}%`; return r; }), glb = (n) => tick(loader.loadAsync(`models/${n}.glb`));
-  const [chars, props, pieces, scenery, camp, itemFile, knifeFile, partFile, breachFile, atlas, , ...gunFiles] = await Promise.all([glb('characters'), glb('props'), glb('arena'), glb('scenery'), glb('camp'), glb('items'), glb('knives'), glb('attachments'), glb('breach'), tick(new THREE.TextureLoader().loadAsync('fx/atlas.png')), tick(audio.load()), ...WEAPONS.map((w) => glb(`guns/${w.id}`))]);
+  const [chars, props, pieces, scenery, camp, itemFile, knifeFile, partFile, breachFile, atlas, , ...gunFiles] = await Promise.all([glb(chosen().era === 'modern' ? 'soldiers_modern' : 'soldiers'), glb('props'), glb('arena'), glb('scenery'), glb('camp'), glb('items'), glb('knives'), glb('attachments'), glb('breach'), tick(new THREE.TextureLoader().loadAsync('fx/atlas.png')), tick(audio.load()), ...WEAPONS.map((w) => glb(`guns/${w.id}`))]);
 
   const arena = new Arena(scene, pieces, scenery, camp, breachFile), items = {}; arena.camDir.value.copy(TO_CAM);
   itemFile.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; if (o.name.startsWith('P_')) items[o.name.slice(2)] = o; }); for (const k in items) items[k].position.set(0, 0, 0);

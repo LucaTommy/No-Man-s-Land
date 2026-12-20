@@ -5,6 +5,7 @@ import { KNIVES } from './knives.js';
 import { THROWABLES } from './combat.js';
 import { dress } from './attachments.js';
 import { Air, staticLook } from './look.js';
+import { chosen, records } from './hub.js';
 
 // The camp outside the depot: the main menu, but a place. It lies on the line from the game camera through the yard, so
 // deploying is a single crane shot over the wall.
@@ -40,6 +41,7 @@ const WIDE = { guns: 1.42, gun: 1.1, squad: 1.1, bombs: 1.3, map: 1.2, radio: 1.
 
 /** Builds the fixed parts. Runs while the arena still collects pieces, so most of it ends up in the same few draws. */
 export function buildCamp(arena) {
+  const modern = chosen().era === 'modern';                              // the camp follows the era of the battlefield you picked
   const put = (name, x, z, yaw = 0, size = null, y = 0, solid = false) => { const p = at(x, z); return arena.put(name, p.x, p.z, FACE + yaw, size, y, solid); };
   const dims = (name) => new THREE.Box3().setFromObject(arena.src[name]).getSize(V()), scaled = (name, k) => dims(name).multiplyScalar(k).toArray();
   /** A plain plank; the pack has no loose boards. */
@@ -62,13 +64,13 @@ export function buildCamp(arena) {
 
   // Map table, radio on its own crates, records board.
   put('Table_Wood', TABLE.x, TABLE.z, TABLE.yaw, [1.75, 0.86, 1.12], 0, true); put('Chair_Folding', TABLE.x + 1.35, TABLE.z - 0.2, -1.9); put('Cup_Small_Coffee', TABLE.x - 0.66, TABLE.z - 0.18, 0, scaled('Cup_Small_Coffee', 1.2), 0.86);
-  put('Crate_Army_B', RADIO.x, RADIO.z, -0.35, scaled('Crate_Army_B', 1), 0, true); put('Crate_Army_B', RADIO.x, RADIO.z, -0.28, scaled('Crate_Army_B', 1), 0.24); put('Crate_Army_A', RADIO.x + 0.03, RADIO.z, -0.4, scaled('Crate_Army_A', 1), 0.48); put('Helmet_Us', RADIO.x + 0.42, RADIO.z - 0.16, 0.6, null, 0.72);
+  put('Crate_Army_B', RADIO.x, RADIO.z, -0.35, scaled('Crate_Army_B', 1), 0, true); put('Crate_Army_B', RADIO.x, RADIO.z, -0.28, scaled('Crate_Army_B', 1), 0.24); put('Crate_Army_A', RADIO.x + 0.03, RADIO.z, -0.4, scaled('Crate_Army_A', 1), 0.48); if (modern) { put('Cell_Tower_Basic', RADIO.x + 1.5, RADIO.z - 1.3, 0.3, scaled('Cell_Tower_Basic', 0.45), 0, true); put('Lantern_Camp', RADIO.x + 0.42, RADIO.z - 0.16, 0.6, null, 0.72); } else put('Helmet_Us', RADIO.x + 0.42, RADIO.z - 0.16, 0.6, null, 0.72);
   keep('radio', () => put('Radio_Medium', RADIO.x - 0.06, RADIO.z - 0.02, -0.12, scaled('Radio_Medium', 2.5), 0.72));
   for (const u of [-0.95, 0.95]) plank(onBoard(BOARD, u, 0, -0.07), BOARD.yaw, 0.1, 2.35, 0.1, 1.175, '#4c3626'); plank(onBoard(BOARD, 0, 0, 0), BOARD.yaw, 2.05, 1.42, 0.06, 1.58, '#5d402b');
 
   // Transport and shelter.
-  keep('jeep', () => put('Camp_Jeep', JEEP.x, JEEP.z, JEEP.yaw)); const j = at(JEEP.x, JEEP.z); arena.solids.add(j.x, j.z, 1.8, 4, 1.4, FACE + JEEP.yaw);
-  put('Military_Tent', -5.4, 8.6, 0.5, null, 0, true); put('Camp_Truck', 9.6, 7.2, 1.15, null, 0, true); put('Military_Tent', 7.4, 14.5, -0.5, null, 0, true); put('Barrel_Empty', 6.9, 1.9, 0, scaled('Barrel_Empty', 0.8)); put('Garbage_Bag', 6.6, 2.6, 0); put('Sandbags_Straight', -1.2, 10.4, 0.1, null, 0, true); put('Sandbags_Straight', -7.2, 1.4, 1.2, null, 0, true); put('Crate_Supply', 5.7, 8.2, 0.3, null, 0, true); put('Books_Pile', -6.5, 6, 0.4, scaled('Books_Pile', 0.5)); put('Shovel', WALL.x - 2.3, WALL.z + 0.7, 0.3); put('Generator', 7.6, 3.6, -0.6, null, 0, true);
+  keep('jeep', () => modern ? put('Military_Truck_Apocalypse_Base', JEEP.x, JEEP.z, JEEP.yaw, scaled('Military_Truck_Apocalypse_Base', 0.55)) : put('Camp_Jeep', JEEP.x, JEEP.z, JEEP.yaw)); const j = at(JEEP.x, JEEP.z); arena.solids.add(j.x, j.z, 1.8, 4, 1.4, FACE + JEEP.yaw);
+  put('Military_Tent', -5.4, 8.6, 0.5, null, 0, true); put('Camp_Truck', 9.6, 7.2, 1.15, null, 0, true); put('Military_Tent', 7.4, 14.5, -0.5, null, 0, true); put('Barrel_Empty', 6.9, 1.9, 0, scaled('Barrel_Empty', 0.8)); put('Garbage_Bag', 6.6, 2.6, 0); put('Sandbags_Straight', -1.2, 10.4, 0.1, null, 0, true); put(modern ? 'Barrier_Concrete' : 'Sandbags_Straight', -7.2, 1.4, 1.2, null, 0, true); if (modern) { put('Barrier_Concrete', -8.6, 3.4, 1.0, null, 0, true); put('Barrier_Concrete_Tank', 11.2, 3, 0.7, null, 0, true); } put('Crate_Supply', 5.7, 8.2, 0.3, null, 0, true); put('Books_Pile', -6.5, 6, 0.4, scaled('Books_Pile', 0.5)); put('Shovel', WALL.x - 2.3, WALL.z + 0.7, 0.3); put('Generator', 7.6, 3.6, -0.6, null, 0, true);
   keep('dog', () => put('Dog', -1.55, 0.75, 0.75));
 
   // Light of its own. The bulbs are added with the other lamps.
@@ -135,9 +137,9 @@ export class Lobby {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 1.28), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })); m.position.copy(onBoard(BOARD, 0, 1.58, 0.04)); m.rotation.y = FACE + BOARD.yaw; m.receiveShadow = true; this.group.add(m); this.drawBoard();
   }
   drawBoard() {
-    const x = this.cv.getContext('2d'), R = this.save.records, f = (n, w = 600) => (x.font = `${w} ${n}px "Barlow Condensed"`); x.fillStyle = '#d9cdb2'; x.fillRect(0, 0, 1024, 704);
-    x.fillStyle = 'rgba(70,52,36,.14)'; for (let i = 0; i < 60; i++) x.fillRect((i * 173) % 1024, (i * 97) % 704, 60, 2); x.fillStyle = '#2b2521'; f(70); x.fillText('Best run', 56, 96); f(250); x.fillStyle = '#b8402e'; x.fillText(R.wave || '–', 50, 320); x.fillStyle = '#2b2521'; f(50); x.fillText(R.wave ? `Wave, with ${R.kills} ${R.kills === 1 ? 'kill' : 'kills'}` : 'No runs yet', 56, 384);
-    x.fillRect(56, 430, 912, 4); f(44, 500); const row = (a, b, i) => { x.fillText(a, 56, 496 + i * 60); x.textAlign = 'right'; x.fillText(b, 968, 496 + i * 60); x.textAlign = 'left'; }; row('Runs', String(R.runs), 0); row('Kills', String(R.allKills), 1); row('Accuracy', R.shots ? `${Math.round((R.hits / R.shots) * 100)}%` : '–', 2); this.boardT.needsUpdate = true;
+    const x = this.cv.getContext('2d'), R = records(), f = (n, w = 600) => (x.font = `${w} ${n}px "Barlow Condensed"`); x.fillStyle = '#d9cdb2'; x.fillRect(0, 0, 1024, 704);
+    x.fillStyle = 'rgba(70,52,36,.14)'; for (let i = 0; i < 60; i++) x.fillRect((i * 173) % 1024, (i * 97) % 704, 60, 2); x.fillStyle = '#2b2521'; f(70); x.fillText('War record', 56, 96); f(250); x.fillStyle = '#b8402e'; x.fillText(R.wins || '–', 50, 320); x.fillStyle = '#2b2521'; f(50); x.fillText(R.rounds ? `${R.wins === 1 ? 'Round' : 'Rounds'} won, of ${R.rounds} played` : 'No rounds yet', 56, 384);
+    x.fillRect(56, 430, 912, 4); f(44, 500); const row = (a, b, i) => { x.fillText(a, 56, 496 + i * 60); x.textAlign = 'right'; x.fillText(b, 968, 496 + i * 60); x.textAlign = 'left'; }; row('Kills', String(R.kills || 0), 0); row('Deaths', String(R.deaths || 0), 1); row('Best round', R.bestKills ? `${R.bestKills} kills` : '–', 2); this.boardT.needsUpdate = true;
   }
 
   // --- people -------------------------------------------------------------------------------------------------------

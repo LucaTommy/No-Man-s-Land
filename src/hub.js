@@ -42,7 +42,7 @@ const NEWS = [
 ];
 
 export class Hub {
-  constructor(menu) { this.menu = menu; this.era = chosen().era; this.show = 'all'; }
+  constructor(menu) { this.menu = menu; this.era = this.loaded = chosen().era; this.show = 'all'; }
   /** The label under Deploy. */
   where() { const m = chosen(); return `${m.name}, ${NAMES[m.era]}`; }
   deploy() { location.href = chosen().url; }
@@ -50,9 +50,9 @@ export class Hub {
 
   war() {
     const now = chosen(), redraw = () => this.menu.draw(); const tabs = h('div.hub-tabs'); for (const e of ['old', 'modern']) { const b = h('button', NAMES[e]); b.className = e === this.era ? 'on' : ''; b.onclick = () => { this.era = e; redraw(); }; tabs.append(b); }
-    const list = MAPS.filter((m) => m.era === this.era).map((m) => { const b = h('button.hub-card', null, h('b', m.name), h('small', m.text)); if (m.id === now.id) b.classList.add('on'); b.onclick = () => { choose(m); redraw(); this.menu.summary(); }; return b; });
+    const list = MAPS.filter((m) => m.era === this.era).map((m) => { const b = h('button.hub-card', null, h('b', m.name), h('small', m.text)); if (m.id === now.id) b.classList.add('on'); b.onclick = () => { choose(m); if (m.era !== this.loaded) { location.reload(); return; } redraw(); this.menu.summary(); }; return b; });
     const go = h('button.hub-go', `Deploy: ${now.name}`); go.onclick = () => this.deploy();
-    return ['War room', [h('p', 'Pick the era and the battlefield. Thirty-two against thirty-two; the players vote for the next map after every round.'), tabs, ...list, go]];
+    return ['War room', [h('p', 'Pick the era and the battlefield. Thirty-two against thirty-two; the players vote for the next map after every round. Changing the era rebuilds the camp.'), tabs, ...list, go]];
   }
   vehicles() {
     const tabs = h('div.hub-tabs'); for (const [k, t] of [['all', 'All'], ['old', '1944'], ['modern', 'Today']]) { const b = h('button', t); b.className = k === this.show ? 'on' : ''; b.onclick = () => { this.show = k; this.menu.draw(); }; tabs.append(b); }
