@@ -82,6 +82,9 @@ export class Arm {
   shot() { this.ammo--; this.cool = 60 / (this.D.rpm || 60); if (this.ammo <= 0) this.reload(); }
 }
 
+/** How much of a bullet's damage armour lets through. */
+const bite = (D) => (ARMS[D.id] ? 0.05 : /barrett/.test(D.id) ? 0.15 : /^sniper|kar98|enfield/.test(D.id) ? 0.05 : /^(pistol|smg|sg)_|mp40|thompson|walther/.test(D.id) ? 0.01 : 0.02);
+
 export class Motor {
   constructor(fleet, K, i) {
     Object.assign(this, { fleet, K, i, M: fleet.match, map: fleet.map, home: K.team }); this.crew = K.seats.map(() => null); this.pos = V(); this.vel = V(); this.slip = V(); this.q = new THREE.Quaternion(); this.hull = new THREE.Matrix4(); this.top = new THREE.Matrix4(); this.barrel = new THREE.Matrix4(); this.aim = V(); this.I = { mx: 0, mz: 0, fire: false, mg: false, fix: false, face: null };
@@ -237,7 +240,12 @@ export class Motor {
   /** Which side a hit from direction `d` lands on: 0 front, 1 side, 2 back. */
   facing(d) { const k = -(d.x * -Math.sin(this.yaw) + d.z * -Math.cos(this.yaw)) / (Math.hypot(d.x, d.z) || 1); return k > 0.72 ? 0 : k < -0.62 ? 2 : 1; }
   /** Something hits the hull: a shell or rocket, or a bullet that only leaves a mark on a tank. Returns the damage done. */
-  struck(d, D, by) { if (!this.live) return 0; if (D.blast) { const n = D.dmg * this.K.face[this.facing(d)] * rand(0.92, 1.08) * (this.K.tank ? 1 : 3); this.rock.v += 0.35 * (Math.random() < 0.5 ? -1 : 1); this.hurt(n, by, { id: D.id }); return n; } if (this.K.tank) { this.hot = Math.max(this.hot, this.M.now - 5); return 0; } const n = D.dmg * (this.K.boat && D.hull ? D.hull : 0.22); this.hurt(n, by, { id: D.id }); return n; }
+  struck(d, D, by) { if (!this.live) return 0; if (D.blast) { const n = D.dmg * this.K.face[this.facing(d)] * rand(0.92, 1.08) * (this.K.tank ? 1 : 3); this.rock.v += 0.35 * (Math.random() < 0.5 ? -1 : 1); this.hurt(n, by, { id: D.id }); return n; } if (this.K.tank) return this.peck(d, D, by); const n = D.dmg * (this.K.boat && D.hull ? D.hull : 0.22); this.hurt(n, by, { id: D.id }); return n; }
+  /** Bullets on armour: a little gets through, more from behind and more on a light vehicle. They wear it down but never finish it: below a fifth only rockets, shells and bombs count. */
+  peck(d, D, by) {
+    this.hot = Math.max(this.hot, this.M.now - 5); let n = D.dmg * bite(D) * (this.facing(d) === 2 ? 1.6 : 1) * (this.K.hp < 900 ? 1.4 : 1) * (by?.human ? 1 : 0.4); if (by && this.crew.some((s) => s?.human)) n *= 0.75;
+    n = Math.min(n, this.hp - this.K.hp * 0.2); if (n <= 0) return 0; this.hp -= n; return n;
+  }
   hurt(n, by, cause) { if (!this.live) return; if (by && this.crew.some((s) => s?.human)) n *= 0.75; this.hp -= n; this.hot = this.M.now; if (by) { this.by = by; this.cause = cause; } this.fleet.on.dent?.(this, n, by); if (this.hp <= 0) this.wreck(by || this.by, cause || this.cause || { id: this.K.id }); }
   wreck(by, cause) {
     if (!this.live) return; this.state = 'wreck'; this.hp = 0; this.t = 0; this.v = 0; this.I.mx = this.I.mz = 0; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { by.score += this.K.tank ? 300 : 100; by.tanks = (by.tanks || 0) + (this.K.tank ? 1 : 0); }
