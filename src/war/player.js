@@ -11,8 +11,9 @@ import { Hands, WAIT } from './hands.js';
 import { Guide, GRIP, gripOf } from '../pad.js';
 
 /** How close and how far the camera can be: it depends on what you hold or drive. A scope sees furthest. */
-const lensOf = (d, v) => (MAP.city ? lens(d, v).map((x) => x * 1.2) : lens(d, v));          // in a city the camera stands back further: the streets are deep and the houses tall
-const lens = (d, v) => (v ? (v.K.view ? v.K.view : v.K.chute ? [56, 112] : v.K.heli ? [72, 172] : v.K.air ? (v.K.job === 'bomber' ? [120, 262] : [100, 240]) : v.K.still || v.K.aa ? [85, 170] : v.K.tank ? [46, 98] : v.K.boat ? (v.K.long > 18 ? [120, 520] : v.K.long > 10 ? [84, 260] : [56, 120]) : [44, 88]) : d.scope ? [38, 88] : d.bipod || /rifle/i.test(d.cls || '') ? [38, 76] : d.projectile ? [38, 72] : d.mode === 'auto' ? [36, 68] : [34, 62]); const START = 0.62;
+const lensOf = (d, v) => (MAP.city ? lens(d, v).map((x) => x * (v ? 1.2 : 1.1)) : lens(d, v));          // in a city the camera stands back further: the streets are deep and the houses tall
+const lens = (d, v) => (v ? (v.K.view ? v.K.view : v.K.chute ? [56, 112] : v.K.heli ? [72, 172] : v.K.air ? (v.K.job === 'bomber' ? [120, 262] : [100, 240]) : v.K.still || v.K.aa ? [85, 170] : v.K.tank ? [46, 98] : v.K.boat ? (v.K.long > 18 ? [120, 520] : v.K.long > 10 ? [84, 260] : [56, 120]) : [44, 88]) : d.scope ? [44, 104] : [44, 92]);      // on foot: the same wide view with every gun, further still with a scope
+const START = 0.62;
 const GUN_Y = 1.3;
 export { WAIT };
 
@@ -69,8 +70,9 @@ export class WarPlayer extends Hands {
     const f = this.f, v = this.s.ride, half = this.off * Math.tan((FOV * Math.PI) / 360), k = f.dead || (!v && !this.s.f) ? 0 : v ? (v.K.tank ? 0.8 : v.K.air && !v.K.chute ? 0.36 : v.K.boat ? 0.85 : 0.55) : lerp(0.42, f.def.scope ? 2.6 : f.def.bipod ? 1.35 : 1.1, f.ads), want = V().addScaledVector(RIGHT, this.ndc.x * half * this.camera.aspect * k).addScaledVector(UPWARD, ((this.ndc.y * half) / Math.sin(PITCH)) * k);
     // Looking for a place to send a bomb (mortar.js): the edge of the screen is the edge of its range, however far up you are.
     const spy = this.spy; if (spy) want.set(0, 0, 0).addScaledVector(RIGHT, this.ndc.x * Math.max(0, spy.reach - half * this.camera.aspect)).addScaledVector(UPWARD, this.ndc.y * Math.max(0, spy.reach - half / Math.sin(PITCH)));
-    const wing = v?.K.air && !v.K.chute; if (v && !v.K.tank) { want.x += v.vel.x * (wing ? 0.45 : 0.55); want.z += v.vel.z * (wing ? 0.45 : 0.55); }
-    this.look.lerp(want, 1 - Math.exp(-5.5 * dt)); const at = this.watch || (f.dead && f.ragdoll ? f.ragdoll.p.H.x : f.pos), quick = this.watch ? 2.4 : 14; this.focus.x = damp(this.focus.x, at.x, quick, dt); this.focus.z = damp(this.focus.z, at.z, quick, dt);      // watch: whoever got you, while you are dead
+    if (spy?.eye) want.copy(RIGHT).multiplyScalar(this.ndc.x * half * this.camera.aspect * 0.4).addScaledVector(UPWARD, ((this.ndc.y * half) / Math.sin(PITCH)) * 0.4);      // you fly a missile: the camera goes with it
+    const wing = v?.K.air && !v.K.chute; if (v && !v.K.tank && !spy?.eye) { want.x += v.vel.x * (wing ? 0.45 : 0.55); want.z += v.vel.z * (wing ? 0.45 : 0.55); }
+    this.look.lerp(want, 1 - Math.exp(-5.5 * dt)); const at = this.watch || spy?.eye || (f.dead && f.ragdoll ? f.ragdoll.p.H.x : f.pos), quick = this.watch ? 2.4 : 14; this.focus.x = damp(this.focus.x, at.x, quick, dt); this.focus.z = damp(this.focus.z, at.z, quick, dt);      // watch: whoever got you, while you are dead
     const c = this.camera, p = c.position.copy(this.focus).add(this.look), y = terrain.base(clamp(p.x, 2 - HX, HX - 2), clamp(p.z, 2 - HZ, HZ - 2)); this.focus.y = damp(this.focus.y, wing ? at.y - 5 : v?.K.chute ? lerp(at.y, y, 0.6) : Math.max(at.y - 3, lerp(at.y, y, 0.6)), wing ? 7 : 4, dt); this.flying = !!wing || !!v?.K.still;
     const fx = this.world.fx; fx.shake = Math.max(0, fx.shake - dt * 2.6 * (0.3 + fx.shake)); const s = (fx.shake * fx.shake * 0.4 + (f.dead ? 0 : f.pressed) * 0.02) * this.shakeMul; this.up = Math.max(0, this.up - dt / 1.5); if (!f.def.melee || !this.jab) this.rim = spy ? spy.rim : lensOf(f.def, v); this.off = damp(this.off, lerp(...this.rim, spy ? spy.zoom : this.zoom), v ? 4 : 7, dt); this.dist = this.off + 115 * (1 - smooth(1 - this.up)) ** 1.4; const far = wing || this.dist > 130 ? Math.ceil((this.dist * 1.2 + 90 + 1.6 * Math.max(0, this.focus.y)) / 40) * 40 : 260; if (c.far !== far) { c.far = far; c.updateProjectionMatrix(); }
     this.view = V(p.x, this.focus.y + 0.9, p.z); p.copy(this.view).addScaledVector(TO_CAM, this.dist); c.lookAt(p.x - TO_CAM.x, p.y - TO_CAM.y, p.z - TO_CAM.z); p.addScaledVector(RIGHT, rand(-s, s)).addScaledVector(UPWARD, rand(-s, s)); c.updateMatrixWorld();

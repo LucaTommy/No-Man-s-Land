@@ -29,8 +29,8 @@ export class Missiles {
     for (const o of this.fleet.list) { if (o.K.still || !locks(o, team, from) || Math.hypot(o.pos.x - from.x, o.pos.z - from.z) > D.range) continue; const d = o.K.air ? Math.hypot(o.pos.x - aim.x, o.pos.z - aim.z) * 0.8 : o.reach(aim); if (d < bd) { bd = d; best = o; } } return best;
   }
   /** One leaves its tube in direction `d`. Without a mark it flies to `at`, and while a person guides it, to wherever they point. */
-  launch(v, s, from, d, D, mark, at, boost = 0.9) {
-    const o = { kind: 'missile', p: from.clone(), d: d.clone().normalize(), v: 16, D, by: s, team: s.team, boat: v, mark, at: at.clone(), t: 0, boost, life: D.range / D.speed + 4, wire: !mark && s.human }; this.list.push(o); v.fired = s.fired = this.fleet.match.now;
+  launch(v, s, from, d, D, mark, at, boost = 0.9, pilot = false) {
+    const o = { kind: 'missile', p: from.clone(), d: d.clone().normalize(), v: 16, D, by: s, team: s.team, boat: v, mark, at: at.clone(), t: 0, boost, life: D.range / D.speed + 4, wire: !mark && s.human && !pilot }; if (pilot) o.pilot = { x: -Math.sin(v.yaw), z: -Math.cos(v.yaw), dive: false, mark: null }; this.list.push(o); v.fired = s.fired = this.fleet.match.now;
     if (mark) { mark.threat = this.fleet.match.now; this.fleet.on.warn?.(mark, o); } this.fleet.on.spear?.(v, s, o); return o;
   }
   /** A mortar shell, high up and down again. `mode`: 1 steers itself onto a vehicle, 2 flies plain, 3 bursts above the ground. */
@@ -40,7 +40,7 @@ export class Missiles {
   /** Everything hostile in the air within `r` of a point, for the automatic guns. */
   near(p, team, r) { let best = null, bd = r; for (const o of this.list) { if (o.team === team || o.dead || (o.core && o.t < o.T * 0.55) || (o.kind === 'shell' && o.t < o.T * 0.45)) continue; const l = o.p.distanceTo(p); if (l < bd) { bd = l; best = o; } } return best; }
   /** Shot down on its way. */
-  kill(o) { if (o.dead) return; o.dead = true; this.fleet.on.popped?.(o); }
+  kill(o) { if (o.dead) return; o.dead = o.shot = true; this.fleet.on.popped?.(o); }
   end(o, hit = null) {
     o.dead = true; const D = o.D; if (hit?.live && (hit.side ?? hit.home) !== o.team) { const n = hit.K.air ? D.air ?? D.dmg : D.dmg * (hit.K.tank ? hit.K.face[hit.facing(o.d)] : 1); hit.hurt(n * rand(0.9, 1.1), o.by, { id: D.id }); } this.fleet.on.strike?.(o, hit);
   }
@@ -53,9 +53,16 @@ export class Missiles {
     const x = o.from.x + (ex - o.from.x) * k, z = o.from.z + (ez - o.from.z) * k, y = o.from.y + (o.to.y - o.from.y) * k + 4 * o.H * k * (1 - k); a.set(x - o.p.x, y - o.p.y, z - o.p.z); if (a.lengthSq() > 1e-6) o.d.copy(a).normalize(); o.p.set(x, y, z);
     if (o.mode === 3 && k > 0.5 && y < o.to.y + 9) { o.p.y = o.to.y + 8; this.end(o); return; } if (k < 1) return; let hit = null; for (const m of this.fleet.list) if (m.live && !m.K.air && !m.hidden && m.reach(o.p) < 1.2) { hit = m; break; } this.end(o, hit);
   }
+  /** Somebody flies this one (mortar.js): it goes where they point, low over the ground, until they send it down or it reaches what they point at. */
+  steer(o, dt) {
+    const p = o.p, I = o.pilot, M = I.mark?.live && p.distanceTo(I.mark.pos) < 130 ? I.mark : null; if (M) { M.threat = this.fleet.match.now; a.copy(M.pos).addScaledVector(M.vel, p.distanceTo(M.pos) / o.D.speed); if (!M.K.air) a.y += Math.min(2.5, M.K.tall * 0.4); a.sub(p).normalize(); } else if (I.dive) a.copy(o.at).sub(p).normalize();
+    else { let g = WATER; for (const q of [0, 14, 30, 48]) g = Math.max(g, ground(p.x + I.x * q, p.z + I.z * q)); a.set(I.x, clamp((g + 12 - p.y) / 18, -0.8, 0.9), I.z).normalize(); }
+    const ang = Math.acos(clamp(o.d.dot(a), -1, 1)); if (ang > 1e-4) { if (ang > 3) o.d.x += 0.05; o.d.lerp(a, Math.min(1, (o.D.agile * (M || I.dive ? 1.8 : 1) * dt) / ang)).normalize(); }
+  }
   fly(o, dt) {
     o.t += dt; const D = o.D, M = o.mark, now = this.fleet.match.now, p = o.p; o.v += (D.speed - o.v) * Math.min(1, dt * 2.4); if (o.t > o.life) return this.end(o);
-    if (o.t > o.boost) {
+    if (o.pilot && o.t > o.boost) this.steer(o, dt);
+    else if (o.t > o.boost) {
       if (M) { if (!locks(M, o.team)) o.mark = null; else { if (M.flareT > now && o.fooled !== M.flareT) { o.fooled = M.flareT; if (Math.random() < 0.7) { o.mark = null; o.at.set(M.pos.x + rand(-40, 40), 0, M.pos.z + rand(-40, 40)); } } if (o.mark) { M.threat = now; if (o.off === undefined) o.off = stray(M, p, D.range); o.at.copy(M.pos).addScaledVector(M.vel, Math.min(1.6, p.distanceTo(M.pos) / D.speed)); if (o.off) { o.at.add(o.off); if (p.distanceTo(o.at) < 5 || (p.distanceTo(M.pos) < 30 && a.copy(o.at).sub(p).dot(o.d) < 0)) { o.mark = null; o.lost = true; o.boost = 1e9; } } } } }
       else if (o.wire) { if (o.boat.live && o.by.ride === o.boat && o.by.alive) { const A = o.boat.aim; if (Number.isFinite(A.x + A.z)) o.at.copy(A); const near = this.find(o.team, o.at, p, D, 12); if (near && Math.hypot(near.pos.x - p.x, near.pos.z - p.z) < 160) { o.mark = near; this.fleet.on.warn?.(near, o); } } else o.wire = false; }
       const air = o.mark?.K.air, dx = o.at.x - p.x, dz = o.at.z - p.z, l = Math.hypot(dx, dz) || 1; if (air) a.copy(o.at).sub(p).normalize();
@@ -79,7 +86,7 @@ export class Guard {
     const f = this.foe, dead = f && (f.kind ? f.dead : !f.shown); if (!f || dead) { this.foe = null; this.pitch += (0.1 - this.pitch) * Math.min(1, dt * 2); return; } const q = f.kind ? f.p : f.pos; a.copy(q).sub(this.at); const l = a.length(); a.divideScalar(l || 1); this.d.copy(a); b.copy(a).applyQuaternion(this.qi(v));
     const want = Math.atan2(-b.x, -b.z); let off = want - this.yaw; off = Math.atan2(Math.sin(off), Math.cos(off)); this.yaw += clamp(off, -5 * dt, 5 * dt); this.pitch += clamp(Math.asin(clamp(b.y, -1, 1)) - this.pitch, -4 * dt, 4 * dt);
     if (Math.abs(off) > 0.1 || this.rest > 0 || l > R) return; this.hot = M.now; if ((this.heat += dt * 1.5) > 2.4) { this.heat = 0.6; this.rest = rand(1.3, 2.2); return; } F.on.ciws?.(v, this, l, dt);
-    if ((this.tick -= dt) > 0) return; this.tick = 0.1; const k = 1 - 0.55 * (l / R); if (f.kind) { if (Math.random() < (f.kind === 'shell' ? 0.028 : 0.045) * k) F.missiles.kill(f); } else if (Math.random() < 0.5 * k) f.hurt(rand(5, 11), v.driver || v.people[0] || null, { id: 'ciws' });
+    if ((this.tick -= dt) > 0) return; this.tick = 0.1; const k = 1 - 0.55 * (l / R); if (f.kind) { if (Math.random() < (f.kind === 'shell' ? 0.028 : f.pilot ? 0.018 : 0.045) * k) F.missiles.kill(f); } else if (Math.random() < 0.5 * k) f.hurt(rand(5, 11), v.driver || v.people[0] || null, { id: 'ciws' });
   }
   qi(v) { return (this.q ||= new THREE.Quaternion()).copy(v.q).invert(); }
 }
@@ -95,7 +102,7 @@ export class Trails {
   update(dt, at, view) {
     const P = this.fx.P; let n = 0; for (const o of this.fleet.missiles.list) {
       const whole = o.core && o.t < o.T * 0.5; if (whole && !o.lead) continue;
-      if (n < MAX) { one.setScalar(whole ? 3.4 : o.core ? 1.3 : o.kind === 'shell' ? 0.62 : o.D.id === 'lance' ? 0.6 : 1.15); this.m.setMatrixAt(n++, o4.compose(o.p, q4.setFromUnitVectors(Z, o.d), one)); } if (Math.hypot(o.p.x - at.x, o.p.z - at.z) > view + 90) { o.last = null; continue; }
+      if (n < MAX) { one.setScalar(whole ? 3.4 : o.core ? 1.3 : o.kind === 'shell' ? 0.62 : o.D.id === 'lance' ? 0.6 : o.pilot ? 1.7 : 1.15); this.m.setMatrixAt(n++, o4.compose(o.p, q4.setFromUnitVectors(Z, o.d), one)); } if (Math.hypot(o.p.x - at.x, o.p.z - at.z) > view + 90) { o.last = null; continue; }
       const last = (o.last ||= o.p.clone()), l = last.distanceTo(o.p); if (o.core) { const K = whole ? 3 : 1, N = Math.min(whole ? 10 : 5, Math.ceil(l / (whole ? 1.6 : 2.2))); P.add({ p: o.p.clone().addScaledVector(o.d, whole ? -6 : -2), life: 0.05, size: [2.6 * K, 1.4 * K], col: whole ? [8, 4.4, 1.6] : [9, 3.2, 0.8], spr: 18, add: 1 }); for (let i = 0; i < N; i++) { const w = whole ? rand(0.6, 0.85) : rand(0.16, 0.3); P.add({ p: last.clone().lerp(o.p, i / N).addScaledVector(o.d, whole ? -6 : -2), v: V(rand(-0.6, 0.6), rand(-0.3, 0.6), rand(-0.6, 0.6)), life: rand(1.5, whole ? 5 : 2.6), size: [0.7 * K, rand(1.8, 2.6) * K], col: [w, w * 0.97, w * 0.93], alpha: 0.42, spr: SMOKE(), drag: 1, spin: rand(-0.5, 0.5), fadeIn: 0.03 }); } last.copy(o.p); continue; }
       if (o.kind === 'shell') { if (l > 2.5) { P.add({ p: o.p.clone(), v: V(rand(-0.3, 0.3), rand(-0.2, 0.4), rand(-0.3, 0.3)), life: rand(0.6, 1.2), size: [0.3, 0.9], col: [0.8, 0.79, 0.76], alpha: 0.28, spr: SMOKE(), drag: 1 }); last.copy(o.p); } continue; }
       const k = o.D.id === 'lance' ? 0.6 : 1; P.add({ p: o.p.clone().addScaledVector(o.d, -2.4 * k), life: 0.05, size: [1.5 * k, 0.8 * k], col: [7, 3.6, 1.2], spr: 18, add: 1 }); const c = Math.min(8, Math.floor(l / 0.9)); for (let i = 0; i < c; i++) { const w = rand(0.6, 0.85); P.add({ p: last.clone().lerp(o.p, i / c).addScaledVector(o.d, -2 * k), v: V(rand(-0.4, 0.4), rand(0, 0.6), rand(-0.4, 0.4)).addScaledVector(o.d, -3), life: rand(1.4, 3.4), size: [0.5 * k, rand(1.6, 2.8) * k], col: [w, w * 0.985, w * 0.96], alpha: 0.36, spr: SMOKE(), drag: 1.1, spin: rand(-0.6, 0.6), fadeIn: 0.03 }); } if (c) last.copy(o.p);
@@ -107,7 +114,7 @@ export class Trails {
 export function guided(G, { mine, as, quake, ours }) {
   const { world, fx, audio } = G, P = fx.P, close = (p, r = 300) => world.eyes?.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < r);
   return {
-    spear: (v, s, o) => { if (v.driver === s) ours(v, (p) => p.hud.note(o.mark ? `Locked on ${o.mark.K.name}` : 'Missile away', o.mark ? 'The missile follows it' : 'It flies to where you point', 1.8)); if (!close(o.p)) return; audio.play('missile_launch', { at: mine(v) ? null : o.p }); fx.muzzle?.(o.p, o.d, { heavy: true, flash: 2.2 }, v.vel); quake(o.p, 0.35); for (let i = 0; i < 30; i++) { const w = rand(0.55, 0.8), an = rand(0, 6.28), q = rand(1.5, 8); P.add({ p: o.p.clone().add(V(rand(-0.5, 0.5), rand(-0.5, 0.8), rand(-0.5, 0.5))), v: V(Math.cos(an) * q, rand(0, 3), Math.sin(an) * q).addScaledVector(o.d, -rand(0, 4)), life: rand(1.6, 3.8), size: [1, rand(3, 5.5)], col: [w, w * 0.98, w * 0.95], alpha: 0.5, spr: SMOKE(), drag: 2, spin: rand(-0.5, 0.5), fadeIn: 0.04 }); } },
+    spear: (v, s, o) => { if (v.driver === s) ours(v, (p) => o.pilot ? p.hud.note('You fly the missile', 'It goes where you point. Click: dive onto the pointer. Right button: let go of it', 3.5) : p.hud.note(o.mark ? `Locked on ${o.mark.K.name}` : 'Missile away', o.mark ? 'The missile follows it' : 'It flies to where you point', 1.8)); if (!close(o.p)) return; audio.play('missile_launch', { at: mine(v) ? null : o.p }); fx.muzzle?.(o.p, o.d, { heavy: true, flash: 2.2 }, v.vel); quake(o.p, 0.35); for (let i = 0; i < 30; i++) { const w = rand(0.55, 0.8), an = rand(0, 6.28), q = rand(1.5, 8); P.add({ p: o.p.clone().add(V(rand(-0.5, 0.5), rand(-0.5, 0.8), rand(-0.5, 0.5))), v: V(Math.cos(an) * q, rand(0, 3), Math.sin(an) * q).addScaledVector(o.d, -rand(0, 4)), life: rand(1.6, 3.8), size: [1, rand(3, 5.5)], col: [w, w * 0.98, w * 0.95], alpha: 0.5, spr: SMOKE(), drag: 2, spin: rand(-0.5, 0.5), fadeIn: 0.04 }); } },
     warn: (T, o) => ours(T, (p) => { p.hud.note('Missile coming', T.K.air ? `Press ${T.K.bomb || T.K.load?.bomb ? 'V' : 'G'} for flares` : T.K.tank ? 'Press G for smoke' : T.guards ? 'Your automatic guns fire at it' : 'Turn away', 2.4); p.audio.play('missle_locked_on'); }),
     split: (o) => { audio.play('flak_burst', { at: o.p, near: 0.3 }); P.add({ p: o.p.clone(), life: 0.3, size: [16, 30], col: [7, 4.4, 1.6], spr: 18, add: 1 }); for (let i = 0; i < 40; i++) P.add({ p: o.p.clone(), v: V(rand(-16, 16), rand(-8, 12), rand(-16, 16)), life: rand(1.5, 3.6), size: [1.6, rand(5, 9)], col: [0.7, 0.68, 0.64], alpha: 0.45, spr: SMOKE(), drag: 1.5 }); },
     mortar: (v, s, o) => {
@@ -120,7 +127,7 @@ export function guided(G, { mine, as, quake, ours }) {
     popped: (o) => { if (!close(o.p)) return; audio.play('flak_burst', { at: o.p, near: 0.4 }); P.add({ p: o.p.clone(), life: 0.16, size: [5, 8], col: [5, 3, 1.1], spr: 18, add: 1 }); for (let i = 0; i < 22; i++) P.add({ p: o.p.clone(), v: V(rand(-9, 9), rand(-5, 9), rand(-9, 9)).addScaledVector(o.d, 14), life: rand(0.5, 1.4), size: [rand(0.5, 1.4), 2.6], col: pick([[2.2, 0.9, 0.2], [0.1, 0.1, 0.1], [0.2, 0.19, 0.18]]), alpha: 0.6, spr: SMOKE(), drag: 1.6 }); },
     strike: (o, hit) => {
       const D = o.D, p = o.p.clone(), y = ground(p.x, p.z), air = o.mode === 3 || hit?.K.air, wet = y <= WATER + 0.05 && !hit; if (!air) p.y = Math.max(p.y, y + 0.2); const [r, n] = air && o.mode === 3 ? [17, 190] : D.blast; world.direct = hit; world.explode(p, { r, dmg: n, by: as(o.by), id: D.id, steel: hit ? 1 : D.steel }); world.direct = null;
-      if (!hit && o.off && o.by?.human) G.of(o.by)?.hud.note('Missile missed', '', 1.6); if (hit && o.by?.human && (hit.side ?? hit.home) !== o.team) { const q = G.of(o.by); q?.hud.note(`${o.core ? 'Leviathan' : o.kind === 'shell' ? 'Mortar' : 'Missile'} hit: ${hit.K.name}`, '', 2); q?.hud.hit?.('head', !hit.live); } if (!close(p)) return; quake(p, o.kind === 'shell' ? 1.5 : 1.1);
+      if (!hit && o.off && o.by?.human) G.of(o.by)?.hud.note('Missile missed', '', 1.6); if (hit && o.by?.human && (hit.side ?? hit.home) !== o.team) { const q = G.of(o.by); q?.hud.note(`${o.core ? 'Leviathan' : o.kind === 'shell' ? 'Mortar' : 'Missile'} hit: ${hit.K.name}`, '', 2); q?.hud.hit?.('head', !hit.live); } if (!close(p)) return; quake(p, o.pilot ? 2.2 : o.kind === 'shell' ? 1.5 : 1.1); if (o.pilot) { audio.play('explosion_low', { at: p, vol: 1.3 }); if (wet) world.spout(p); else if (!air && !hit?.K.boat) world.plume(p); }
       if (o.mode === 3) { for (let i = 0; i < 46; i++) { const an = rand(0, 6.28), q = rand(8, 26); P.add({ p: p.clone(), v: V(Math.cos(an) * q, -rand(8, 20), Math.sin(an) * q), life: rand(0.35, 0.8), size: [0.3, 0.12], col: [7, 3.4, 0.9], spr: 18, add: 1, streak: 0.05 }); } for (let i = 0; i < 14; i++) P.add({ p: p.clone(), v: V(rand(-5, 5), rand(-2, 4), rand(-5, 5)), life: rand(2, 4), size: [2, rand(5, 8)], col: [0.1, 0.095, 0.09], alpha: 0.6, spr: SMOKE(), drag: 1.4 }); }
       else if (wet) { world.column(V(p.x, WATER, p.z), r); if (o.kind === 'shell') world.spout(p); } else if (o.kind === 'shell' && !hit?.K.boat) world.plume(p); if (o.kind === 'shell') world.lobbed?.(p, o);
     },

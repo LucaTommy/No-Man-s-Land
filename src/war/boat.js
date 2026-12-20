@@ -61,7 +61,7 @@ const today = { make: 'boat', boat: true, model: 'gulf', size: [1, 1, 1], tank: 
 const sovereign = (t) => ({
   ...today, id: `sovereign_${t}`, root: 'sovereign', tail: '_sov', name: 'Sovereign', about: 'Flagship', team: t, hp: 5200, wide: 7.2, long: 57, tall: 5, road: 13, off: 13, back: 3, turn: 0.13, gain: 0.5, weight: 120, back_in: 100, stand: 520, view: [130, 640],
   draft: 2.9, bob: [1.6, 1.5], lift: 0.008, lean: 0.03, yawLag: 0.45, glide: 0.14, smoke: ['Smoke_01_sov', 'Smoke_02_sov'], radar: 'Radar',
-  vls: { n: 8, load: 26, from: [[-1.5, 6, -26], [1.5, 6, -26], [-1.5, 6, -29], [1.5, 6, -29], [-1.5, 10.6, 27], [1.5, 10.6, 27], [-1.5, 10.6, 31], [1.5, 10.6, 31]] }, mortar: { arm: 'mortar120', at: [0, 6.6, 16], bone: ['Mortar_Yaw', 'Mortar_Pitch'] },
+  vls: { n: 8, load: 26, pilot: true, from: [[-1.5, 6, -26], [1.5, 6, -26], [-1.5, 6, -29], [1.5, 6, -29], [-1.5, 10.6, 27], [1.5, 10.6, 27], [-1.5, 10.6, 31], [1.5, 10.6, 31]] }, mortar: { arm: 'mortar120', at: [0, 6.6, 16], bone: ['Mortar_Yaw', 'Mortar_Pitch'] },
   guards: [{ at: [0, 15.65, -17.2], bone: ['CiwsA_Yaw', 'CiwsA_Pitch'] }, { at: [0, 11.25, 22.5], bone: ['CiwsB_Yaw', 'CiwsB_Pitch'] }],
   seats: [{ name: 'Bridge', role: 'drive', shut: true, at: V(0, 10, -12) }, { name: 'Main gun', role: 'gun', shut: true, at: V(0, 6, -41), mount: V(0, 6.8, -42.6), arm: 'navy127', bone: ['Main_Yaw', 'Main_Pitch'], tilt: [-0.12, 0.6], reach: 8, range: 900 }],
 });
@@ -210,8 +210,8 @@ export class Boat extends Motor {
   }
   throw(s, R, w) { const from = V(...this.K.mortar.at).applyMatrix4(this.hull), dx = w.x - from.x, dz = w.z - from.z; R.shot(); this.fired = s.fired = this.M.now; this.tube_ = { yaw: wrap(Math.atan2(-dx, -dz) - this.yaw), pitch: 1.1 }; const o = this.fleet.missiles.shell(this, s, from, w, R.D, w.mode, w.mark?.K.air ? null : w.mark); this.bomb = { x: w.x, z: w.z, t: this.M.now, T: o.T }; this.heave.v -= 0.15; }
   /** One guided missile out of the next tube: straight up from a cell, aslant out of a box. */
-  spear(s, mark) {
-    const S = this.K.vls, f = S.from[(this.vls.mag - this.vls.ammo) % S.from.length], side = Math.sign(f[0]) || 1, from = V(...f).applyMatrix4(this.hull), d = V(S.tilt ? side * 0.8 : 0, 1, S.tilt ? -0.3 : 0).normalize().transformDirection(this.hull); if (from.y < WATER) from.y = WATER + 0.5; this.vls.shot(); if (mark && !locks(mark, s.team, this.pos)) mark = null; this.fleet.missiles.launch(this, s, from, d, this.vls.D, mark, this.aim, S.tilt ? 0.6 : 0.95); this.heave.v -= 0.08;
+  spear(s, mark, pilot = false) {
+    const S = this.K.vls, f = S.from[(this.vls.mag - this.vls.ammo) % S.from.length], side = Math.sign(f[0]) || 1, from = V(...f).applyMatrix4(this.hull), d = V(S.tilt ? side * 0.8 : 0, 1, S.tilt ? -0.3 : 0).normalize().transformDirection(this.hull); if (from.y < WATER) from.y = WATER + 0.5; this.vls.shot(); if (mark && !locks(mark, s.team, this.pos)) mark = null; this.heave.v -= 0.08; return this.fleet.missiles.launch(this, s, from, d, pilot ? ARMS.cruise : this.vls.D, mark, this.aim, pilot ? 0.7 : S.tilt ? 0.6 : 0.95, pilot);
   }
   /** One bomb, high: just enough powder for the distance, and the steep one of the two arcs that land on the pointer. */
   lob(s, R, T) {

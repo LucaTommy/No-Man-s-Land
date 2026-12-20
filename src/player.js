@@ -6,7 +6,7 @@ import { Guide, gripOf } from './pad.js';
 
 // Classic isometric framing: turned 45 degrees, long lens from far away so verticals stay nearly parallel.
 /** How close and how far you can scroll: a scope sees further. */
-const lensOf = (d) => (d.scope ? [27, 58] : d.melee || d.cls === 'Pistol' ? [26, 46] : [27, 50]);
+const lensOf = (d) => (d.scope ? [34, 74] : [34, 66]);
 export const PITCH = 0.87, FOV = 20; const S = Math.SQRT1_2;
 export const TO_CAM = V(Math.cos(PITCH) * S, Math.sin(PITCH), Math.cos(PITCH) * S);
 export const RIGHT = V(S, 0, -S), UPWARD = V(-S, 0, -S); const REACH = 17, GUN_Y = 1.3;

@@ -68,6 +68,8 @@ Object.assign(ARMS, {
   // The submarine's monster: one huge missile up into the sky, where it opens and nine warheads pick their own targets on the way down.
   mirv: { ...ARMS.mortar81, id: 'mirv', name: 'Leviathan', smart: true, heads: 9, spreadOut: 62, rpm: 60, mag: 1, carry: 6, load: 55, dmg: 640, blast: [13, 430], steel: 2.4, range: [120, 1500] },
   spear: { id: 'spear', name: 'Guided missiles', cls: 'Rocket', guided: true, rpm: 70, speed: 92, agile: 1.8, range: 1400, dmg: 720, air: 460, blast: [8, 320], steel: 2, crater: 'shell', heavy: true, flash: 2.4 },
+  // The one you fly yourself: slower, so you can steer it, with fuel for a quarter of a minute and a much bigger charge.
+  cruise: { id: 'cruise', name: 'Guided missile', cls: 'Rocket', guided: true, rpm: 70, speed: 62, agile: 2.2, range: 680, dmg: 1700, air: 900, blast: [16, 700], steel: 4, crater: 'shell', heavy: true, flash: 3 },
   lance: { id: 'lance', name: 'Guided missiles', cls: 'Rocket', guided: true, mag: 4, carry: 36, rpm: 55, load: 11, speed: 88, agile: 2.6, range: 800, dmg: 640, air: 420, blast: [4.5, 170], steel: 1.2, crater: 'rocket', heavy: true, flash: 1.6 },
 });
 Object.assign(RACKS, {
