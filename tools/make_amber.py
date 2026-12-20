@@ -84,9 +84,9 @@ build.append({'do': 'scatter', 'by': 'A', 'names': ['Barrel_Old', 'Barrel_Old', 
 # C, the airstrip: runway east-west, two hangars, the tower, parked wrecks, sandbags.
 house('C', -58, 296, 'Airport_Hangar', 0, s=.62, solid=[31, 11, 25]); house('C', 74, 298, 'Airport_Hangar', 0, s=.52, solid=[26, 9, 21]); house('C', 34, 294, 'Airport_Control_Tower', 0, s=.82, solid=[6.2, 24, 6.2])
 piece('C', -108, 322, 'Windsock', .4, solid=[.3, 5, .3], hp=1); piece('C', 108, 322, 'Windsock', .4, solid=[.3, 5, .3], hp=1)
-piece('C', -34, 352, 'Helicopter_Broken_Apocalypse', .8, solid=[3, 2, 7], hp=9); piece('C', 62, 330, 'Car_Truck_Tanker', 1.3, solid=[2.5, 3, 10.2], hp=2.6); piece('C', -92, 356, 'Military_Truck_Apocalypse', 2.4, solid=[2.6, 2.6, 7.6], hp=6)
+piece('C', -34, 362, 'Helicopter_Broken_Apocalypse', .8, solid=[3, 2, 7], hp=9); piece('C', 56, 320.5, 'Car_Truck_Tanker', 1.3, solid=[2.5, 3, 10.2], hp=2.6); piece('C', -92, 361, 'Military_Truck_Apocalypse', 2.4, solid=[2.6, 2.6, 7.6], hp=6)
 for i in range(18): piece('C', 112 + (i % 6) * 4.2, 274 + (i // 6) * 4, 'Solar_Panel', PI, solid=[2.7, 1.5, 1.5], hp=.5)
-build.append({'do': 'scatter', 'by': 'C', 'names': ['Sandbags_Straight', 'Barrier_Concrete', 'Crate_Supply', 'Crate_Army_A', 'Barrel_Old', 'Cargo_Shipping_white', 'Sandbags_Straight', 'Barrier_Concrete_Demaged'], 'n': 64, 'box': [-104, -24, 208, 46], 'hp': 1.5, 'gap': .9})
+build.append({'do': 'scatter', 'by': 'C', 'names': ['Sandbags_Straight', 'Barrier_Concrete', 'Crate_Supply', 'Crate_Army_A', 'Barrel_Old', 'Cargo_Shipping_white', 'Sandbags_Straight', 'Barrier_Concrete_Demaged'], 'n': 120, 'box': [-104, -24, 208, 52], 'hp': 1.5, 'gap': .9})
 
 # D, the refinery: towers and pipes, four big tanks and four small ones that go up in a chain, the flare stacks.
 house('D', 286, 266, 'Industry_Refinery', 0, s=1.5, solid=[31, 10, 20]); house('D', 246, 262, 'Silo', 0, s=1.3, solid=[5, 11, 5]); house('D', 238, 266, 'Silo', 0, s=1.3, solid=[5, 11, 5])

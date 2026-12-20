@@ -6,6 +6,7 @@ import { Arm, post } from '../war/motor.js';
 import { MAP } from '../war/maps/index.js';
 import { ERA } from '../war/era.js';
 import { CHOICES } from '../war/vote.js';
+import { onSea } from '../war/ride.js';
 import { THROWABLES } from '../combat.js';
 import { WarWorld } from '../war/world.js';
 import { Read, unpack, vec, clean } from './wire.js';
@@ -17,6 +18,9 @@ import { GRAIN, STUNTS, ACTS, STATES, LIFE, CLS } from './host.js';
 const DELAY = 0.1, turn = (a, b, k) => a + wrap(b - a) * k, SHOTS = {}; for (const D of [...ALL, ...LAUNCHERS.map((g) => g.arm), ...Object.values(ARMS), ...Object.values(RACKS)]) SHOTS[D.id] = D;
 
 /** A body that does what its owner does somewhere else. */
+/** Pointing at the sea means its surface, not the bottom: only here is there a camera to work that out. */
+const afloat = (p, cam) => (onSea(p, cam), p);
+
 export class Puppet {
   constructor(net) { this.net = net; this.s = this.f = null; this.sees = false; this.foe = null; }
   start(s, f) { this.s = s; this.f = f; this.act = this.stunt = 0; this.new = true; }
@@ -96,7 +100,7 @@ export class Visitor {
       if (n.ride < 255 || n.state !== 'alive') continue; n.yaw = r.i16(5000); n.vx = r.i8(12); n.vz = r.i8(12); if (d & 16) { n.ax = r.i16(GRAIN); n.ay = r.i16(100); n.az = r.i16(GRAIN); n.gun = r.u8(); } else { n.ax = n.x - Math.sin(n.yaw) * 12; n.az = n.z - Math.cos(n.yaw) * 12; n.ay = null; }
     }
     for (const v of this.W.cars) {
-      const b = r.u8(), n = { state: STATES[b & 3], up: !!(b & 4), roll_: !!(b & 8), seen: [!!(b & 16), !!(b & 32)], here: !!(b & 64) }; S.cars.push(n); if (v.K.chute && !n.here) continue; n.t = r.u8(); if (!n.here) continue;
+      const b = r.u8(), n = { state: STATES[b & 3], up: !!(b & 4), roll_: !!(b & 8), seen: [!!(b & 16), !!(b & 32)], here: !!(b & 64), gear: !!(b & 128) }; S.cars.push(n); if (v.K.chute && !n.here) continue; n.t = r.u8(); if (!n.here) continue;
       n.x = r.i16(GRAIN); n.y = r.i16(100); n.z = r.i16(GRAIN); for (const k of ['yaw', 'pitch', 'roll', 'ty', 'tp']) n[k] = r.i16(5000); n.v = r.i16(100); n.spin = r.i16(1000); n.vy = r.i8(3); n.hp = r.u8() / 255; n.mx = r.i8(100); n.mz = r.i8(100); n.gas = r.i8(); n.mounts = v.mounts.map(() => [r.i16(5000), r.i16(5000), r.i8(127), r.i8(127), r.i8(127)]);
     }
     const b = {}; b.life = r.u8(); const f = r.u8(); Object.assign(b, { state: LIFE[f & 3], out: !!(f & 4), revived: !!(f & 8), busy: !!(f & 16), hp: r.f32(), pos: [r.f32(), r.f32(), r.f32()], yaw: r.f32(), t: r.u8(), helper: r.u8(), frag: r.u8(), smoke: r.u8(), gear: r.u8(), guns: [] }); for (let n = r.u8(); n > 0; n--) b.guns.push([r.u16(), r.u16()]); S.me = b; return S;
@@ -132,7 +136,7 @@ export class Visitor {
       const n = b.cars[i], o = a.cars[i], K = v.K, was = v.state; v.seen[0] = n.seen[0] ? this.match.now : -99; v.seen[1] = n.seen[1] ? this.match.now : -99; if (K.chute) { if (n.here && !v.up) v.t = 0; v.up = n.here; if (!n.here) return; }
       if (!K.chute && n.state !== was) { if (n.state === 'ready') v.arrive(); else if (n.state === 'gone') v.go(); else { v.state = n.state; v.t = 0; if (this.began) { const on = this.fleet.on; if (K.air && !K.still) { if (n.state === 'fall') on.down(v, null, null, false); else on.crash(v); } else on.wreck(v, null, null, false); } else if (n.state === 'wreck') this.garage.of(v)?.blow(); } v.state = n.state; }
       if (n.t !== undefined && Math.abs(v.t - n.t) > 1.2) v.t = n.t; else v.t += dt * (n.state === 'gone' ? -1 : 1); v.idle = v.side === null ? 9 : 0; if (!n.here) { v.up = false; if (K.air && n.state === 'ready') v.pos.y = 400; return; }
-      const near = o.here && Math.hypot(o.x - n.x, o.z - n.z) < 12, L = (q) => (near ? lerp(o[q], n[q], k) : n[q]), T = (q) => (near ? turn(o[q], n[q], k) : n[q]); if (K.air && !K.chute) v.up = n.up; v.pos.set(L('x'), L('y'), L('z')); if (K.heli) { const on = v.up && n.state === 'ready' && Math.abs(n.vy) < 0.3 && v.high < 2.6; if (on !== !!v.down) v.stand(on); } v.yaw = T('yaw'); v.pitch = T('pitch'); v.roll = T('roll'); v.ty = T('ty'); v.tp = T('tp'); v.v = L('v'); v.spin = L('spin'); v.vy = L('vy'); v.trick = n.roll_ ? 0.5 : 0; v.hp = n.hp * K.hp;
+      const near = o.here && Math.hypot(o.x - n.x, o.z - n.z) < 12, L = (q) => (near ? lerp(o[q], n[q], k) : n[q]), T = (q) => (near ? turn(o[q], n[q], k) : n[q]); if (K.air && !K.chute) v.up = n.up; v.pos.set(L('x'), L('y'), L('z')); if (K.heli) { const on = v.up && n.state === 'ready' && Math.abs(n.vy) < 0.3 && v.high < 2.6; if (on !== !!v.down) v.stand(on); } if (v.K.jet) { v.gear = n.gear; const on = !!v.stand && n.gear && n.state === 'ready' && n.up && Math.abs(n.vy) < 0.3 && v.high < K.feet + 0.35; if (v.stand && on !== !!v.down) v.stand(on); } v.yaw = T('yaw'); v.pitch = T('pitch'); v.roll = T('roll'); v.ty = T('ty'); v.tp = T('tp'); v.v = L('v'); v.spin = L('spin'); v.vy = L('vy'); v.trick = n.roll_ ? 0.5 : 0; v.hp = n.hp * K.hp;
       v.vel.set(-Math.sin(v.yaw) * v.v, K.air ? v.vy : 0, -Math.cos(v.yaw) * v.v); v.went += Math.abs(v.v) * dt; const own = v === this.me?.ride && this.me.seat === 0; if (!own) { v.I.mx = n.mx; v.I.mz = n.mz; v.I.gas = n.gas; } n.mounts.forEach((m, j) => { const w = v.mounts[j], p = near ? o.mounts[j] : m; if (w.yaw !== undefined) { w.yaw = turn(p[0], m[0], k); w.pitch = lerp(p[1], m[1], k); } w.d.set(lerp(p[2], m[2], k), lerp(p[3], m[3], k), lerp(p[4], m[4], k)).normalize(); w.kick = Math.max(0, (w.kick || 0) - dt * 14); });
       for (const s of [v.rock, v.sway, v.slide]) s.update(dt); v.place(); K.seats.forEach((S, j) => { const w = v.mounts[j]; if (j || K.seats[0].role !== 'drive') (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(S.turret ? v.top : v.hull); });
     }); this.began = true;
@@ -152,7 +156,7 @@ export class Visitor {
   // --- what you do ----------------------------------------------------------------------------------------------------------------------
   point(playing = true) {
     const { war } = this, h = war.hands, s = this.me, f = war.f, I = war.input, p3 = (p) => [p.x, p.y, p.z].map((v) => Math.round(v * 1000) / 1000), e = h.target, v = e ? null : h.mark, on = e || v; const walk = s.f && !s.ride && !f.dead;
-    this.say_ = { k: 'i', n: ++this.n, life: this.life, keys: [...I.keys].filter((c) => !['Tab', 'KeyM', 'KeyN', 'KeyP', 'KeyY', 'KeyT', 'KeyX'].includes(c)), fire: playing && h.shoot ? 1 : 0, aim: playing && h.aimed ? 1 : 0, auto: I.pad ? 1 : 0, at: p3(h.cursor), ground: p3(h.ground), sky: s.ride?.K.air ? p3(h.sky) : null, see: e ? this.W.men.indexOf(e) : -1, mark: v ? this.W.cars.indexOf(v) : -1, off: on ? p3(h.cursor.clone().sub(on.pos)) : null, pos: walk ? [f.pos.x, f.pos.z].map((q) => Math.round(q * 1000) / 1000) : null, vel: walk ? [f.vel.x, f.vel.z].map((q) => Math.round(q * 100) / 100) : null, view: h.view ? [h.view.x, h.view.z].map(Math.round) : null, far: Math.round(h.off || 60), asp: +(war.W / war.H).toFixed(2) };
+    this.say_ = { k: 'i', n: ++this.n, life: this.life, keys: [...I.keys].filter((c) => !['Tab', 'KeyM', 'KeyN', 'KeyP', 'KeyY', 'KeyT', 'KeyX'].includes(c)), fire: playing && h.shoot ? 1 : 0, aim: playing && h.aimed ? 1 : 0, auto: I.pad ? 1 : 0, at: p3(s.ride && !v ? afloat(h.cursor.clone(), h.camera) : h.cursor), ground: p3(h.ground), sky: s.ride?.K.air ? p3(h.sky) : null, see: e ? this.W.men.indexOf(e) : -1, mark: v ? this.W.cars.indexOf(v) : -1, off: on ? p3(h.cursor.clone().sub(on.pos)) : null, pos: walk ? [f.pos.x, f.pos.z].map((q) => Math.round(q * 1000) / 1000) : null, vel: walk ? [f.vel.x, f.vel.z].map((q) => Math.round(q * 100) / 100) : null, view: h.view ? [h.view.x, h.view.z].map(Math.round) : null, far: Math.round(h.off || 60), asp: +(war.W / war.H).toFixed(2) };
     this.pipe.send(this.say_, false);
   }
   /** What you pressed goes at once, what you hold thirty times a second. */

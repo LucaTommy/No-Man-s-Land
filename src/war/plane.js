@@ -37,13 +37,13 @@ Object.assign(KINDS, {
 });
 const CHUTE = { id: 'chute', model: 'Chute', name: 'Parachute', team: -1, air: true, chute: true, hp: 1e9, wide: 0.3, long: 0.3, tall: 1.2, face: [1, 1, 1], seats: [{ name: 'Parachute', role: 'ride', sit: true, at: V(0, 0, 0), tilt: [-0.95, 0.6] }] };
 // Today's: a jet and an attack helicopter for each army (the helicopter in Iron Pact paint for them). flares: G throws them.
-const JET = { air: true, jet: true, job: 'fighter', about: 'Jet fighter', cruise: 52, fast: 72, slow: 34, turn: 1.6, agile: 5.5, bank: 1.2, high: 32, low: 15, climb: 18, dive: 30, back_in: 50, guns: 'gau25', load: RACKS.aam, flares: true };
+const JET = { air: true, jet: true, job: 'fighter', about: 'Jet fighter', cruise: 52, fast: 72, slow: 34, turn: 1.6, agile: 5.5, bank: 1.2, high: 32, low: 15, climb: 18, dive: 30, back_in: 50, guns: 'gau25', load: RACKS.aam, flares: true, weight: 14, feet: 2 };
 const HELI = { model: 'Hornet', name: 'Hornet', air: true, heli: true, job: 'attack', about: 'Attack helicopter', hp: 480, wide: 1.1, long: 6.9, span: 3, fast: 24, cruise: 24, slow: 10, turn: 1.5, agile: 3.5, bank: 0.5, high: 17, low: 8, climb: 7, dive: 9, back_in: 55,
   guns: 'chin30', swing: 1.1, muzzles: [V(0, -1.25, -5)], load: RACKS.hydra, racks: [V(-2.3, -0.6, -1.6), V(2.3, -0.6, -1.6)], engines: [V(-0.7, 0.9, 0.4), V(0.7, 0.9, 0.4)], rotor: V(0, 1.67, -1.99), blade: 6.87, flares: true,
   seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, -2.6) }, { name: 'Gunner', role: 'ride', shut: true, at: V(0, 0.2, -3.8) }] };
 Object.assign(KINDS, {
   krait: { ...JET, id: 'krait', model: 'Krait', name: 'Krait', team: 0, hp: 420, wide: 1, long: 6, span: 4.15, muzzles: [V(0.6, 0.2, -3.6)], racks: [V(-2.6, -0.4, 0.4), V(2.6, -0.4, 0.4)], engines: [V(-0.6, 0, 6)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.4, -2.5) }] },
-  viper: { ...JET, id: 'viper', model: 'Viper', name: 'Viper', team: 1, hp: 450, wide: 1.1, long: 7.5, span: 5.25, muzzles: [V(-0.6, 0.3, -4)], racks: [V(-3, -0.6, 0), V(3, -0.6, 0)], engines: [V(0, 0, 7.2)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.5, -3.2) }] },
+  viper: { ...JET, id: 'viper', model: 'Viper', name: 'Viper', team: 1, feet: 2.5, hp: 450, wide: 1.1, long: 7.5, span: 5.25, muzzles: [V(-0.6, 0.3, -4)], racks: [V(-3, -0.6, 0), V(3, -0.6, 0)], engines: [V(0, 0, 7.2)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.5, -3.2) }] },
   hornet_0: { ...HELI, id: 'hornet_0', team: 0, dye: [0.1, 0.1, 0.095] }, hornet_1: { ...HELI, id: 'hornet_1', team: 1 },
   wraith: { ...JET, id: 'wraith', model: 'Wraith', name: 'Wraith', about: 'Stealth attack jet', job: 'attack', team: 0, hp: 470, wide: 1.6, long: 6.3, span: 6.5, cruise: 48, fast: 66, turn: 1.4, agile: 4.6, muzzles: [V(0, -0.3, -4)], racks: [V(-1.5, -0.6, 0), V(1.5, -0.6, 0)], engines: [V(0, 0.2, 5.8)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.5, -2.5) }] },
   falcon: { ...JET, id: 'falcon', model: 'Falcon', name: 'Falcon', about: 'Strike jet', job: 'attack', team: 1, hp: 460, wide: 1.1, long: 8, span: 6.3, cruise: 48, fast: 68, turn: 1.45, agile: 4.8, muzzles: [V(-0.8, 0.5, -5)], racks: [V(-4, -0.6, 0.5), V(4, -0.6, 0.5)], engines: [V(0, 0, 7.8)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.6, -3.5) }] },
@@ -55,7 +55,7 @@ Object.assign(KINDS, { wasp_1: { ...KINDS.wasp_0, id: 'wasp_1', team: 1 } });
 // Reaper, a heavy helicopter whose missiles find tanks and ships by themselves.
 if (MAP.desert) for (const k of ['krait', 'viper']) Object.assign(KINDS[k], { bomb: RACKS.gbu, about: 'Jet with bombs' });
 for (const t of [0, 1]) Object.assign(KINDS, {
-  [`shade_${t}`]: { ...JET, id: `shade_${t}`, model: 'Shade', name: 'Shade', about: 'Stealth bomber', job: 'bomber', stealth: true, team: t, hp: 620, wide: 2, long: 3, span: 7.7, cruise: 40, fast: 54, slow: 28, turn: 1, agile: 3.4, bank: 0.8, high: 33, low: 18, climb: 12, dive: 18, back_in: 70, view: [190, 620], nozzle: 0.4, muzzles: [V(-1, -0.3, -2.6), V(1, -0.3, -2.6)], load: RACKS.carpet, engines: [V(-1.5, 0.15, 1.6), V(1.5, 0.15, 1.6)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, -1.5) }] },
+  [`shade_${t}`]: { ...JET, id: `shade_${t}`, model: 'Shade', name: 'Shade', about: 'Stealth bomber', job: 'bomber', stealth: true, team: t, feet: 1.5, hp: 620, wide: 2, long: 3, span: 7.7, cruise: 40, fast: 54, slow: 28, turn: 1, agile: 3.4, bank: 0.8, high: 33, low: 18, climb: 12, dive: 18, back_in: 70, view: [190, 620], nozzle: 0.4, muzzles: [V(-1, -0.3, -2.6), V(1, -0.3, -2.6)], load: RACKS.carpet, engines: [V(-1.5, 0.15, 1.6), V(1.5, 0.15, 1.6)], seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.3, -1.5) }] },
   [`reaper_${t}`]: { ...HELI, id: `reaper_${t}`, model: 'Reaper', name: 'Reaper', about: 'Heavy attack helicopter', team: t, dye: t ? null : [0.1, 0.1, 0.095], hp: 620, long: 7.6, span: 2.6, fast: 23, cruise: 23, turn: 1.35, agile: 3, high: 18, muzzles: [V(0, -1.5, -6.2)], load: RACKS.pike, racks: [V(-2, -0.5, -0.8), V(2, -0.5, -0.8)], engines: [V(-0.8, 0.7, 0.6), V(0.8, 0.7, 0.6)], rotor: V(0.08, 0.8, -1.47), blade: 6.4, seats: [{ name: 'Pilot', role: 'drive', shut: true, at: V(0, 0.2, -3) }, { name: 'Gunner', role: 'ride', shut: true, at: V(0, 0.1, -4.6) }] },
 });
 const SQUADRON = MAP.squadron || (MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 'falcon', 'hornet_1', 'wasp_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']]);
@@ -64,6 +64,7 @@ const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THRE
 /** Bombs, rockets, heavy shells: so many on board, and some time after the last one the racks are full again. */
 /** The highest roof under a point, within `pad` metres of a wall. Trees and fences don't count: an aircraft goes through those. */
 const CITY = !!MAP.city, LONG = [...Array(20)].map((_, i) => i * 0.23);          // over a city of skyscrapers a jet looks four seconds ahead and pulls up hard
+const STRIP = MAP.desert?.runway || null;                                // where jets can land: a runway along x, or nothing on this map
 const FEET = 1.94;                                                    // from the middle of a helicopter down to its wheels
 const LIFT = 26;                                                      // how fast a helicopter climbs over a tower
 function roof(S, x, z, pad) {
@@ -126,13 +127,17 @@ export class Plane extends Motor {
   survey() {
     const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), S = this.map.solids; let g = -9, t = -9; const ahead = Math.max(this.K.heli ? 16 : 30, Math.abs(this.v || 0)); for (const k of CITY && !this.K.heli ? LONG : [0, 0.45, 1, 1.7, 2.5]) { const d = k * ahead, x = clamp(p.x + fx * d, 2 - HX, HX - 2), z = clamp(p.z + fz * d, 2 - HZ, HZ - 2); g = Math.max(g, terrain.base(x, z) - d * 0.03); for (const q of S.near(x, z, 7)) if (!q.vehicle && q.h > 5) t = Math.max(t, q.y + q.h); } this.ground = g; this.tops = CITY ? Math.max(t, (this.tops ?? -9) - 1.1) : t;
   }
+  /** Metres a second for what the pilot does with the throttle, the height to fly at, and how close the land may come. */
+  pace(I) { const K = this.K; return I.gas > 0 ? K.fast : I.gas < 0 ? K.slow : K.cruise; }
+  level(I, dip) { const K = this.K; return Math.max((this.ground ?? 0) + (I.low ? K.low : K.high - dip) + this.lane, (this.tops ?? -9) + 3.5); }
+  get least() { return 3.5; }
   fly(dt) {
     const K = this.K, I = this.I, p = this.pos, hurt = this.health < 0.25 ? 0.85 : 1; if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
     let way = I.way ?? this.yaw, wheel = I.wheel || 0; const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), ox = Math.abs(p.x) > HX - 45 ? Math.sign(p.x) * fx : 0, oz = Math.abs(p.z) > HZ - 45 ? Math.sign(p.z) * fz : 0; if (ox > 0 || oz > 0) this.home_ = 1.1; this.home_ = (this.home_ || 0) - dt; this.edge = this.home_ > 0; if (this.edge) { way = Math.atan2(p.x, p.z); wheel = 0; }      // the battle is the other way
-    const turn = wheel ? wheel * 1.1 : clamp(wrap(way - this.yaw) * 2.6, -1, 1); this.spin = damp(this.spin, turn * K.turn * hurt, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); const hard = Math.abs(this.spin) / K.turn, top = (I.gas > 0 ? K.fast : I.gas < 0 ? K.slow : K.cruise) * hurt;
+    const turn = wheel ? wheel * 1.1 : clamp(wrap(way - this.yaw) * 2.6, -1, 1); this.spin = damp(this.spin, turn * K.turn * hurt, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); const hard = Math.abs(this.spin) / K.turn, top = this.pace(I) * hurt;
     this.v = damp(this.v, top * (1 - 0.16 * hard), 0.9, dt) - clamp(this.vy, -30, 20) * 0.28 * dt;
-    const dip = this.dip > 0 ? 5 : 0, want = Math.max((this.ground ?? 0) + (I.low ? K.low : K.high - dip) + this.lane, (this.tops ?? -9) + 3.5); this.floor = damp(this.floor, want, 5, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.5, -K.dive, K.climb * (CITY ? 2 : 1)), 3.4, dt); this.dip = (this.dip || 0) - dt;
-    p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y = Math.max(p.y + this.vy * dt, terrain.at(p.x, p.z) + 3.5); this.vel.set(fx * this.v, this.vy, fz * this.v); this.went += this.v * dt;
+    const dip = this.dip > 0 ? 5 : 0, want = this.level(I, dip); this.floor = damp(this.floor, want, 5, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.5, -K.dive, K.climb * (CITY ? 2 : 1)), 3.4, dt); this.dip = (this.dip || 0) - dt;
+    p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y = Math.max(p.y + this.vy * dt, terrain.at(p.x, p.z) + this.least); this.vel.set(fx * this.v, this.vy, fz * this.v); this.went += this.v * dt;
     const wob = Math.sin(this.M.now * 1.3 + this.i * 2) * 0.025; if (this.trick > 0) this.trick = Math.max(0, this.trick - dt / 0.8); const t = this.trick, flip = t > 0 ? (1 - t * t * (3 - 2 * t)) * Math.PI * 2 * this.side_ : 0; this.lean = damp(this.lean || 0, clamp(this.spin / K.turn, -1.1, 1.1) * K.bank + wob, 6, dt); this.roll = this.lean + flip;
     this.pitch = damp(this.pitch, Math.atan2(this.vy, this.v) * 1.05 + hard * 0.06 - (dip ? 0.12 : 0), 5, dt); this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
   }
@@ -189,16 +194,8 @@ export class Plane extends Motor {
   }
 }
 
-/** A helicopter: it hangs in the air, goes any way you push it and turns to the pointer. It rises from its own headquarters. */
-export class Heli extends Plane {
-  constructor(fleet, K, i) { super(fleet, K, i); this.brain = new Rotor(this); }
-  get far() { return this.M.away(this.pos) > 170; }
-  launch() {
-    const B = BASES[this.home], e = -Math.sign(B.x), p = this.pos; p.set(B.x + e * rand(18, 34), 0, B.z + rand(-30, 30)); p.y = terrain.base(p.x, p.z) + 2.5; this.yaw = Math.atan2(-e, 0); this.v = this.vy = 0; this.vel.set(0, 0, 0); this.up = true; this.floor = p.y; this.look_ = 0;
-    this.pitch = this.roll = this.spin = this.lean = this.trick = this.dip = 0; this.safe = this.M.now + 4; this.place();
-  }
-  // --- on the ground ---------------------------------------------------------------------------------------------------------------
-  // down: it stands on its wheels. spot: the place it is settling onto. Empty, it waits there for anybody of its own army.
+/** What can stand on the ground. down: it stands on its wheels. Empty, it waits there for anybody of its own army. `touch(dt)` is what it does down there. */
+class Lander extends Plane {
   get side() { for (const s of this.crew) if (s) return s.team; return this.down ? this.home : null; }
   get empty() { return !this.crew.some(Boolean); }
   arrive() { this.stand(false); this.spot = null; super.arrive(); }
@@ -210,6 +207,73 @@ export class Heli extends Plane {
   out(s) { if (this.down) Motor.prototype.out.call(this, s); else super.out(s); }
   hurtFor(s) { return this.live && this.down && this.hp < this.K.hp && s.team === this.home; }
   wreck(by, cause) { if (this.live) { this.stand(false); this.spot = null; } super.wreck(by, cause); }
+  /** Standing without anybody in it: the crew is gone, the machine is not. */
+  update(dt) {
+    if (this.live && this.up && this.down && this.empty) { this.t += dt; this.touch(dt); this.place(); this.I.fire = this.I.mg = this.I.drop = false; this.fixing = false; return; }
+    super.update(dt); if (this.live && this.down && this.hp < this.K.hp && this.M.now - this.hot > 6) this.mend(this.K.hp * 0.02 * dt);
+  }
+}
+
+/** A jet on a map with a runway. L puts the wheels out: it flies slowly and, lined up with the tarmac, comes down by itself. On the ground W is
+ *  the throttle, S the brakes, and the nose follows the pointer. Fast enough it lifts off again. Off the tarmac at speed it breaks up. */
+const FLOAT = 42, LIFTOFF = 33, SAND = 17;      // metres a second: too fast to settle, enough to fly, too fast for the sand
+export class Jet extends Lander {
+  arrive() { this.gear = false; this.legs = 0; this.served = 0; super.arrive(); }
+  launch() { this.gear = false; super.launch(); }
+  room(s) { return (!this.down || s.human) && super.room(s); }
+  /** Lost on the ground it has nowhere to fall: it goes up where it stands. */
+  wreck(by, cause) { const low = this.live && this.down; super.wreck(by, cause); if (low) { this.jump = []; this.pos.y = this.under(this.pos) + 0.5; this.crash(); } }
+  get least() { return this.gear || this.M.now - (this.offT ?? -9) < 4 ? this.K.feet : 3.5; }
+  get paved() { const p = this.pos; return Math.abs(p.x - STRIP.x) < STRIP.len / 2 + 3 && Math.abs(p.z - STRIP.z) < STRIP.w / 2 + 1; }
+  /** The way in. e: which way along the runway. along: metres past its near end, less than nothing before it. side: beside the middle. off: how crooked. `lined`: good enough to come down. */
+  glide() {
+    const p = this.pos, half = STRIP.len / 2, dx = p.x - STRIP.x, fx = -Math.sin(this.yaw); let e = dx < 0 ? 1 : -1; if (Math.abs(dx) < half + 260 && Math.abs(fx) > 0.75) e = fx > 0 ? 1 : -1;
+    const G = (this.way_ ||= {}), along = dx * e + half, side = p.z - STRIP.z, off = wrap(this.yaw + (e * Math.PI) / 2); G.e = e; G.along = along; G.side = side; G.off = off; G.lined = Math.abs(off) < 0.5 && along > -300 && along < STRIP.len - 50 && Math.abs(side) < STRIP.w * 0.42 + Math.max(0, -along) * 0.22; G.over = along > 0 && along < STRIP.len && Math.abs(side) < STRIP.w / 2 - 1; return G;
+  }
+  pace(I) { return this.gear ? (I.gas > 0 ? this.K.cruise : I.gas < 0 ? 27 : 35) : super.pace(I); }
+  level(I, dip) {
+    if (!this.gear) return super.level(I, dip); const G = this.way_, g = this.ground ?? 0, K = this.K, clear = (this.tops ?? -9) + 3.5; if (!G?.lined) return Math.max(g + K.low + 3, clear);
+    const y = terrain.at(clamp(this.pos.x, STRIP.x - STRIP.len / 2, STRIP.x + STRIP.len / 2), STRIP.z) + K.feet + (G.over ? (this.v > FLOAT ? 1.6 : -0.4) : 1 + Math.max(0, -G.along - 14) * 0.13); return G.along < -80 ? Math.max(Math.min(y, g + K.low + 3), clear) : y;
+  }
+  /** L. Returns what happened. */
+  land() { if (this.down) return 'roll'; this.gear = !this.gear; return this.gear ? 'gear' : 'stop'; }
+  fly(dt) {
+    if (this.down) return this.touch(dt); if (this.gear && !this.human) this.gear = false;
+    if (this.gear) {
+      const I = this.I, p = this.pos, G = this.glide(); if (G.lined) { const way = Math.atan2(-(G.e * 55), -(STRIP.z - p.z)), d = wrap((I.way ?? this.yaw) - way); if (!I.wheel && Math.abs(d) < 0.6) I.way = way + d * 0.25; }      // the last bit of steering helps you
+      super.fly(dt); this.glide(); if (G.over && G.lined && this.v <= FLOAT && p.y - terrain.at(p.x, p.z) < this.K.feet + 0.1) { this.stand(true); this.served = 0; this.vy = 0; this.rock.v -= 0.9; this.fleet.on.touch?.(this); } return;
+    }
+    super.fly(dt);
+  }
+  /** Rolling and standing. */
+  touch(dt) {
+    const p = this.pos, I = this.I, K = this.K, s = this.driver, gas = s?.alive ? I.gas : -1, paved = this.paved, was = this.v; this.gear = true; this.edge = false;
+    const acc = !paved && was > 9 ? -13 : gas > 0 ? (paved || was < 8 ? 10 : 0) : gas < 0 ? -12 : -(2.5 + was * 0.07); this.v = Math.max(0, was + acc * dt); if (!paved && this.v > SAND) { this.wreck(this.by || null, { id: K.id, crash: true }); return; }
+    const turn = !s ? 0 : I.wheel ? I.wheel : clamp(wrap((I.way ?? this.yaw) - this.yaw) * 2, -1, 1), v = this.v; this.spin = damp(this.spin, turn * Math.min(0.95, v / 4, 10 / Math.max(1, v)), 6, dt); this.yaw = wrap(this.yaw + this.spin * dt);
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), x = p.x, z = p.z; p.x = clamp(x + (fx * v + this.slip.x) * dt, 12 - HX, HX - 12); p.z = clamp(z + (fz * v + this.slip.z) * dt, 12 - HZ, HZ - 12); this.slip.multiplyScalar(Math.exp(-4 * dt)); if (terrain.at(p.x, p.z) < WATER + 0.1) { p.x = x; p.z = z; this.v = 0; } this.went += v * dt; this.vel.set(fx * this.v, 0, fz * this.v);
+    if (gas > 0 && v > LIFTOFF) { this.stand(false); this.gear = false; this.offT = this.M.now; this.floor = p.y; this.vy = 3; this.look_ = 0; this.safe = Math.max(this.safe, this.M.now + 1.5); this.fleet.on.off?.(this); return; }
+    if (v > 0.2) { const q = this.v; Motor.prototype.bump.call(this, dt); if (!this.live) return; if (q > 14 && 1 - this.v / q > 4 * dt) { this.wreck(this.by || null, { id: K.id, crash: true }); return; } }      // into something solid at speed
+    const g = (d, w) => terrain.at(p.x + fx * d - fz * w, p.z + fz * d + fx * w), k = 1 - Math.exp(-9 * dt); p.y += (Math.max((g(3, 0) + g(-2, 1.2) + g(-2, -1.2)) / 3, g(0, 0) - 0.3) + K.feet - p.y) * (1 - Math.exp(-14 * dt)); this.vy = 0; this.floor = p.y;
+    this.pitch += (Math.atan2(g(3, 0) - g(-3, 0), 6) + (gas > 0 ? clamp01((v - 24) / 9) * 0.1 : 0) - this.pitch) * k; this.lean = damp(this.lean || 0, Math.atan2(g(0, 1.5) - g(0, -1.5), 3), 8, dt); this.roll = this.lean; this.rock.v -= acc * 0.004 * dt * 9; this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
+    // Standing on the tarmac it is made ready again: repairs, bombs, shells.
+    if (paved && v < 1 && s) { if (this.hp < K.hp && this.M.now - this.hot > 3) { this.mend(K.hp * 0.06 * dt); this.fixing = true; } if ((this.served += dt) > 3.5) { this.served = -8; this.stock(); this.fleet.on.stock?.(this); } } else if (v > 3) this.served = 0;
+  }
+  bump() { return this.down ? false : super.bump(); }
+  arm(dt) { if (this.down) this.I.mg = this.I.drop = this.I.flare = false; super.arm(dt); }
+  /** For the pilot: the point to fly to and what is wrong. */
+  get advice() { const G = this.glide(); return { x: STRIP.x - G.e * STRIP.len / 2, z: STRIP.z, e: G.e, good: G.lined && this.v <= FLOAT, say: !G.lined ? 'Line up' : this.v > FLOAT ? 'Too fast, hold S' : G.over ? 'Touching down' : 'Good, keep straight' }; }
+}
+
+/** A helicopter: it hangs in the air, goes any way you push it and turns to the pointer. It rises from its own headquarters. */
+export class Heli extends Lander {
+  constructor(fleet, K, i) { super(fleet, K, i); this.brain = new Rotor(this); }
+  get far() { return this.M.away(this.pos) > 170; }
+  launch() {
+    const B = BASES[this.home], e = -Math.sign(B.x), p = this.pos; p.set(B.x + e * rand(18, 34), 0, B.z + rand(-30, 30)); p.y = terrain.base(p.x, p.z) + 2.5; this.yaw = Math.atan2(-e, 0); this.v = this.vy = 0; this.vel.set(0, 0, 0); this.up = true; this.floor = p.y; this.look_ = 0;
+    this.pitch = this.roll = this.spin = this.lean = this.trick = this.dip = 0; this.safe = this.M.now + 4; this.place();
+  }
+  // --- on the ground ---------------------------------------------------------------------------------------------------------------
+  // spot: the place it is settling onto.
   /** Flat, dry and with room for the blades: the nearest place like that, or null. */
   place_() {
     const S = this.map.solids, P = this.pos, ok = (x, z, wide) => { if (Math.abs(x) > HX - 14 || Math.abs(z) > HZ - 14) return null; let lo = 1e9, hi = -1e9; for (const [a, b] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 4], [0, -4]]) { const y = terrain.at(x + a, z + b); lo = Math.min(lo, y); hi = Math.max(hi, y); } if (lo < WATER + 0.15 || hi - lo > 1.1) return null; for (const q of S.near(x, z, 9)) { if (q.vehicle === this) continue; const dx = x - q.x, dz = z - q.z; if (Math.hypot(Math.max(0, Math.abs(dx * q.c - dz * q.s) - q.hw), Math.max(0, Math.abs(dx * q.s + dz * q.c) - q.hd)) < (q.h > 1.6 ? wide : 3.4)) return null; } return { x, z, y: hi }; };
@@ -229,11 +293,6 @@ export class Heli extends Plane {
     const want = over ? Math.max(Math.min(p.y, (this.ground ?? 0) + this.K.high), y + 6, (this.tops ?? -9) + 4) : y; this.vy = damp(this.vy, clamp((want - p.y) * 1.3, -6.5, this.K.climb), 4, dt); v.y = this.vy; this.floor = p.y; p.x += v.x * dt; p.z += v.z * dt; p.y = Math.max(y, p.y + this.vy * dt); this.spin = damp(this.spin, 0, 4, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.went += l * dt;
     const X = Math.sin(this.yaw), Z = Math.cos(this.yaw), near = clamp01(1 - (p.y - y) / 5), g = (a_, b_) => terrain.at(p.x + a_ * Z + b_ * X, p.z - a_ * X + b_ * Z), fwd = -v.x * X - v.z * Z; this.v = fwd; this.pitch = damp(this.pitch, near ? Math.atan2(g(0, -3) - g(0, 3), 6) * near : clamp(-fwd * 0.016, -0.2, 0.2), 4, dt); this.lean = damp(this.lean || 0, Math.atan2(g(1.3, 0) - g(-1.3, 0), 2.6) * near, 4, dt); this.roll = this.lean;
     if (!over && p.y - y < 0.07) { this.spot = null; this.stand(true); this.vy = 0; v.set(0, 0, 0); this.fleet.on.touch?.(this); }
-  }
-  /** Standing without anybody in it: the crew is gone, the machine is not. */
-  update(dt) {
-    if (this.live && this.up && this.down && this.empty) { this.t += dt; this.touch(dt); this.place(); this.I.fire = this.I.mg = this.I.drop = false; this.fixing = false; return; }
-    super.update(dt); if (this.live && this.down && this.hp < this.K.hp && this.M.now - this.hot > 6) this.mend(this.K.hp * 0.02 * dt);
   }
   fly(dt) {
     if (this.spot && !this.driver) this.spot = null; if (this.down || this.spot) return this.touch(dt);
@@ -305,7 +364,7 @@ export class Chute extends Motor {
 
 /** What the sky adds to the fleet: the squadrons, the guns on the ground, and parachutes for everyone. */
 export function sky(fleet) {
-  const F = fleet.map.field, M0 = fleet.match, list = SQUADRON.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (KINDS[k].heli ? Heli : Plane)(fleet, KINDS[k], i))), spots = [], put = (id, x, z, team, n) => { const o = F.roomy(x, z, F.wide.tank); let best = null, bs = 1e9; for (let d = 0; d < 26 && !best; d += 2) for (let q = 0; q < 6.28; q += 0.7) { const X = o.x + Math.cos(q) * d, Z = o.z + Math.sin(q) * d, r = fleet.map.road(X, Z); if (r < 2.6 || !F.walkable(X, Z) || !fleet.clearing(X, Z, 2.1) || spots.some((s) => Math.hypot(s.x - X, s.z - Z) < 14)) continue; const s = d + r * 0.2; if (s < bs) { bs = s; best = { x: X, z: Z }; } } best ||= o; spots.push(best); list.push(new Nest(fleet, KINDS[id], n, { ...best, yaw: Math.atan2(best.x, best.z) }, team)); };
+  const F = fleet.map.field, M0 = fleet.match, list = SQUADRON.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (KINDS[k].heli ? Heli : KINDS[k].jet && STRIP ? Jet : Plane)(fleet, KINDS[k], i))), spots = [], put = (id, x, z, team, n) => { const o = F.roomy(x, z, F.wide.tank); let best = null, bs = 1e9; for (let d = 0; d < 26 && !best; d += 2) for (let q = 0; q < 6.28; q += 0.7) { const X = o.x + Math.cos(q) * d, Z = o.z + Math.sin(q) * d, r = fleet.map.road(X, Z); if (r < 2.6 || !F.walkable(X, Z) || !fleet.clearing(X, Z, 2.1) || spots.some((s) => Math.hypot(s.x - X, s.z - Z) < 14)) continue; const s = d + r * 0.2; if (s < bs) { bs = s; best = { x: X, z: Z }; } } best ||= o; spots.push(best); list.push(new Nest(fleet, KINDS[id], n, { ...best, yaw: Math.atan2(best.x, best.z) }, team)); };
   for (const t of [0, 1]) { const B = BASES[t], e = -Math.sign(B.x), id = t ? 'bofors' : 'flak'; put(id, B.x + e * 46, B.z - 34, t, 0); put(id, B.x + e * 40, B.z + 40, t, 1); } M0.flags.forEach((f, i) => !f.afloat && put(i % 2 ? 'bofors' : 'flak', f.x + (i % 2 ? 19 : -19), f.z + (i % 3 ? 15 : -15), -1, 2 + i)); if (MAP.ship) { const S = MAP.ship; put('flak', S.x - 30, S.z, -1, 9); put('bofors', S.x + 26, S.z, -1, 10); }      // two guns on the battleship's deck against the planes
   fleet.chutes = [...Array(12)].map((_, i) => new Chute(fleet, i)); return list;
 }

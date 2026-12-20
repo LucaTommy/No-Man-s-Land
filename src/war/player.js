@@ -5,7 +5,7 @@ import { THROWABLES } from '../combat.js';
 import { PITCH, FOV, TO_CAM, RIGHT, UPWARD } from '../player.js';
 import { HX, HZ } from './land.js';
 import { MAP } from './maps/index.js';
-import { H } from './field.js';
+import { H as HIT } from './field.js';      // (not H: that is the height of the screen in here)
 import { lead } from './pilot.js';
 import { Hands, WAIT } from './hands.js';
 import { Guide, GRIP, gripOf } from '../pad.js';
@@ -38,7 +38,7 @@ export class WarPlayer extends Hands {
     if (W_) on(this.s.ride.pos.y, (this.sky ||= V())); this.mark = null; if (this.flyer(input, W, H)) return;
     let best = W_ ? 2.4 : 0.7; const p = V(), q = V(), foes = []; for (const s of this.world.soldiers) if (s.alive && !s.hidden && s.team !== f.team && Math.hypot(s.pos.x - this.cursor.x, s.pos.z - this.cursor.z) < 40) foes.push(s);
     for (const s of foes) { const head = s.f ? s.f.head : s.ride ? s.chest.clone().setY(s.chest.y + 0.3) : V(s.pos.x, s.pos.y + 1.65, s.pos.z); this.ray.ray.closestPointToPoint(head, p); const hd = p.distanceTo(head); this.ray.ray.distanceSqToSegment(V(s.pos.x, s.pos.y + 0.1, s.pos.z), head, p, q); const bd = p.distanceTo(q); if (bd < best) { best = bd; this.target = s; if (hd < 0.3) this.cursor.copy(head); else this.cursor.copy(q).setY(clamp(q.y, s.pos.y + 0.4, s.chest.y + 0.1)); } }
-    this.mark = null; if (!this.target) { let bt = 400; const S = this.world.solids; for (const m of this.world.motors || []) if (m.live && !m.K.air && this.world.foe(m, f) && Math.hypot(m.pos.x - this.cursor.x, m.pos.z - this.cursor.z) < 30) for (const b of m.boxes) if (S.pierce(b, o.x, o.y, o.z, d.x, d.y, d.z, bt, W_ ? 1 : 0.2) && H.t < bt) { bt = H.t; this.mark = m; } if (this.mark) { this.cursor.copy(o).addScaledVector(d, bt); this.cursor.y = clamp(this.cursor.y, this.mark.pos.y + 0.5, this.mark.pos.y + 2); } }
+    this.mark = null; if (!this.target) { let bt = 900; const S = this.world.solids; for (const m of this.world.motors || []) if (m.live && !m.K.air && !m.hidden && this.world.foe(m, f) && Math.hypot(m.pos.x - this.cursor.x, m.pos.z - this.cursor.z) < 30 + m.K.long) for (const b of m.boxes) if (S.pierce(b, o.x, o.y, o.z, d.x, d.y, d.z, bt, W_ ? 1 : 0.2) && HIT.t < bt) { bt = HIT.t; this.mark = m; } if (this.mark) { this.cursor.copy(o).addScaledVector(d, bt); this.cursor.y = clamp(this.cursor.y, this.mark.pos.y + 0.5, this.mark.pos.y + 2); } }
     if (this.target || this.mark) return; const ax = this.cursor.x - f.pos.x, az = this.cursor.z - f.pos.z, l = Math.hypot(ax, az) || 1; let near = 1e9;
     for (const s of foes) { const ex = s.pos.x - f.pos.x, ez = s.pos.z - f.pos.z, t = (ex * ax + ez * az) / l, k = Math.abs(ex * az - ez * ax) / l; if (t > 0.5 && k < 0.6 && t < near) { near = t; const g = GUN_Y + f.pos.y; this.cursor.y = g + ((s.chest.y - g) * l) / t; } }
   }

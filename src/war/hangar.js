@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { V, clamp, clamp01, damp, rand, pick } from '../math.js';
 import { terrain } from '../ground.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HX, HZ, WATER } from './land.js';
+import { MAP } from './maps/index.js';
 import { Body, paint, dyed } from './garage.js';
 import { post } from './motor.js';
 import { warm } from './optics.js';
@@ -41,6 +43,12 @@ const flame = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fa
     void main(){ float edge=pow(abs(dot(n,w)),1.4), fl=0.82+0.18*h(floor(time*30.0)+t*7.0), rings=burn*0.9*pow(max(0.0,sin(t*26.0-1.2)),6.0)*(1.0-t);
       vec3 core=vec3(1.5,1.45,1.7), hot=vec3(2.3,1.0,0.3), cool=vec3(1.1,0.35,0.08); vec3 c=mix(core,hot,smoothstep(0.02,0.35,t)); c=mix(c,cool,smoothstep(0.45,1.0,t));
       float a=pow(1.0-t,1.6)*edge*fl*(0.35+0.65*burn)+rings; gl_FragColor=vec4(c*(1.0+rings*1.5),a*0.85); }` });
+/** Landing gear: a strut and a pair of wheels under the nose and under each wing. Origin at the wheels' lowest point. */
+const gearOf = (K) => {
+  const parts = [], put = (g, x, y, z, c) => { g = g.index ? g.toNonIndexed() : g; g.translate(x, y, z); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); parts.push(g); }, steel = [0.42, 0.43, 0.44], rubber = [0.025, 0.025, 0.028], top = K.feet - 0.45, w = Math.min(1.7, K.span * 0.3);
+  for (const [x, z, r] of [[0, -K.long * 0.62, 0.3], [-w, K.long * 0.16, 0.4], [w, K.long * 0.16, 0.4]]) { put(new THREE.CylinderGeometry(0.09, 0.07, top - r, 8), x, (top + r) / 2, z, steel); put(new THREE.BoxGeometry(0.07, 0.07, top * 0.7).rotateX(-0.8), x, top * 0.6, z + top * 0.22, steel); for (const s of [-1, 1]) { put(new THREE.CylinderGeometry(r, r, 0.2, 16).rotateZ(Math.PI / 2), x + s * 0.19, r, z, rubber); put(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.22, 10).rotateZ(Math.PI / 2), x + s * 0.19, r, z, steel); } }
+  return mergeGeometries(parts);
+};
 const disc = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { spin: { value: 0 } }, vertexShader: 'varying vec2 q; void main(){ q=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; uniform float spin; void main(){ float r=length(q), a=atan(q.y,q.x), s=pow(.5+.5*cos(a*3.+spin),6.)*.22+pow(.5+.5*cos(a*2.-spin*.37),10.)*.12; float e=smoothstep(1.,.97,r)*smoothstep(.1,.16,r); vec3 c=mix(vec3(.05),vec3(.5,.34,.05),smoothstep(.9,.93,r)); gl_FragColor=vec4(c,e*(.13+s)); }' });
 
 export class Flyer {
@@ -49,6 +57,7 @@ export class Flyer {
     this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${K.model}_Hull`]); this.blur = disc(); const g = F[`${K.model}_Prop`], spinner = () => { const d = new THREE.Mesh(garage.ring, this.blur); d.matrixAutoUpdate = false; d.frustumCulled = false; d.renderOrder = 4; this.root.add(d); return d; }; if (g) g.computeBoundingBox(); this.props = g ? K.engines.map((p) => ({ p, m: mesh(g), d: spinner(), r: g.boundingBox.max.y })) : [];
     if (F[`${K.model}_Rotor`]) { this.rotor = mesh(F[`${K.model}_Rotor`]); this.disc = spinner(); }
     if (K.jet) this.flames = K.engines.map(() => { const m = new THREE.Mesh(CONE, flame()); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 5; this.root.add(m); return m; });
+    if (K.jet && MAP.desert?.runway) { this.gear = new THREE.Mesh(gearOf(K), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 })); this.gear.castShadow = true; this.gear.matrixAutoUpdate = false; this.gear.frustumCulled = false; this.root.add(this.gear); this.legs = 0; }
     this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null)); this.domes = K.seats.map((s, i) => (s.gun && !/Belly|Tail|Rear/.test(s.name) ? mesh(F.Dome) : null)); this.bombs = K.bomb ? mesh(F[K.team ? 'Bomb_Us' : 'Bomb_Ge']) : null; this.spin = 0; this.fume = this.fire = 0; this.riders = [];
   }
   clean() { this.U.burn.value = 0; }
@@ -60,6 +69,7 @@ export class Flyer {
     const cam = G.camera, mine = G.mine?.() === v, d = cam ? cam.position.distanceTo(v.pos) : 99; this.U.veil.value = damp(this.U.veil.value, mine || down ? 0 : clamp01(1 - d / (K.span * 11)) * 0.9, 12, dt);
     for (const { p, m, d: D, r } of this.props) { m1.makeRotationZ(this.spin); m1.setPosition(p); set(m, m1.premultiply(H)); const on = !fall && !down; D.visible = on; if (on) { m1.makeScale(r, r, r); m1.setPosition(p.x, p.y, p.z - 0.2); set(D, m1.premultiply(H)); } }
     if (this.rotor) { const on = !down && this.pace > 0.45, s = (this.spin * (fall ? 0.5 : 0.3)) % (Math.PI * 2); m1.makeRotationY(-s); m1.setPosition(K.rotor); set(this.rotor, m1.premultiply(H)); this.disc.visible = on; if (on) { m1.compose(a.copy(K.rotor).setY(K.rotor.y + 0.05), q1.setFromAxisAngle(X, -Math.PI / 2), c.setScalar(K.blade)); set(this.disc, m1.premultiply(H)); } }
+    if (this.gear) { this.legs = clamp01(this.legs + (v.gear ? dt : -dt) / 1.1); this.gear.visible = this.legs > 0.02 && !fall && !down; if (this.gear.visible) { m1.makeScale(1, this.legs, 1); m1.setPosition(0, -K.feet * this.legs, 0); set(this.gear, m1.premultiply(H)); } }
     this.guns.forEach((g, i) => { if (!g) return; const S = K.seats[i], w = v.mounts[i]; q1.setFromEuler(e1.set(w.pitch, w.yaw, 0)); m1.compose(post(S, w.yaw, b).addScaledVector(a.set(0, 0, 1).applyQuaternion(q1), (w.kick || 0) * 0.04), q1, c.set(1, 1, 1)); set(g, m1.premultiply(H)); const O = this.domes[i]; if (O) { m1.compose(b.set(S.mount.x, S.mount.y - 0.18, S.mount.z), q1.setFromAxisAngle(a.set(0, 1, 0), w.yaw), c.set(1, 1, 1)); set(O, m1.premultiply(H)); } });
     if (this.bombs) { this.bombs.visible = !down && v.bay.left > 0; m1.makeTranslation(0, -0.98, -0.2); set(this.bombs, m1.premultiply(H)); }
     // Close to the ground the blades blow the dust away to all sides.
@@ -69,9 +79,9 @@ export class Flyer {
     const at = (z = 0) => { const E = pick(K.engines); return V(E.x + rand(-0.3, 0.3), E.y + rand(0, 0.5), E.z + 1.4 + z).applyMatrix4(H); }, hurt = v.health, smoke = down ? clamp01((30 - v.t) / 10) * 0.8 : fall ? 1 : hurt < 0.55 ? (0.6 - hurt) * 1.5 : 0, fire = fall ? 1 : down ? clamp01((24 - v.t) / 8) : v.burning ? 0.6 : 0;
     this.fume += dt * smoke * (down ? 14 : 46); while (this.fume > 1) { this.fume--; const k = v.burning || fall || down ? 0.06 : 0.34, p = at(down ? rand(-1, 2) : 0); P.add({ p, v: down ? V(rand(0.1, 0.6), rand(1.2, 2.6), rand(-0.2, 0.3)) : a.copy(v.vel).multiplyScalar(0.12).add(b.set(rand(-0.7, 0.7), rand(-0.4, 0.9), rand(-0.7, 0.7))).clone(), life: down ? rand(1.8, 4.5) : rand(1.3, 3.2), size: [0.45, rand(1.4, down ? 4 : 3)], col: [k, k * 0.95, k * 0.9], alpha: 0.2 + 0.24 * Math.min(1, smoke), spr: SMOKE(), drag: 0.8, spin: rand(-0.6, 0.6), fadeIn: 0.05 }); }
     if (fire && Math.random() < dt * 60 * fire) { const p = at(down ? rand(-1, 2) : rand(0, 1.5)); P.add({ p, v: down ? V(rand(-0.2, 0.3), rand(1, 2.2), rand(-0.2, 0.2)) : v.vel.clone().multiplyScalar(0.55), life: rand(0.25, 0.6), size: [rand(0.9, 1.6), 0.3], col: pick([[2.2, 0.7, 0.08], [2.8, 1.2, 0.2], [1.3, 0.25, 0.03]]), spr: 8 + (Math.random() < 0.5 ? 1 : 0), add: 0.35, alpha: 0.95, spin: rand(-3, 3) }); }
-    if (this.flames) { const on = v.live && !fall && !down, gas = on && v.I.gas > 0 ? 1 : 0; this.burn = damp(this.burn || 0, gas, 5, dt); const L = (1.6 + this.burn * 6) * (0.9 + Math.random() * 0.2), r = (K.nozzle || 0.55) * (0.8 + this.burn * 0.45);
-      this.flames.forEach((f, i) => { f.visible = on; if (!on) return; const E = K.engines[i]; m1.compose(a.set(E.x, E.y, E.z - 0.15), q1.identity(), c.set(r, r, L)); set(f, m1.premultiply(H)); f.material.uniforms.burn.value = this.burn; f.material.uniforms.time.value += dt; }); }
-    if (K.jet && v.live && !fall && v.I.gas > 0) for (const E of K.engines) P.add({ p: a.set(E.x, E.y, E.z + 0.3).applyMatrix4(H).clone(), v: v.vel.clone().multiplyScalar(0.85), life: 0.05, size: [0.6, 0.25], col: [2.4, 1.3, 0.55], alpha: 0.6, add: 1, spr: 18 });
+    if (this.flames) { const on = v.live && !fall && !down, gas = on && v.I.gas > 0 ? 1 : 0, idle = v.down && v.I.gas <= 0 ? 0.25 : 1; this.burn = damp(this.burn || 0, gas, 5, dt); const L = idle * (1.6 + this.burn * 6) * (0.9 + Math.random() * 0.2), r = (K.nozzle || 0.55) * (0.8 + this.burn * 0.45);
+      this.flames.forEach((f, i) => { f.visible = on && this.pace > 0.3; if (!f.visible) return; const E = K.engines[i]; m1.compose(a.set(E.x, E.y, E.z - 0.15), q1.identity(), c.set(r, r, L)); set(f, m1.premultiply(H)); f.material.uniforms.burn.value = this.burn; f.material.uniforms.time.value += dt; }); }
+    if (K.jet && v.live && !fall && v.driver && v.I.gas > 0) for (const E of K.engines) P.add({ p: a.set(E.x, E.y, E.z + 0.3).applyMatrix4(H).clone(), v: v.vel.clone().multiplyScalar(0.85), life: 0.05, size: [0.6, 0.25], col: [2.4, 1.3, 0.55], alpha: 0.6, add: 1, spr: 18 });
     if (v.live && v.I.gas > 0 && Math.random() < dt * 9) P.add({ p: at(), v: v.vel.clone().multiplyScalar(0.3), life: 0.5, size: [0.15, 0.5], col: [0.3, 0.3, 0.3], alpha: 0.13, spr: SMOKE() });
   }
 }

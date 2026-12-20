@@ -13,7 +13,7 @@ const spread = (d, deg) => { const k = Math.tan(deg * RAD); d.x += rand(-k, k); 
 
 /** `G`: { match, world, fx, audio, hud, me, garage, mount(s, v, on) }. */
 /** How you fly: with the mouse, or with A and D. Kept between games. */
-const FLY = { keys: (() => { try { return localStorage.getItem('nml-fly') === 'keys'; } catch { return false; } })(), told: null };
+const FLY = { keys: (() => { try { return localStorage.getItem('nml-fly') === 'keys'; } catch { return false; } })() };      // only for whoever sits at this computer; a guest has their own
 
 export function events(G) {
   const { match, world, fx, audio, hud, me } = G, near = (v) => !v.far, mine = (v) => !!hud.me && hud.me.ride === v, as = (s) => (s?.human ? G.of(s)?.f : null) || s, ours = (v, fn) => { for (const s of v.crew) if (s?.human) { const p = G.of(s); if (p) fn(p, s); } }, quake = (p, k) => { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); if (!Number.isFinite(d) || !Number.isFinite(k)) return; fx.shake = Math.min(1.3, fx.shake + (k * 9) / (d + 8)); };
@@ -65,7 +65,8 @@ function sky(G, { near, mine, as, quake, ours }) {
     torpedo: (o, hit) => { const p = o.p.clone(); p.y = Math.max(p.y, -0.4); world.explode(p, { r: hit ? 8 : 6, dmg: hit ? 160 : 120, by: o.by, id: 'torpedo' }); if (hit && o.by?.human) G.of(o.by)?.hud.note(`Torpedo hit: ${hit.K.name}`, hit.live ? '' : '+300', 2.4); if (Math.hypot(p.x - G.me.pos.x, p.z - G.me.pos.z) > 260) return; audio.play('torpedo_hit', { at: p }); quake(p, hit ? 2.2 : 1.2);
       for (let i = 0; i < 70; i++) { const a = rand(6.28), r = rand(0, 2.2); fx.P.add({ p: V(p.x + Math.cos(a) * r, -0.4, p.z + Math.sin(a) * r), v: V(Math.cos(a) * rand(0.5, 3), rand(9, 22) * (1 - r / 3.2), Math.sin(a) * rand(0.5, 3)), life: rand(1.4, 2.8), size: [0.6, rand(2.4, 4.2)], col: [0.86, 0.9, 0.9], alpha: 0.42, spr: SMOKE(), g: 9.5, drag: 0.5, fadeIn: 0.04 }); } },
     stay: (s, v) => { const p = G.of(s); if (p && G.match.now - (v.toldT ?? -9) > 2) { v.toldT = G.match.now; p.hud.note('Too far from land', 'Bring her alongside a beach, a pier or the battleship', 2); } },
-    touch: (v) => { ours(v, (p) => { p.hud.note('On the ground', 'E to get out. W, A, S, D or L to take off', 3); p.audio.play('latch'); }); if (near(v)) audio.play('footstep_dirt', { at: v.pos }); },
+    touch: (v) => { ours(v, (p) => { p.hud.note(v.K.jet ? 'Touchdown' : 'On the ground', v.K.jet ? 'Hold S to brake. Standing on the runway repairs and rearms it. E to get out, W to take off' : 'E to get out. W, A, S, D or L to take off', v.K.jet ? 5 : 3); p.audio.play('latch'); }); if (near(v)) audio.play('footstep_dirt', { at: v.pos }); },
+    off: (v) => ours(v, (p) => p.hud.note('Airborne', '', 1.4)),
     landed: (s) => { const p = G.of(s); if (p) { p.hud.note('Back on the ground', '', 1.6); p.audio.play('footstep_dirt'); } },
   };
 }
@@ -91,7 +92,7 @@ export function engines(fleet, audio, at, you = null) {
 }
 
 /** The pointer over open water lies on the surface, not on the sea floor the ray reaches under it. */
-export function onSea(p, cam) { if (p.y >= WATER) return; const c = cam.position, k = (WATER - c.y) / (p.y - c.y || -1); if (k > 0 && k < 1) p.set(c.x + (p.x - c.x) * k, WATER, c.z + (p.z - c.z) * k); }
+export function onSea(p, cam) { if (p.y >= WATER) return; if (!cam) { p.y = WATER; return; } const c = cam.position, k = (WATER - c.y) / (p.y - c.y || -1); if (k > 0 && k < 1) p.set(c.x + (p.x - c.x) * k, WATER, c.z + (p.z - c.z) * k); }
 const held = (input, a, b) => (input.held(a) || input.held(b) ? 1 : 0);
 /** Nobody falls out of a plane by accident: the first press only asks. */
 function leave(v, s, war, p) { const now = war.match.now; if (v.K.chute) return true; if (v.K.air && v.live && !v.down && !(now - (p.jumpT ?? -9) < 2)) { p.jumpT = now; war.of(s)?.hud.note('Press E again to jump', '', 1.6); return true; } p.jumpT = -9; v.out(s); return true; }
@@ -109,9 +110,11 @@ export function steer(player, input, war, calling = false) {
   if (K.air && S.role === 'drive') {
     // One way to fly at a time. Mouse (the first): the plane flies to the pointer. Keys: A and D turn, the pointer only aims the guns. B swaps.
     // Either way W or Shift is full power, S throttles back, Space or C goes low.
-    if (input.hit('KeyB')) { FLY.keys = !FLY.keys; try { localStorage.setItem('nml-fly', FLY.keys ? 'keys' : 'mouse'); } catch { /* private window: for this game only */ } FLY.told = null; }
-    if (FLY.told !== v) { FLY.told = v; war.hud?.note(FLY.keys ? 'Flying with the keys' : 'Flying with the mouse', FLY.keys ? 'A and D turn, the mouse aims the guns. B: fly with the mouse' : 'The plane follows the pointer. B: fly with A and D', 3.5); }
-    const p = player.sky, dx = p.x - v.pos.x, dz = p.z - v.pos.z; if (FLY.keys) { I.way = v.yaw; I.wheel = held(input, 'KeyA', 'ArrowLeft') - held(input, 'KeyD', 'ArrowRight'); } else { I.way = Math.hypot(dx, dz) > 11 ? Math.atan2(-dx, -dz) : v.yaw; I.wheel = 0; } I.gas = held(input, 'ShiftLeft', 'ShiftRight') || held(input, 'KeyW', 'ArrowUp') ? 1 : held(input, 'KeyS', 'ArrowDown') ? -1 : 0;
+    const fly = (player.fly ||= { keys: !!player.camera && FLY.keys, told: null }); if (input.hit('KeyB')) { fly.keys = !fly.keys; if (player.camera) try { localStorage.setItem('nml-fly', fly.keys ? 'keys' : 'mouse'); } catch { /* private window: for this game only */ } fly.told = null; }
+    if (fly.told !== v) { fly.told = v; war.hud?.note(fly.keys ? 'Flying with the keys' : 'Flying with the mouse', fly.keys ? 'A and D turn, the mouse aims the guns. B: fly with the mouse' : 'The plane follows the pointer. B: fly with A and D', 3.5); }
+    // L: wheels out, to land on a runway. Once down, A and D steer it as well.
+    if (K.jet && input.hit('KeyL')) { const r = v.land?.() || 'none'; war.of(s)?.hud.note(...{ gear: ['Landing gear out', 'Fly to the Runway marker, line up with the strip and hold S to slow down. L again to stay up'], none: ['No runway on this map', 'Jets can land on Amber Coast'], stop: ['Landing gear in', 'Staying up'], roll: ['On the ground', 'Hold W to take off'] }[r], r === 'gear' ? 5 : 2.2); }
+    const p = player.sky, dx = p.x - v.pos.x, dz = p.z - v.pos.z, t = v.down ? held(input, 'KeyA', 'ArrowLeft') - held(input, 'KeyD', 'ArrowRight') : 0; if (fly.keys || t) { I.way = v.yaw; I.wheel = held(input, 'KeyA', 'ArrowLeft') - held(input, 'KeyD', 'ArrowRight'); } else { I.way = Math.hypot(dx, dz) > 11 ? Math.atan2(-dx, -dz) : v.yaw; I.wheel = 0; } I.gas = held(input, 'ShiftLeft', 'ShiftRight') || held(input, 'KeyW', 'ArrowUp') ? 1 : held(input, 'KeyS', 'ArrowDown') ? -1 : 0;
     I.low = input.held('KeyC') || (input.held('Space') && !input.pad); I.fire = player.shoot || (input.tap && input.button === 0); I.mg = (input.aim && !input.pad) || (input.tap && input.button === 2) || input.held('KeyF'); I.drop = input.held('KeyG'); I.flare = input.held('KeyV'); v.aim.copy(player.cursor); if (!player.mark) onSea(v.aim, player.camera); v.eye = player.mark; if (input.hit('KeyR')) v.gun.reload(); return;
   }
   if (K.boat && S.role === 'drive') {

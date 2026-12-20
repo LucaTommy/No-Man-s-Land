@@ -100,7 +100,7 @@ export class Host {
       w.i16(s.yaw % 6.2832, 5000); w.i8(s.vel.x, 12); w.i8(s.vel.z, 12); if (f) { w.i16(f.aimPoint.x, GRAIN); w.i16(f.aimPoint.y, 100); w.i16(f.aimPoint.z, GRAIN); const i = ALL.findIndex((g) => g.id === f.def.id); w.u8(i < 0 ? 255 : i); }
     }
     for (const v of this.W.cars) {
-      const K = v.K, here = K.chute ? v.up : v.state !== 'gone' && !(K.air && v.state === 'ready' && !v.up); w.u8(STATES.indexOf(v.state) | (v.up ? 4 : 0) | (v.trick > 0 ? 8 : 0) | (M.now - v.seen[0] < 2.5 ? 16 : 0) | (M.now - v.seen[1] < 2.5 ? 32 : 0) | (here ? 64 : 0)); if (K.chute && !here) continue; w.u8(Math.max(0, Math.min(255, v.t))); if (!here) continue;
+      const K = v.K, here = K.chute ? v.up : v.state !== 'gone' && !(K.air && v.state === 'ready' && !v.up); w.u8(STATES.indexOf(v.state) | (v.up ? 4 : 0) | (v.trick > 0 ? 8 : 0) | (M.now - v.seen[0] < 2.5 ? 16 : 0) | (M.now - v.seen[1] < 2.5 ? 32 : 0) | (here ? 64 : 0) | (v.gear ? 128 : 0)); if (K.chute && !here) continue; w.u8(Math.max(0, Math.min(255, v.t))); if (!here) continue;
       w.i16(v.pos.x, GRAIN); w.i16(v.pos.y, 100); w.i16(v.pos.z, GRAIN); for (const a of [v.yaw, v.pitch, v.roll, v.ty, v.tp]) w.i16(a % 6.2832, 5000); w.i16(v.v, 100); w.i16(v.spin, 1000); w.i8(v.vy || 0, 3); w.u8(v.health * 255); w.i8(v.I.mx, 100); w.i8(v.I.mz, 100); w.i8(v.I.gas || 0); for (const m of v.mounts) { w.i16((m.yaw || 0) % 6.2832, 5000); w.i16(m.pitch || 0, 5000); w.i8(m.d.x, 127); w.i8(m.d.y, 127); w.i8(m.d.z, 127); }
     }
   }
