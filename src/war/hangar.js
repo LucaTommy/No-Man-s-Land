@@ -27,8 +27,9 @@ function skin(U) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.048,.062,.05),cut*lw); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.075,.032),cut*od);
       diffuseColor.rgb*=mix(1.28,.9,grime)+.3*(n-.5);
       if(grime>0.){ float sp=n2(hPos.xz*19.+hPos.y*13.)*.55+n2(hPos.xz*47.+hPos.y*31.)*.45, streak=n2(vec2(hPos.x*9.,hPos.z*.9+hPos.y*3.)), soot=smoothstep(.2,.9,hPos.z/9.)*smoothstep(.4,.8,n2(hPos.xz*1.3+4.)), chip=smoothstep(.84,.9,n2(hPos.xz*40.+hPos.y*29.+3.));
-        diffuseColor.rgb*=1.-(smoothstep(.4,.95,sp)*.28+streak*.2+soot*.45); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.14,.11),smoothstep(.55,.85,n2(hPos.xz*2.2+9.))*.3); diffuseColor.rgb+=chip*.04; } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.72+.28*n)); }`);
-  }; mat.customProgramCacheKey = () => 'hangar'; return mat;
+        diffuseColor.rgb*=1.-(smoothstep(.4,.95,sp)*.28+streak*.2+soot*.45); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.14,.11),smoothstep(.55,.85,n2(hPos.xz*2.2+9.))*.3); diffuseColor.rgb+=chip*.04; } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.72+.28*n));
+      diffuseColor.rgb*=min(1.,.36/max(max(diffuseColor.r,diffuseColor.g),max(diffuseColor.b,.001))); }`);
+  }; mat.customProgramCacheKey = () => 'hangar'; return mat;      // (no paint is whiter than light grey: in the desert sun a white jet was one glowing blob)
 }
 /** A propeller at full speed is a shimmer. */
 /** A jet's flame: a cone out of the nozzle, a bright core turning orange, rings in it on full power, and it flickers. */
