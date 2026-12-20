@@ -136,6 +136,9 @@ export class World {
   /** Sets off the charges of `by`. */
   detonate(by) { let n = 0; for (const g of this.live) if (g.type === 'charge' && g.by === by && g.t > 0.12) { g.t = 0.12; n++; } if (n) this.audio.play('charge_click', { at: by.ear }); return n; }
 
+  /** Metres from a blast to somebody, and how much of it reaches them: all of it, or next to nothing behind cover. */
+  away(f, p) { return Math.min(f.chest.distanceTo(p), Math.hypot(f.pos.x - p.x, f.pos.z - p.z, 0.4)); }
+  bare(f, eye) { return this.solids.clear(eye, f.chest) || this.solids.clear(eye, f.head) ? 1 : 0.07; }
   explode(p, { r, dmg, by, id = 'frag', from = null }) {
     if (!Number.isFinite(p.x + p.y + p.z + r + dmg)) { console.warn('explosion with no place', id, p, r, dmg); return; }
     const W = WRECK[id]; if (W && !this.walls.blast(p, ...W)) this.audio.play('wall_crack', { at: p, vol: 0.7 });
@@ -145,7 +148,7 @@ export class World {
     this.noise({ pos: p, team: by?.team }, 60); const floor = terrain.at(p.x, p.z), eye = V(p.x, Math.max(floor + 0.5, p.y + 0.3), p.z);
     for (const f of this.fighters) {
       if (f.dead) { const h = f.ragdoll?.p.H.x; if (h && h.distanceTo(p) < r) f.ragdoll.blast(p, 9); continue; }
-      const d = Math.min(f.chest.distanceTo(p), Math.hypot(f.pos.x - p.x, f.pos.z - p.z, 0.4)); if (d > r) continue; const open = this.solids.clear(eye, f.chest) || this.solids.clear(eye, f.head), k = blastAt(d, r) * (open ? 1 : 0.07) * (by && by.team === f.team && f !== by ? 0.5 : 1) * (from && (f.pos.x - p.x) * from.x + (f.pos.z - p.z) * from.z > 0 ? 0.3 : 1);             // a charge blows away from whoever put it there
+      const d = this.away(f, p); if (d > r) continue; const k = blastAt(d, r) * this.bare(f, eye) * (by && by.team === f.team && f !== by ? 0.5 : 1) * (from && (f.pos.x - p.x) * from.x + (f.pos.z - p.z) * from.z > 0 ? 0.3 : 1);             // a charge blows away from whoever put it there
       if (k <= 0.02) continue; const dir = f.chest.clone().sub(p).normalize(), n = dmg * k * (f.person ? 1.35 : 1) * (f.prone && d > 1.6 ? 0.6 : 1);      // lying flat, most of it flies over
       f.cause = { id, zone: 'blast' }; f.hurt(n, dir, f.chest.clone(), by, { at: p, power: 8 + 10 * k }); if (!f.dead) f.knock(dir, k); f.suppress = Math.max(f.suppress, Math.min(1.5, 0.4 + 1.6 * k)); if (by?.person && f !== by) this.hooks.hit?.(f.head.clone(), n, 'blast', f.dead, false, by);
     }
