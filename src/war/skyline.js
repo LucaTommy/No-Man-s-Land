@@ -164,7 +164,7 @@ function paint(me) {
       vec3 sky(vec3 v,vec3 n,vec2 q){ vec3 r=reflect(v,n); float y=abs(r.y), k=texture2D(noiseT,q*.012+r.xz*.18).r; return mix(haze,zenith,smoothstep(.1,.95,y+(k-.5)*.5))*(.62+.85*smoothstep(.35,.8,k)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { if(vFt>vCut) discard; float kind=floor(vW.z), hurt=(fract(vW.z)-.03)/.9, night=clamp(glow,0.,1.); vec3 col=diffuseColor.rgb, N=normalize(vN), V=normalize(wPos-cameraPosition), T=normalize(vec3(N.z,0.,-N.x)+vec3(1e-5,0.,0.)), tv=vec3(dot(V,T),V.y,-dot(V,N)); vec2 uv=vW.xy; float al=dot(wPos.xz,T.xz);
-        float n1=texture2D(noiseT,vec2(al*.05,wPos.y*.03)+wPos.xz*.004).r, n2=texture2D(noiseT,wPos.xz*.21+wPos.y*.17).g, n3=texture2D(noiseT,wPos.xz*.7+wPos.y*.53).b;
+        float n1=texture2D(noiseT,vec2(al*.05,wPos.y*.03)+wPos.xz*.004).r, n2=texture2D(noiseT,wPos.xz*.21+wPos.y*.17).g, n3=texture2D(noiseT,wPos.xz*.7+wPos.y*.53).b; { float nr=1.-smoothstep(70.,190.,distance(cameraPosition,wPos)); n3=mix(.5,n3,nr); n2=mix(.5,n2,nr); }
         if(!gl_FrontFacing && kind!=15.){                                                            // inside: the floor plan of a building that was cut, or a dark hole
           vec3 p=wPos-V*((vFt-vCut)/V.y); vec2 l=p.xz-vM.xy; float c=cos(vM.w), q=sin(vM.w); l=vec2(l.x*c-l.y*q,l.x*q+l.y*c); capped=1.-step(1e4,vCut);
           vec2 g=l/7.2, id=floor(g), f=fract(g); float h=rnd(id+3.), wl=max(bar(g.x,.018),bar(g.y,.018))*step(.22,rnd(id+floor(f*2.)*3.)), core=step(max(abs(l.x),abs(l.y)),4.2);

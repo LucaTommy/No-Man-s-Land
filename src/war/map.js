@@ -5,7 +5,7 @@ import { staticLook } from '../look.js';
 import { CROP, Green, Wires, dress, pools } from './dressing.js';
 import { TO_CAM } from '../player.js';
 import { terrain } from '../ground.js';
-import { weld } from '../weld.js';
+import { weld, coarse } from '../weld.js';
 import { MAP, check } from './maps/index.js';
 import { buildCity } from './city.js';
 import { decks, hulkModel } from './ship.js';
@@ -29,7 +29,7 @@ const FOCI = 14;
 
 /** Things that can be blown away, drawn many at a time: one drawing per kind and 64 m square. */
 class Props {
-  constructor(src, solids, field) { this.src = src; this.solids = solids; this.field = field; this.kinds = {}; this.all = []; this.groups = new Map(); this.grid = new Map(); this.cells = new Map(); }
+  constructor(src, solids, field) { this.src = src; this.solids = solids; this.field = field; this.kinds = {}; this.all = []; this.groups = new Map(); this.grid = new Map(); this.cells = new Map(); this.heaps = []; this.high = false; }
   kind(name) {
     const src = this.src[name]; if (!src) throw new Error(`No piece called ${name}`); if (this.kinds[name]) return this.kinds[name]; src.updateWorldMatrix(true, true); const inv = src.matrixWorld.clone().invert(), parts = [];
     src.traverse((o) => {
@@ -51,13 +51,15 @@ class Props {
   build(scene, mat) {
     const tint = new THREE.Color(), shared = {}; for (const list of this.groups.values()) {
       const m = new THREE.InstancedMesh((shared[list[0].name] ||= weld(this.kinds[list[0].name].geo)), mat, list.length); list.forEach((P, i) => { P.m = m; P.i = i; this.set(P); m.setColorAt(i, P.tint ? tint.setRGB(...P.tint) : tint.setRGB(1, 1, 1)); });
-      m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 8; m.matrixAutoUpdate = false; const a = list[0], cx = Math.floor(a.x / 64), cz = Math.floor(a.z / 64), k = `${cx},${cz}`; let C = this.cells.get(k); if (!C) { C = { x: cx * 64 + 32, z: cz * 64 + 32, on: false, g: new THREE.Group() }; C.g.matrixAutoUpdate = false; this.cells.set(k, C); } C.g.add(m);
+      m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 8; m.name = list[0].name; if (/^Rubble/.test(m.name) && m.geometry.index.count > 900) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; m.geometry.rough ||= coarse(m.geometry, Math.max(b.max.y - b.min.y, b.max.x - b.min.x) / 16); this.heaps.push({ m, fine: m.geometry, rough: m.geometry.rough }); } m.matrixAutoUpdate = false; const a = list[0], cx = Math.floor(a.x / 64), cz = Math.floor(a.z / 64), k = `${cx},${cz}`; let C = this.cells.get(k); if (!C) { C = { x: cx * 64 + 32, z: cz * 64 + 32, on: false, g: new THREE.Group() }; C.g.matrixAutoUpdate = false; this.cells.set(k, C); } C.g.add(m);
     }
     this.scene = scene;
     this.still = this.all.length; this.falling = []; this.fell = []; this.moving = []; this.on ||= {};              // fell: everything that came down this round, for whoever joins later
   }
-  /** Only the squares around the camera are part of the scene; with thousands of pieces, even skipping the rest takes time. */
-  around(p, reach) { const r = reach + 24; for (const C of this.cells.values()) { const on = Math.hypot(Math.max(0, Math.abs(p.x - C.x) - 32), Math.max(0, Math.abs(p.z - C.z) - 32)) < r; if (on !== C.on) { C.on = on; if (on) this.scene.add(C.g); else this.scene.remove(C.g); } } }
+  /** From high up rubble is drawn with a simpler shape: every stone in it is smaller than a dot on the screen. */
+  above(d) { const high = d > (this.high ? 135 : 150); if (high === this.high) return; this.high = high; for (const L of this.heaps) L.m.geometry = high ? L.rough : L.fine; }
+  /** Only the squares around the camera are part of the scene, brought in before you see them and kept a while after; with thousands of pieces, even skipping the rest takes time. */
+  around(p, reach) { for (const C of this.cells.values()) { const on = Math.hypot(Math.max(0, Math.abs(p.x - C.x) - 32), Math.max(0, Math.abs(p.z - C.z) - 32)) < reach + (C.on ? 44 : 20); if (on !== C.on) { C.on = on; if (on) this.scene.add(C.g); else this.scene.remove(C.g); } } }
   set(P, lean = P.lean || 0, dir = P.dir || 0) {
     const q = Props.q.setFromAxisAngle(Props.up, P.yaw); if (lean) q.premultiply(Props.q2.setFromAxisAngle(Props.ax.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
     Props.o.compose(Props.p.set(P.x, P.y + (P.lift || 0), P.z), q, Props.s.set(P.sx, P.sy, P.sx)); if (P.gone) Props.o.makeScale(0, 0, 0); P.m.setMatrixAt(P.i, Props.o); P.m.instanceMatrix.needsUpdate = true;
@@ -338,7 +340,8 @@ export class WarMap {
     for (const list of blocks.values()) { const m = new THREE.Mesh(weld(mergeGeometries(list)), mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); } for (const m of this.spin) { m.material = mat; m.castShadow = true; this.scene.add(m); }
     this.skyline?.build(this.scene); this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this); if (MAP.desert) this.desert = new Desert(this, this.scene); if (MAP.beacon) this.beacon = new Beacon(this.scene, this);
   }
-  update(dt, focus, reach) { this.beacon?.update(dt, focus); this.desert?.update(dt, focus, reach); this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }
+  /** `off`: so high up that no blade of grass can be seen. */
+  update(dt, focus, reach, off = false) { this.beacon?.update(dt, focus); this.desert?.update(dt, focus, reach); this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.show(!off); if (!off) this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }
   mow(c) { this.grass.mow(c); }
   reset() { this.props.reset(); this.towers?.reset(); this.desert?.clear(); this.snow?.clear(); }
 }

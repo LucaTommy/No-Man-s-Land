@@ -94,6 +94,8 @@ export class Land {
     this.scene = scene; U.wallT.value = shade;
     const index = (n) => { const ix = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if ((i + j) & 1) ix.push(a, c, b, b, c, d); else ix.push(a, c, d, a, d, b); } return new THREE.BufferAttribute(new Uint16Array(ix), 1); };
     this.index = [index(T / G), index(T)]; this.mat = new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.5 }); warGround(this.mat, splat);
+    // Under deep water the sea lets a sixteenth of the bottom through: plain mud does, the full ground is the most expensive thing there is.
+    this.deep = MAP.swell ? new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...(MAP.snow ? [0.055, 0.056, 0.06] : MAP.desert ? [0.28, 0.22, 0.135] : [0.16, 0.145, 0.11])) }) : this.mat;
   }
   build(k) {
     const bi = k % BX, bj = (k / BX) | 0, fine = !!this.fine[k], st = fine ? 1 : G, n = T / st + 1, i0 = bi * T, j0 = bj * T; let b = this.blocks.get(k); if (b && b.fine !== fine) { this.drop(k); b = null; }
@@ -108,14 +110,12 @@ export class Land {
       const e = this.cut[q] || this.dirt[q] > 8 ? 1 : G, l = Math.max(0, I - e), r = Math.min(NX - 1, I + e), u = Math.max(0, J - e), d = Math.min(NZ - 1, J + e), x = (h[J * NX + l] - h[J * NX + r]) / ((r - l) * C), z = (h[u * NX + I] - h[d * NX + I]) / ((d - u) * C), s = 1 / Math.hypot(x, 1, z);
       N.array[o * 3] = x * s; N.array[o * 3 + 1] = s; N.array[o * 3 + 2] = z * s; D.array[o * 2] = Math.max(this.dirt[q], this.cut[q]) / 255; D.array[o * 2 + 1] = this.soot[q] / 255;
     }
-    P.needsUpdate = N.needsUpdate = D.needsUpdate = true; b.g.boundingSphere = new THREE.Sphere(V((bi + 0.5) * BLOCK - HX, (lo + hi) / 2, (bj + 0.5) * BLOCK - HZ), Math.hypot(BLOCK * 0.7072, (hi - lo) / 2) + 0.5); return b;
+    P.needsUpdate = N.needsUpdate = D.needsUpdate = true; b.g.boundingSphere = new THREE.Sphere(V((bi + 0.5) * BLOCK - HX, (lo + hi) / 2, (bj + 0.5) * BLOCK - HZ), Math.hypot(BLOCK * 0.7072, (hi - lo) / 2) + 0.5); b.m.material = hi < WATER - 2 ? this.deep : this.mat; return b;
   }
   drop(k) { const b = this.blocks.get(k); if (!b) return; this.scene.remove(b.m); b.g.setIndex(null); b.g.dispose(); this.blocks.delete(k); }
-  /** Draws the ground within `r` metres. New blocks are made a few at a time unless `all`. */
+  /** All of the ground is always there: a block is small, and the graphics card skips what is off the screen. What is missing after a dig is made again, what is close to `p` first. */
   near(p, r, all = false) {
-    const i0 = Math.max(0, Math.floor((p.x - r + HX) / BLOCK)), i1 = Math.min(BX - 1, Math.floor((p.x + r + HX) / BLOCK)), j0 = Math.max(0, Math.floor((p.z - r + HZ) / BLOCK)), j1 = Math.min(BZ - 1, Math.floor((p.z + r + HZ) / BLOCK)); let made = 0;
-    for (const [k, b] of [...this.blocks]) { const i = k % BX, j = (k / BX) | 0; b.m.visible = i >= i0 && i <= i1 && j >= j0 && j <= j1; if (i < i0 - 5 || i > i1 + 5 || j < j0 - 5 || j > j1 + 5) this.drop(k); }
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * BX + i; if (!this.blocks.has(k) && (all || made < 2)) { this.build(k); made++; } }
+    if (this.blocks.size === BX * BZ) return; const miss = []; for (let k = 0; k < BX * BZ; k++) if (!this.blocks.has(k)) miss.push([k, Math.hypot(((k % BX) + 0.5) * BLOCK - HX - p.x, (((k / BX) | 0) + 0.5) * BLOCK - HZ - p.z)]); if (!all) miss.sort((a, b) => a[1] - b[1]); miss.forEach(([k, d], i) => { if (all || i < 4 || d < r) this.build(k); });
   }
   update() { for (const k of this.dirty) if (this.blocks.has(k)) this.build(k); this.dirty.clear(); }
   /** Makes this the ground everybody in the shared code walks on. */
@@ -132,7 +132,7 @@ function warGround(mat, splat) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 wPos, vUp; varying vec2 vDug; ${HEAD} uniform float glow; uniform sampler2D splatT${MAP.snow ? ', snowT; uniform float falling' : ''}; float pud, damp, open, snowy=0., tread=0., ripple=0., slick=0.; vec2 groove=vec2(0.);`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        vec2 gp=wPos.xz, mp=gp/vec2(${HX * 2}.,${HZ * 2}.)+.5; vec4 n0=texture2D(noiseT,gp*.0043), n1=texture2D(noiseT,gp*.031), n2=texture2D(noiseT,vec2(gp.x*.94+gp.y*.34,gp.y*.94-gp.x*.34)*.137+.37), n3=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*.53)*.5+texture2D(noiseT,vec2(gp.x*.8-gp.y*.6,gp.x*.6+gp.y*.8)*.197+.2)*.5; n3=clamp((n3-.5)*1.35+.5,0.,1.);
+        vec2 gp=wPos.xz, mp=gp/vec2(${HX * 2}.,${HZ * 2}.)+.5; vec4 n0=texture2D(noiseT,gp*.0043), n1=texture2D(noiseT,gp*.031), n2=texture2D(noiseT,vec2(gp.x*.94+gp.y*.34,gp.y*.94-gp.x*.34)*.137+.37), n3=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*.53)*.5+texture2D(noiseT,vec2(gp.x*.8-gp.y*.6,gp.x*.6+gp.y*.8)*.197+.2)*.5; n3=clamp((n3-.5)*1.35+.5,0.,1.); float near_=1.-smoothstep(70.,190.,distance(cameraPosition,wPos)); n3=mix(vec4(.5),n3,near_); n2=mix(vec4(.5),n2,.45+.55*near_);      // from a plane the small pattern would show as stripes
         vec4 sp=texture2D(splatT,mp${MAP.city ? '' : '+(n2.rg-.5)*vec2(.0011,.0014)'}); vec4 wx=texture2D(wallT,mp); vec2 wl=wx.rg; float steep=1.-smoothstep(.72,.93,normalize(vUp).y);
         ${MAP.city ? 'vec3 dirt=vec3(.2,.19,.18)*(.62+.75*n3.r), lush=mix(vec3(.08,.13,.06),vec3(.13,.17,.08),n1.g), dry=mix(vec3(.19,.19,.14),vec3(.24,.23,.17),n2.r);' : MAP.naval ? 'vec3 dirt=vec3(.2,.19,.175)*(.62+.75*n3.r), lush=mix(vec3(.09,.14,.065),vec3(.14,.18,.08),n1.g), dry=mix(vec3(.22,.22,.13),vec3(.27,.25,.16),n2.r);' : 'vec3 dirt=vec3(.225,.165,.105)*(.62+.75*n3.r), lush=mix(vec3(.105,.135,.042),vec3(.155,.165,.06),n1.g), dry=mix(vec3(.235,.21,.095),vec3(.3,.25,.12),n2.r);'}      // islands: cold heath, grey granite
         vec3 c=mix(lush,dry,smoothstep(.34,.72,n0.r*.62+n1.b*.38))*(.6+.75*n3.g); c=mix(c,dirt,smoothstep(.66,.78,n1.r+(n2.g-.5)*.35)*.55); vec3 g0=c;
@@ -160,7 +160,7 @@ ${MAP.snow ? GROUND : SAND}
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${MAP.city ? '\ntotalEmissiveRadiance+=(diffuseColor.rgb+.015)*vec3(1.,.74,.46)*sp.b*glow*2.6;' : ''}`)      // the light of the street lamps and the shop windows
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.62,damp),.17,max(smoothstep(.55,1.,pud),slick*.8));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec2 b=(texture2D(noiseT,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)*.9).rg*.6+texture2D(noiseT,vec2(gp.x*.45-gp.y*.89,gp.x*.89+gp.y*.45)*.57).gr*.4-.5)*(.28+.6*smoothstep(.3,.6,vDug.x))*(1.-.6*snowy)+groove*${MAP.desert ? '1.' : 'snowy*.75'}; vec2 q=(texture2D(noiseT,gp*.23+vec2(time*.021,time*.013)).rg-.5)*.06; vec3 nw=normalize(mix(normalize(vUp)+vec3(b.x,0.,b.y),vec3(q.x,1.,q.y),pud)); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`)
+        { vec2 b=(texture2D(noiseT,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)*.9).rg*.6+texture2D(noiseT,vec2(gp.x*.45-gp.y*.89,gp.x*.89+gp.y*.45)*.57).gr*.4-.5)*near_*(.28+.6*smoothstep(.3,.6,vDug.x))*(1.-.6*snowy)+groove*${MAP.desert ? '1.' : 'snowy*.75'}; vec2 q=(texture2D(noiseT,gp*.23+vec2(time*.021,time*.013)).rg-.5)*.06; vec3 nw=normalize(mix(normalize(vUp)+vec3(b.x,0.,b.y),vec3(q.x,1.,q.y),pud)); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=q*min(1.,.9/max(max(q.r,max(q.g,q.b)),1e-4)); }');
   };
 }

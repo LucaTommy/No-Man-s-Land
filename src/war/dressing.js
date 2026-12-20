@@ -115,19 +115,20 @@ export class Green {
           bend(s); if (!thin) s.vertexShader = s.vertexShader.replace('h=position.y;', 'h=position.y*.45;');      // tall plants nod, they do not shake
           s.uniforms.eye = this.eye; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
           uniform vec3 eye; ${thin ? 'attribute vec2 side;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
-          { vec3 at=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float far=distance(cameraPosition,at), grow=1.-smoothstep(41.,48.,max(abs(at.x-eye.x),abs(at.z-eye.z)));
+          { vec3 at=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float far=distance(cameraPosition,at), up=distance(cameraPosition,eye), luck=fract(sin(dot(at.xz,vec2(12.9898,78.233)))*43758.5453), edge=mix(41.,21.+20.*luck,smoothstep(85.,125.,up)), grow=(1.-smoothstep(edge,edge+7.,max(abs(at.x-eye.x),abs(at.z-eye.z))))*(1.-smoothstep(150.,195.,up+30.*luck));
             ${thin ? 'transformed.xz+=side*clamp((far*.00021-.011),0.,.03);' : ''} transformed*=grow; }`)
             // Crops take shade from trees and houses, not from each other: leaves that sway through their own shadow flicker.
             .replace('#include <shadowmap_vertex>', 'worldPosition.y+=2.6;\n#include <shadowmap_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);'); }; mat.customProgramCacheKey = () => `wargreen${thin}`; }
       const m = new THREE.InstancedMesh(g, mat, most); m.setColorAt(0, this.c); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = k === 'corn' || k === 'sun'; map.scene.add(m); return m; });
   }
+  show(on) { if (on === this.shown) return; this.shown = on; for (const m of this.mesh) m.visible = on && m.count > 0; }
   update(p, all = false) {
     this.eye.value.copy(p);
     const I = Math.floor(p.x / this.s), J = Math.floor(p.z / this.s), h = this.n >> 1; let left = all ? 1e9 : 5, on = false; for (const t of this.again) { if (left-- <= 0) break; this.again.delete(t); if (!this.tiles[t]) continue; const [i, j] = this.tiles[t].split(',').map(Number); this.fill(t, i, j); on = true; }
     for (let j = J - h; j <= J + h && left > 0; j++) for (let i = I - h; i <= I + h; i++) { const t = (((j % this.n) + this.n) % this.n) * this.n + (((i % this.n) + this.n) % this.n), k = `${i},${j}`; if (this.tiles[t] === k) continue; if (left-- <= 0) break; this.tiles[t] = k; this.fill(t, i, j); on = true; } if (on) this.pack();
   }
   /** Puts the squares one behind the other, so only what really stands there is drawn. */
-  pack() { this.mesh.forEach((m, q) => { let n = 0; const M = m.instanceMatrix.array, C = m.instanceColor.array, most = M.length / 16; for (const L of this.lists) { const l = L?.[q]; if (!l) continue; const k = Math.min(l.m.length / 16, most - n); M.set(k * 16 === l.m.length ? l.m : l.m.subarray(0, k * 16), n * 16); C.set(k * 3 === l.c.length ? l.c : l.c.subarray(0, k * 3), n * 3); n += k; } m.count = n; m.visible = n > 0; for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }); }
+  pack() { this.mesh.forEach((m, q) => { let n = 0; const M = m.instanceMatrix.array, C = m.instanceColor.array, most = M.length / 16; for (const L of this.lists) { const l = L?.[q]; if (!l) continue; const k = Math.min(l.m.length / 16, most - n); M.set(k * 16 === l.m.length ? l.m : l.m.subarray(0, k * 16), n * 16); C.set(k * 3 === l.c.length ? l.c : l.c.subarray(0, k * 3), n * 3); n += k; } m.count = n; m.visible = n > 0 && this.shown !== false; for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }); }
   fill(t, I, J) {
     const M = this.map, L = M.land, W = HX * 2, { o, c, s: size } = this, out = KINDS.map(() => ({ m: [], c: [] })), put = (q, x, y, z, s, tall, turn) => { o.position.set(x, y, z); o.rotation.set(0, turn, 0); o.scale.set(s, s * tall, s); o.updateMatrix(); out[q].m.push(...o.matrix.elements); out[q].c.push(c.r, c.g, c.b); };
     const bare = (x, z) => M.solids.near(x, z, 0.1).every((b) => b.tag === 'tree' || b.tag === 'pole' || Math.hypot(Math.max(0, Math.abs((x - b.x) * b.c - (z - b.z) * b.s) - b.hw), Math.max(0, Math.abs((x - b.x) * b.s + (z - b.z) * b.c) - b.hd)) > 0.1);

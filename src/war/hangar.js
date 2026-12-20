@@ -85,22 +85,16 @@ export class Emplacement extends Body {
 /** What stands in for each kind of vehicle. */
 export const bodyOf = (garage, v) => { const b = v.K.boat ? new Vessel(garage, v) : v.K.air ? new Flyer(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v); warm(b.root); return b; };
 
-const FIG = 220;
-/** Parachutes, falling bombs, and a small figure for every soldier without a body. */
+/** Parachutes and falling bombs. */
 export class Sky {
   constructor({ scene, garage, fleet, world, match, map, body }) {
     Object.assign(this, { scene, garage, fleet, world, match, map }); const F = garage.parts, mat = paint({ burn: { value: 0 }, floorY: { value: -999 } }), many = (g, n, m = mat) => { const o = new THREE.InstancedMesh(g, m, n); o.castShadow = true; o.frustumCulled = false; o.count = 0; scene.add(o); return o; };
     const silk = paint({ burn: { value: 0 }, floorY: { value: -999 } }); silk.color.set('#8d8a80'); silk.roughness = 1; this.silk = many(F.Chute, 12, silk); this.ge = many(F.Bomb_Ge, 48); this.us = many(F.Bomb_Us, 48); this.riders = new Map(); this.body = body;
-    const part = (w, h, d, x, y, z, col) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.translate(x, y, z); const n = g.attributes.position.count, C = new Float32Array(n * 3), k = new THREE.Color(col); for (let i = 0; i < n; i++) k.toArray(C, i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; };
-    const man = (coat, hat, step) => { const L = [part(0.16, 0.82, 0.2, -0.11, 0.42, step, coat), part(0.16, 0.82, 0.2, 0.11, 0.42, -step, coat), part(0.46, 0.62, 0.28, 0, 1.12, 0, coat), part(0.24, 0.26, 0.25, 0, 1.55, 0, '#b98b6c'), part(0.32, 0.15, 0.34, 0, 1.69, 0, hat), part(0.13, 0.14, 0.5, -0.24, 1.2, -0.2, coat), part(0.13, 0.14, 0.45, 0.24, 1.2, -0.16, coat), part(0.07, 0.1, 1.0, 0.05, 1.24, -0.5, '#2b2119')], n = L.reduce((s, g) => s + g.attributes.position.count, 0), G = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const A = new Float32Array(n * 3); let o = 0; for (const g of L) { A.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } G.setAttribute(k, new THREE.BufferAttribute(A, 3)); } return G; };
-    const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }); this.men = [['#66737c', '#3c464e'], ['#7a6238', '#5b5236']].map(([u, v]) => [0.16, -0.16].map((s) => many(man(u, v, s), FIG >> 1, cloth)));
   }
   update(dt, at, reach) {
     const C = this.fleet.chutes; let n = 0; for (const o of C) if (o.up) { const k = clamp01((o.t - 0.3) / 0.55), w = 0.25 + 0.75 * k * k * (3 - 2 * k) + Math.sin(o.t * 5) * 0.02 * (1 - clamp01(o.t / 3)); m1.makeScale(w, 1.25 - 0.25 * k, w); m1.setPosition(0, 4.4, 0); this.silk.setMatrixAt(n++, m1.premultiply(o.hull)); } this.silk.count = n; if (n) this.silk.instanceMatrix.needsUpdate = true;
     // People under a parachute.
     for (const o of C) { const s = o.up && o.crew[0], far = Math.hypot(o.pos.x - at.x, o.pos.z - at.z) > reach + 20; let r = this.riders.get(o); if (r && (!s || far || r.s !== s)) { r.char.root.visible = false; if (r.gun) { r.gun.group.visible = false; this.garage.give(r.gun); r.gun = null; } r.s = null; this.garage.riders.push(r); this.riders.delete(o); r = null; } if (s && !far && !r && (r = this.garage.riders.pop())) { r.s = s; r.gun = this.garage.take(s.gun.id); this.riders.set(o, r); } if (r) r.pose(dt, o, 0, s, r.gun); }
     let g = 0, u = 0; for (const o of this.world.bombs) { const m = o.D.us ? this.us : this.ge, i = o.D.us ? u++ : g++; if (i >= 48) continue; q1.setFromUnitVectors(a.set(0, 0, -1), b.copy(o.v).normalize()); const s = o.D.big > 1 ? o.D.big : o.D.big ? 1.5 : 1; m.setMatrixAt(i, m1.compose(o.p, q1, c.set(s, s, s))); } this.ge.count = Math.min(48, g); this.us.count = Math.min(48, u); this.ge.instanceMatrix.needsUpdate = this.us.instanceMatrix.needsUpdate = true;
-    const N = [[0, 0], [0, 0]]; if (reach > 70) for (const s of this.match.all) { if (s.f || s.ride || s.state === 'dead' || Math.hypot(s.pos.x - at.x, s.pos.z - at.z) > reach + 10) continue; const quick = s.vel.x * s.vel.x + s.vel.z * s.vel.z > 1, k = quick && Math.sin(this.match.now * 9 + s.id) > 0 ? 1 : 0, m = this.men[s.team][k]; m1.compose(s.pos, q1.setFromEuler(e1.set(s.state === 'down' ? -1.5 : 0, s.yaw, 0)), c.set(1.08, 1.08, 1.08)); if (s.state === 'down') m1.elements[13] += 0.2; m.setMatrixAt(N[s.team][k]++, m1); }
-    for (const t of [0, 1]) for (const k of [0, 1]) { const m = this.men[t][k]; m.count = N[t][k]; if (m.count) m.instanceMatrix.needsUpdate = true; m.visible = m.count > 0; }
   }
 }

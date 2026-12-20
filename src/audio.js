@@ -2,7 +2,7 @@ import { pick, rand, clamp } from './math.js';
 
 // Your own recordings. Drop files into /sounds, in any subfolder, named after the events in NEW_SOUNDS.md ("m4a1_shot_1.mp3", "explosion_2.wav"...)
 // and they replace the stand-ins below. A trailing _number marks variations that are picked at random.
-const CUSTOM = import.meta.glob('/sounds/**/*.{mp3,wav,ogg,m4a,flac}', { query: '?url', import: 'default', eager: true });
+const CUSTOM = import.meta.glob(['/sounds/**/*.{mp3,wav,ogg,m4a,flac}', '!/sounds/**/*#*'], { query: '?url', import: 'default', eager: true });
 
 const K = (name, n, from = 0) => [...Array(n)].map((_, i) => `${name}_00${i + from}`);
 const FILES = {
@@ -71,14 +71,37 @@ const LEVEL = {
   tank_engine: 0.11, tank_tracks: 0.09, jeep_engine: 0.08, plane_engine: 0.12, bomber_engine: 0.14, stuka_siren: 0.16,
   amb_dawn: 0.16, amb_dusk: 0.16, amb_night: 0.16, amb_storm: 0.16, amb_field: 0.16,
 };
+// What is made today: aircraft, missiles, warships, the city.
+Object.assign(LEVEL, {
+  scar_shot: 0.3, vector_shot: 0.22, pkm_shot: 0.28, barrett_shot: 0.4, ship_gun: 0.42, mortar_shot: 0.4, aatank_projectile: 0.26,
+  jet_missle: 0.34, hornet_missle: 0.34, wasp_missle: 0.32, wasp_rocket: 0.3, aatank_missle: 0.34, aatank_6missles: 0.38, aatank_reloading: 0.14, missile_launch: 0.4, leviathan: 0.54,
+  torpedo_launch: 0.3, torpedo_hit: 0.54, splash: 0.26, tower_collapse: 0.5, glass_break: 0.24, jet_flyby: 0.24, hornet_flyby: 0.2, wasp_fly_by: 0.2,
+  missle_locked_on: 0.16, locked_on: 0.11, looking_lock_on: 0.07, ciws: 0.2, jet_cannon: 0.2, hornet_cannon: 0.2, wasp_minigun: 0.19, aatank: 0.1, jet_engine: 0.13, hornet_engine: 0.13, buzzard_engine: 0.12,
+});
+/** How loud an event is meant to be, whoever recorded it. "m4a1_mag_in" counts as "mag_in". */
+const levelOf = (ev) => LEVEL[ev] ?? LEVEL[ev.replace(/^[a-z0-9]+_(?=(mag|bolt|shell_insert|latch|dry))/, '')] ?? 0.09;
+/** Big things carry further than small ones: 1 is an ordinary sound, 0.2 is heard across the city. */
+const CARRY = { tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
+/** Who wins when too much happens at once. 3: blasts, your own gun, what the game tells you. 2: weapons. 1: the rest. 0: steps, shells on the floor, dirt. */
+const rank = (ev, own) => (own || /^(explosion|tower_collapse|leviathan|torpedo_hit|stun_bang|thunder|flag_|whistle|wave_)/.test(ev) ? 3 : /_(shot|launch|projectile)$|missle|missile|rocket|_guns|flak|fly_?by|whistle|splash|plane_|glass/.test(ev) ? 2 : /^(footstep|shell_drop|shotgun_shell|mag_|prone|debris|grenade_bounce|bullet_whiz)/.test(ev) ? 0 : 1);
+const BLAST = /^(explosion_low|tower_collapse|leviathan|torpedo_hit)$/, MOST = 32;      // what presses everything else down, and how many sounds may play at once
 const HANDLING = /(mag_(out|in|drop)|bolt_\w+|shell_insert|latch|dry_fire|weapon_swap|grenade_pin|throw)$/;
-const LOOPS = /^(amb|fire_loop|stuka_siren)|_(engine|tracks)$/;
+const LOOPS = /^(amb|fire_loop|stuka_siren|aatank$)|_(engine|tracks)$/, BURSTS = /^(ciws|\w+_cannon|\w+_minigun)$/;
 
 function normLoop(b, ev) {
   const c = b.getChannelData(0); let sq = 0, pk = 0;
   for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > pk) pk = a; sq += a * a; }
   const rms = Math.sqrt(sq / (c.length || 1)); if (!(pk > 0.001)) return null;
   return { b, gain: Math.min(16, (LEVEL[ev] ?? 0.16) / (rms || 1), 0.9 / pk) };
+}
+
+/** A recorded burst that plays for as long as they keep firing: the steady part only, cut from one bang to another, so the rhythm goes on. */
+function steady(b, ev) {
+  const c = b.getChannelData(0), n = Math.round(b.sampleRate * 0.005), N = Math.floor(c.length / n), e = new Float32Array(N), q = new Float32Array(N); let pk = 0;
+  for (let i = 0; i < N; i++) { let m = 0, s = 0; for (let j = i * n; j < (i + 1) * n; j++) { const a = Math.abs(c[j]); if (a > m) m = a; s += a * a; } e[i] = m; q[i] = s / n; if (m > pk) pk = m; } if (!(pk > 0.001)) return null;
+  const w = 24, r = [...q.keys()].map((i) => { let s = 0, k = 0; for (let j = Math.max(0, i - w); j < Math.min(N, i + w); j++) { s += q[j]; k++; } return Math.sqrt(s / k); }), mid = [...r].sort((x, y) => x - y)[Math.floor(N * 0.7)] * 0.6;
+  let a = r.findIndex((v) => v > mid), z = N - 1; while (z > a && r[z] < mid) z--; const at = bangs(e, pk).filter((i) => i >= a && i <= z); if (at.length > 3) { a = Math.max(0, at[0] - 1); z = at[at.length - 1] - 1; }
+  let s = 0; for (let i = a; i < z; i++) s += q[i]; return { b, from: a * 0.005, to: z * 0.005, gain: Math.min(8, levelOf(ev) / (Math.sqrt(s / Math.max(1, z - a)) || 1)) };
 }
 
 /** Where the separate bangs in a recording begin, from its loudness in steps of 5 ms. */
@@ -99,20 +122,20 @@ function trim(b, ev) {
     if (at.length > 1 && at[1] - at[0] > 34) { if (!big) end = Math.min(end, at[1] - 3); }                // the second bang comes long after the first: stop before it
     else if (at.length >= 3 && !big) { hit = full[full.length - 1] ?? hit; reach = 1; }
   }
-  let from = hit; while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
+  let from = hit; if (/fly_?by|tower_collapse/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
   if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : 100));
   let loud = 0; for (let i = from; i < end; i++) { let s = 0, k = 0; for (; k < 10 && i + k < end; k++) s += q[i + k]; loud = Math.max(loud, s / 10); }
-  return { b, from: from * 0.005, dur: Math.max(0.06, (end - from) * 0.005 + 0.03), gain: Math.min(6, (LEVEL[ev.replace(/^[a-z0-9]+_(?=(mag|bolt|shell_insert|latch|dry))/, '')] ?? 0.09) / Math.sqrt(loud || 1)) };
+  return { b, from: from * 0.005, dur: Math.max(0.06, (end - from) * 0.005 + 0.03), gain: Math.min(6, levelOf(ev) / Math.sqrt(loud || 1)) };
 }
 
 export class AudioBus {
-  constructor() { this.raw = {}; this.buf = {}; this.mine = {}; this.volume = 0.8; this.listener = { pos: null, right: null }; this.recent = {}; }
+  constructor() { this.raw = {}; this.buf = {}; this.mine = {}; this.volume = 0.8; this.listener = { pos: null, right: null }; this.recent = {}; this.voices = []; this.blocked = null; }
 
   async load() {
     const get = (bank, key, url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => (bank[key] = bank[key] || []).push(b)).catch(() => {});
     const jobs = []; for (const k in FILES) for (const f of FILES[k]) jobs.push(get(this.raw, k, `sfx/${f}.ogg`));
     // The wind beds are long: each is fetched when its weather comes, and only then.
-    this.rawMine = {}; this.beds = {}; for (const p in CUSTOM) { const bed = p.match(/\/amb_([a-z]+)[_-]?\d*\.\w+$/i); if (bed) { (this.beds[bed[1].toLowerCase()] ||= []).push(CUSTOM[p]); continue; } jobs.push(get(this.rawMine, p.split('/').pop().replace(/\.\w+$/, '').replace(/[_-]?\d+$/, '').toLowerCase().replace(/^single_/, '').replace('footstep_concrete', 'footstep'), CUSTOM[p])); }
+    this.rawMine = {}; this.beds = {}; for (const p in CUSTOM) { const bed = p.match(/\/amb_([a-z]+)[_-]?\d*\.\w+$/i); if (bed) { (this.beds[bed[1].toLowerCase()] ||= []).push(CUSTOM[p]); continue; } jobs.push(get(this.rawMine, p.split('/').pop().replace(/\.\w+$/, '').replace(/[_-]?\d+$/, '').replace(/\+$/, '').toLowerCase().replace(/^single_/, '').replace('footstep_concrete', 'footstep'), CUSTOM[p])); }
     await Promise.all(jobs);
   }
 
@@ -120,9 +143,13 @@ export class AudioBus {
   async start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' })); this.out = ctx.createGain(); this.out.gain.value = this.volume;
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16; this.ear = ctx.createBiquadFilter(); this.ear.type = 'lowpass'; this.ear.frequency.value = 20000; this.out.connect(this.ear).connect(comp).connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16; this.ear = ctx.createBiquadFilter(); this.ear.type = 'lowpass'; this.ear.frequency.value = 20000; // The loudest moments lean against a soft ceiling instead of crackling.
+    const low = ctx.createGain(), roof = ctx.createWaveShaper(); low.gain.value = 1 / 1.8; roof.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = (i / 1024 - 1) * 1.8, a = Math.abs(x); return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); });
+    this.out.connect(this.ear).connect(comp).connect(low).connect(roof).connect(ctx.destination);
+    // Two ways to the speakers: `top` for blasts, your own gun and messages, `rest` for everything a blast presses down for a moment. The wind goes through `bedF`, which closes when you are inside.
+    this.top = ctx.createGain(); this.rest = ctx.createGain(); this.top.connect(this.out); this.rest.connect(this.out); this.bedIn = ctx.createGain(); this.bedF = ctx.createBiquadFilter(); this.bedF.type = 'lowpass'; this.bedF.frequency.value = 20000; this.bedIn.connect(this.bedF).connect(this.rest);
     const decode = async (from, to) => { for (const k in from) to[k] = (await Promise.all(from[k].map((b) => ctx.decodeAudioData(b.slice(0)).catch(() => null)))).filter(Boolean); };
-    await decode(this.raw, this.buf); await decode(this.rawMine, this.mine); for (const k in this.mine) this.mine[k] = this.mine[k].map((b) => (LOOPS.test(k) ? normLoop(b, k) : trim(b, k))).filter(Boolean);
+    await decode(this.raw, this.buf); await decode(this.rawMine, this.mine); for (const k in this.mine) this.mine[k] = this.mine[k].map((b) => (LOOPS.test(k) ? normLoop(b, k) : BURSTS.test(k) ? steady(b, k) : trim(b, k))).filter(Boolean);
     this.ambience(this.scene || 'dusk');
   }
 
@@ -132,6 +159,15 @@ export class AudioBus {
     if (k > 0.3) this.play('ear_ring', { vol: k });
   }
 
+  /** A blast close by, 0..1: everything else steps back for half a second. */
+  duck(k) {
+    const t = this.ctx.currentTime; if (k < 0.08 || (t < (this.duckT || 0) && k <= this.duckK)) return; this.duckK = k; this.duckT = t + 0.5; const g = this.rest.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - 0.62 * Math.min(1, k), t, 0.015); g.setTargetAtTime(1, t + 0.35, 0.14);
+  }
+  /** Inside a house the wind stays outside. */
+  indoors(on) { if (!this.ctx || this.inside === on) return; this.inside = on; const t = this.ctx.currentTime; this.bedF.frequency.setTargetAtTime(on ? 850 : 20000, t, 0.25); this.bedIn.gain.setTargetAtTime(on ? 0.6 : 1, t, 0.25); }
+  /** Something solid stands between you and it. `blocked(p)` comes from the map. */
+  behind(p, d) { return !!this.blocked && d > 4 && d < 150 && !!this.blocked(p); }
+
   /** Both 0..1; 0.8 is how loud everything was mixed. */
   level(all, bed) { this.volume = all; this.bedVol = (bed / 0.8) * 0.35; if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(all, t, 0.03); if (this.bed?.g) this.bed.g.gain.setTargetAtTime(this.bedVol * this.bed.gain, t, 0.05); }
   /** Background loop of a mood ("amb_night"), faded over the last one. Several recordings ("amb_night2"): one of them, never the same twice running. Silent until you add the file. */
@@ -139,7 +175,7 @@ export class AudioBus {
     this.scene = name; if (!this.ctx || this.bed?.name === name) return; const old = this.bed, t = this.ctx.currentTime, bed = (this.bed = { name }); if (old?.g) { old.g.gain.setTargetAtTime(0, t, 1.2); old.s.stop(t + 7); }
     const all = (name === 'field' && this.city && this.beds?.city) || this.beds?.[name]; if (!all) return; const last = (this.lastBed ||= {}), url = (last[name] = pick(all.length > 1 ? all.filter((u) => u !== last[name]) : all));
     fetch(url).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => {
-      const c = normLoop(b, `amb_${name}`); if (!c || this.bed !== bed) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = c.b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime((this.bedVol ?? 0.35) * c.gain, this.ctx.currentTime, 1.6); s.connect(g).connect(this.out); s.start(); Object.assign(bed, { s, g, gain: c.gain });
+      const c = normLoop(b, `amb_${name}`); if (!c || this.bed !== bed) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = c.b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime((this.bedVol ?? 0.35) * c.gain, this.ctx.currentTime, 1.6); s.connect(g).connect(this.bedIn); s.start(); Object.assign(bed, { s, g, gain: c.gain });
     }).catch(() => {});
   }
 
@@ -148,29 +184,40 @@ export class AudioBus {
     if (!this.ctx || this.ctx.state !== 'running') return; const M = (this.loops ||= new Map()), t = this.ctx.currentTime; let L = M.get(id);
     if (!L) {
       const own = this.mine[ev]?.length ? pick(this.mine[ev]) : null, B = LOOP[ev], buf = own ? own.b : B && this.buf[B[0]]?.[0]; if (!buf) return;
-      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), p = this.ctx.createStereoPanner(); s.buffer = buf; s.loop = true; if (!own) { s.loopStart = buf.duration * 0.25; s.loopEnd = buf.duration * 0.7; } f.type = 'lowpass'; f.frequency.value = own ? 9000 : 420; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(this.out); s.start(0, s.loopStart || 0); M.set(id, (L = { s, g, p, k: own ? own.gain : B[1], rate: own ? 1 : B[2] }));
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), p = this.ctx.createStereoPanner(); s.buffer = buf; s.loop = true; if (!own) { s.loopStart = buf.duration * 0.25; s.loopEnd = buf.duration * 0.7; } else if (own.to) { s.loopStart = own.from; s.loopEnd = own.to; } f.type = 'lowpass'; f.frequency.value = own ? 9000 : 420; g.gain.value = 0; s.connect(f).connect(g).connect(p).connect(/lock/.test(ev) ? this.top : this.rest); s.start(0, s.loopStart || 0); M.set(id, (L = { s, g, p, f, own: !!own, w: 0, dim: 1, k: own ? own.gain : B[1], rate: own ? 1 : B[2] }));
     }
-    const R = this.listener.right, P = this.listener.pos; L.seen = this.turn = this.turn || 1; L.g.gain.setTargetAtTime((L.k * vol) / (1 + d * 0.09), t, 0.08); L.s.playbackRate.setTargetAtTime(rate * L.rate, t, 0.1); if (P) L.p.pan.setTargetAtTime(clamp(((at.x - P.x) * R.x + (at.z - P.z) * R.z) / 22, -0.75, 0.75), t, 0.08);
+    const R = this.listener.right, P = this.listener.pos; L.seen = this.turn = this.turn || 1; if (P && t > L.w) { L.w = t + 0.3; const l = Math.hypot(at.x - P.x, at.z - P.z), b = this.behind(at, l); L.dim = b ? 0.65 : 1; L.f.frequency.setTargetAtTime(Math.min(b ? 1300 : 2e4, (L.own ? 9000 : 420) * Math.exp(-Math.max(0, l - 20) / 70)), t, 0.12); } L.g.gain.setTargetAtTime((L.k * L.dim * vol) / (1 + d * 0.09), t, 0.08); L.s.playbackRate.setTargetAtTime(rate * L.rate, t, 0.1); if (P) L.p.pan.setTargetAtTime(clamp(((at.x - P.x) * R.x + (at.z - P.z) * R.z) / 22, -0.75, 0.75), t, 0.08);
   }
   sweep(all = false) { if (!this.loops) return; const t = this.ctx.currentTime; for (const [id, L] of this.loops) if (all || L.seen !== this.turn) { L.g.gain.setTargetAtTime(0, t, 0.12); L.s.stop(t + 0.8); this.loops.delete(id); } this.turn = (this.turn || 1) + 1; }
 
-  emit(b, { vol = 1, rate = 1, at = null, delay = 0, from = 0, dur = 0, muffle = 0, near = 1 } = {}) {
+  /** Room for one more? When 32 sounds play already, the least important one makes way, or this one is not played. */
+  room(score, t) {
+    const V = (this.voices = this.voices.filter((v) => v.end > t)); if (V.length < MOST) return true; let low = null, ls = score;
+    for (const v of V) { const s = v.score - 0.8 * Math.max(0, 1 - (v.end - t) / v.len); if (s < ls) { ls = s; low = v; } } if (!low) return false;
+    V.splice(V.indexOf(low), 1); low.g.gain.cancelScheduledValues(t); low.g.gain.setTargetAtTime(0, t, 0.012); try { low.s.stop(t + 0.06); } catch { /* it had ended */ } return true;
+  }
+  emit(b, { vol = 1, rate = 1, at = null, delay = 0, from = 0, dur = 0, muffle = 0, near = 1, score = 3, top = false } = {}) {
     if (!b || !this.ctx || this.ctx.state !== 'running') return;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = clamp(rate * (0.35 + 0.65 * (this.slow ?? 1)), 0.1, 4); let v = vol, pan = 0;
     if (at && this.listener.pos) { const dx = at.x - this.listener.pos.x, dz = at.z - this.listener.pos.z, d = Math.hypot(dx, dz); v *= 1 / (1 + d * 0.1 * near); pan = clamp((dx * this.listener.right.x + dz * this.listener.right.z) / 14, -0.75, 0.75); }
-    if (!Number.isFinite(v + pan)) return; g.gain.value = v; if (muffle) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = muffle; s.connect(f).connect(g); } else s.connect(g); if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.out); } else g.connect(this.out);
+    if (!Number.isFinite(v + pan)) return; const bus = top ? this.top : this.rest, now = this.ctx.currentTime, len = (dur || b.duration) / s.playbackRate.value; if (!this.room(score, now)) return; this.voices.push({ s, g, score, len, end: now + delay + len }); g.gain.value = v; if (muffle) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = muffle; s.connect(f).connect(g); } else s.connect(g); if (pan) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(bus); } else g.connect(bus);
     const t = this.ctx.currentTime + delay; if (dur) { const r = s.playbackRate.value, e = dur / r; g.gain.setValueAtTime(v, t + e * 0.75); g.gain.linearRampToValueAtTime(0, t + e); s.start(t, from, dur); } else s.start(t);
   }
 
   /** Plays one event by name: your file when there is one, otherwise its stand-in. */
-  play(ev, { vol = 1, at = null, rate = 1, muffle = 0, near = 1 } = {}) {
-    const now = performance.now(); if (now - (this.recent[ev] || 0) < 12) return; this.recent[ev] = now;
+  play(ev, { vol = 1, at = null, rate = 1, muffle = 0, near = CARRY[ev] ?? 1 } = {}) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const P = this.listener.pos, far = at && P ? Math.hypot(at.x - P.x, at.z - P.z) : 0, own = !at; let loud = (vol * levelOf(ev)) / (1 + far * 0.1 * near); if (loud < 0.0015) return;
+    // The same event twice in one moment is heard once, the louder of the two: a far rifle never swallows yours.
+    const now = performance.now(), R = this.recent[ev]; if (R && now - R.t < 12 && loud <= R.loud * 1.3) return; this.recent[ev] = { t: now, loud };
+    // Others shoot a little quieter than you. Walls take the edge off, blasts come round them. Sound needs its time: what you see 340 m away you hear a second later.
+    const K = rank(ev, own), score = K + Math.min(0.95, loud * 3); if (!own && /_shot$/.test(ev)) vol *= 0.85; if (at && this.behind(at, far)) { vol *= K === 3 ? 0.75 : 0.58; muffle = Math.min(muffle || 2e4, K === 3 ? 2600 : 1700); }
+    const delay0 = far > 25 ? Math.min(0.9, (far - 25) / 343) : 0, way = { score, top: K === 3 }; if (BLAST.test(ev)) { const k = (loud - 0.09) * 2.8; if (delay0 > 0.05) setTimeout(() => this.duck(k), delay0 * 1000); else this.duck(k); }
     const B = BORROW[ev]; if (B && !this.mine[ev]?.length) { ev = B[0]; rate *= B[1]; }
-    const own = this.mine[ev]; if (own?.length) {
+    const mine = this.mine[ev]; if (mine?.length) {
       // Never the same recording twice in a row; pitch and loudness wander a little, and what is far away loses its edge.
-      const last = (this.last ||= {}), rest = own.length > 1 ? own.filter((c) => c !== last[ev]) : own, c = (last[ev] = pick(rest)), w = own.length > 2 ? 0.035 : 0.07, P = this.listener.pos, far = at && P ? Math.hypot(at.x - P.x, at.z - P.z) : 0; if (!muffle && far > 24) muffle = 9000 * Math.exp(-(far - 24) / 42) + 700;
-      vol *= rand(0.86, 1.06); this.emit(c.b, { vol: vol * c.gain, at, rate: rate * rand(1 - w, 1 + w), from: c.from, dur: c.dur, muffle, near }); return; }
-    for (const [set, v, r, delay] of STAND_IN[ev] || []) this.emit(this.buf[set] && pick(this.buf[set]), { vol: v * vol, rate: r * rate * rand(0.95, 1.05), at, delay, muffle, near });
+      const last = (this.last ||= {}), rest = mine.length > 1 ? mine.filter((c) => c !== last[ev]) : mine, c = (last[ev] = pick(rest)), w = mine.length > 2 ? 0.035 : 0.07; if (far > 24) muffle = Math.min(muffle || 2e4, 9000 * Math.exp(-(far - 24) / (42 / Math.sqrt(near))) + 700);
+      vol *= rand(0.86, 1.06); this.emit(c.b, { vol: vol * c.gain, at, rate: rate * rand(1 - w, 1 + w), from: c.from, dur: c.dur || 0, muffle, near, delay: delay0, ...way }); return; }
+    for (const [set, v, r, delay] of STAND_IN[ev] || []) this.emit(this.buf[set] && pick(this.buf[set]), { vol: v * vol, rate: r * rate * rand(0.95, 1.05), at, delay: (delay || 0) + delay0, muffle, near, ...way });
   }
   /** With a suppressor: your "silenced_shot" recording if there is one ("m4a1_silenced_shot" beats it), else the gun's own shot, muffled. */
   shot(id, at, quiet = false) {

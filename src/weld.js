@@ -1,5 +1,18 @@
 import * as THREE from 'three';
 
+/** A simpler shape for things far away: every corner moves to the middle of the corners near it (`cell` metres), and triangles that close up that way are left out. Takes a welded shape. */
+export function coarse(geo, cell) {
+  const P = geo.attributes.position, C = geo.attributes.color, I = geo.index, n = P.count, at = new Uint32Array(n), keys = new Map(), sum = [];
+  for (let i = 0; i < n; i++) {
+    // The colour is part of the key: leaves never melt into the trunk.
+    const k = `${Math.round(P.getX(i) / cell)},${Math.round(P.getY(i) / cell)},${Math.round(P.getZ(i) / cell)},${C.getX(i).toFixed(2)},${C.getY(i).toFixed(2)},${C.getZ(i).toFixed(2)}`; let j = keys.get(k); if (j === undefined) { keys.set(k, (j = sum.length)); sum.push([0, 0, 0, 0, i]); }
+    const s = sum[j]; s[0] += P.getX(i); s[1] += P.getY(i); s[2] += P.getZ(i); s[3]++; at[i] = j;
+  }
+  const pos = new Float32Array(sum.length * 3), col = new Uint8Array(sum.length * 3), idx = [], seen = new Set(); sum.forEach((s, j) => { pos.set([s[0] / s[3], s[1] / s[3], s[2] / s[3]], j * 3); col.set([C.getX(s[4]) * 255, C.getY(s[4]) * 255, C.getZ(s[4]) * 255], j * 3); });
+  for (let t = 0; t < I.count; t += 3) { const a = at[I.getX(t)], b = at[I.getX(t + 1)], c = at[I.getX(t + 2)]; if (a === b || b === c || a === c) continue; const m = Math.min(a, b, c), k = m === a ? `${a},${b},${c}` : m === b ? `${b},${c},${a}` : `${c},${a},${b}`; if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+
 /** Corners that are exactly the same are stored once and shared. Looks identical, but the graphics card works out far fewer of them. */
 export function weld(geo) {
   if (geo.index) return geo; const names = Object.keys(geo.attributes), A = names.map((k) => geo.attributes[k]), n = geo.attributes.position.count;

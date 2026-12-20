@@ -127,11 +127,11 @@ export const Air = {
     home: { value: V() }, land: { value: new THREE.Vector2(24, 24) },            // land: half the size of the map; the fog closes in past its edge
                                                     // camp x, z, and 0..1: seen from eye height in the camp instead of from above
     beam: { value: new THREE.Vector4() }, beamD: { value: new THREE.Vector4(0, 0, 1, 10) },
-    lamp: { value: [...Array(LAMPS)].map(() => new THREE.Vector4()) }, lampC: { value: [...Array(LAMPS)].map(() => new THREE.Color(0, 0, 0)) },
+    lampN: { value: 0 }, lamp: { value: [...Array(LAMPS)].map(() => new THREE.Vector4()) }, lampC: { value: [...Array(LAMPS)].map(() => new THREE.Color(0, 0, 0)) },
   },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
   fragmentShader: `
-    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT; uniform vec2 waveAt; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig, heat; uniform vec4 beam, beamD; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
+    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT; uniform vec2 waveAt; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig, heat; uniform vec4 beam, beamD; uniform int lampN; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
     float f(float v){ return v>=0.?min(v,24.):0.; }                                   // one broken pixel would be smeared into flashing blocks by the bloom
     float seen(vec3 P){                                                               // 1 where your soldier can see, 0 behind walls, smoke and their back
       vec2 r=P.xz-eye.xy; float d=length(r), a=atan(r.y,r.x), tall=mix(.45,3.2,smoothstep(.3,2.4,P.y)), los=0.;
@@ -145,13 +145,13 @@ export const Air = {
       if(press>.01){ vec2 e=(u-.5)*vec2(1.15,1.); rim=smoothstep(.2,.62,length(e))*press; vec2 s=(u-.5)*rim*.018; for(int i=1;i<6;i++){ vec3 b=texture2D(tDiffuse,u-s*float(i)).rgb; c+=vec3(f(b.r),f(b.g),f(b.b)); } c/=6.; }          // rounds close by: the edges smear and darken
       float dz=texture2D(tDepth,u).r; vec4 w=inv*vec4(vec3(u,dz)*2.-1.,1.); vec3 P=w.xyz/w.w, D=P-cam; float L=length(D); D/=L;
       float sky=step(.999999,dz)*home.z; c*=1.-(1.-sky)*cloud*smoothstep(.42,.62,texture2D(noiseT,P.xz*.0095-wind*time*.006).r);
-      float hid=eye.w>.01?(1.-seen(P))*eye.w:0., given=0.; hid*=1.-blaze.w*smoothstep(blaze.z,blaze.z*.45,length(P.xz-blaze.xy)); for(int i=0;i<4;i++) given=max(given,lit[i].w*smoothstep(.75,.35,length(P.xz-lit[i].xy))*smoothstep(.02,.2,P.y)); if(given>0.){ c=mix(c,c*vec3(1.9,.95,.8)+vec3(.10,.012,.006),given*hid); hid*=1.-given; } if(hid>0.){ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,mix(vec3(g),c,.35)*vec3(.43,.46,.52),hid); }
+      float hid=0., given=0.; if(eye.w>.01){ hid=(1.-seen(P))*eye.w; hid*=1.-blaze.w*smoothstep(blaze.z,blaze.z*.45,length(P.xz-blaze.xy)); for(int i=0;i<4;i++) given=max(given,lit[i].w*smoothstep(.75,.35,length(P.xz-lit[i].xy))*smoothstep(.02,.2,P.y)); if(given>0.){ c=mix(c,c*vec3(1.9,.95,.8)+vec3(.10,.012,.006),given*hid); hid*=1.-given; } if(hid>0.){ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,mix(vec3(g),c,.35)*vec3(.43,.46,.52),hid); } }
       vec2 q=P.xz+D.xz/max(-D.y,.2)*-.8;                                              // look the fog up a little above the ground, so it floats
       float n=texture2D(noiseT,q*.017-wind*time*.011).r*.65+texture2D(noiseT,q*.049-wind*time*.026+.3).g*.35;
       float far=smoothstep(0.,17.,max(abs(P.x)-land.x,abs(P.z)-land.y)), a=fogD*fogH*exp(-max(P.y,0.)/fogH)/max(-D.y,.25)*smoothstep(.22,.78,n)*2.+edge*far*(.6+.8*n);
       if(home.z>0.){ float s=smoothstep(10.,120.,length(P.xz-home.xy)), m=fogD*.1*L*exp(-max(P.y,0.)/(fogH*2.5))*(.5+n)+edge*s*s*(1.5+n)*(sky>.5?exp(-max(D.y,0.)*9.):1.); a=mix(a*(1.-sky),m,home.z); }
       float k=1.-exp(-a); vec3 glow=vec3(0.);
-      for(int i=0;i<${LAMPS};i++){ vec3 r=lamp[i].xyz-cam; float b=dot(r,D), d=sqrt(max(dot(r,r)-b*b,0.)+.05); glow+=lampC[i]*(atan((L-b)/d)+atan(b/d))/d*exp(-d/lamp[i].w); }
+      for(int i=0;i<lampN;i++){ vec3 r=lamp[i].xyz-cam; float b=dot(r,D), d=sqrt(max(dot(r,r)-b*b,0.)+.05); glow+=lampC[i]*(atan((L-b)/d)+atan(b/d))/d*exp(-d/lamp[i].w); }
       if(beam.w>.01){ vec3 o=beam.xyz-cam; float b=dot(D,beamD.xyz), e=dot(D,o), h=dot(beamD.xyz,o), s=clamp((b*e-h)/max(1.-b*b,.02),0.,beamD.w), tt=min(e+b*s,L+.4), r=length(cam+D*tt-beam.xyz-beamD.xyz*s)/(.05+s*.36); glow+=vec3(.75,.87,1.)*beam.w*exp(-r*r*2.2)/(1.2+s*.75)*smoothstep(beamD.w,beamD.w*.5,s); }
       c=mix(c,fogCol*(1.-.45*hid),k)+glow*(.55+.9*n)*(1.-.35*hid);
       float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,sat),0.); c=.18*pow(c/.18,vec3(con)); c*=mix(lift,gain,smoothstep(0.,.55,l));

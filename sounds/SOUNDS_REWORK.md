@@ -27,7 +27,7 @@ Priority 4 - ambience: amb_* each x1 more (different take, same length), thunder
 ## Fix for the 3-shots-in-one files
 Do not retake yet. The game can cut each file at its first gap of silence when it loads it (your files stay untouched). Hear it first; only the files that still sound wrong need a new recording. Planned, not built.
 
-## Sound study (after variations)
+## Sound study (built on 20 December 2026, in `src/audio.js`)
 1. **Loudness map:** your gun loudest, other guns by distance, explosions on top, vehicles under, footsteps and voices lowest. Target levels written in a table, measured in the game.
 2. **Priority:** limit how many sounds play at once (about 32). Explosions, your gun and hits win; distant footsteps drop first.
 3. **Ducking:** big explosions lower everything else for half a second.

@@ -1,5 +1,6 @@
 import { terrain } from './ground.js';
 import { Pace } from './fit.js';
+import { Picture, Glow, sharpen } from './picture.js';
 import '@fontsource/barlow-condensed/300.css';
 import '@fontsource/barlow-condensed/400.css';
 import '@fontsource/barlow-condensed/500.css';
@@ -8,7 +9,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { WEAPONS } from './weapons.js';
 import { KNIVES } from './knives.js';
@@ -131,14 +131,14 @@ async function boot() {
   restart(); game.state = 'menu'; game.filed = true;
 
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) }));
-  composer.addPass(new RenderPass(scene, camera)); composer.addPass(new AirPass(camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.6, 1.05)); composer.addPass(new OutputPass());
+  composer.addPass(new RenderPass(scene, camera)); composer.addPass(new AirPass(camera)); composer.addPass(new Glow(new THREE.Vector2(4, 4), 0.42, 0.42, 1.05)); composer.addPass(new OutputPass());
   // Sharpness follows the graphics card: capped on big screens, then stepped down (never back up, so it cannot pump) if frames run slow.
-  composer.renderTarget1.samples = 0; composer.renderTarget1.depthTexture = null; composer.renderTarget1.depthBuffer = false; const pace = new Pace(0.55, 0.88); let W = 0, H = 0, PR = 0, fixed = 0;                          // fixed: sharpness picked in the settings
-  const resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 1.75, Math.sqrt(2.6e6 / Math.max(1, w * h))) * (fixed || pace.value); if (!w || !h || (w === W && h === H && pr === PR)) return; W = w; H = h; PR = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  composer.renderTarget1.samples = 0; composer.renderTarget1.depthTexture = null; composer.renderTarget1.depthBuffer = false; const pace = new Pace(0.55, 0.88); let W = 0, H = 0, PR = 0; const picture = new Picture(renderer), look = () => { const L = picture.level; sharpen(composer, L.samples); mood.detail(L.shadow, L.every); pace.value = 1; pace.times.length = 0; W = 0; }; picture.changed = look; look();
+  const resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 1.75, Math.sqrt(picture.level.pixels / Math.max(1, w * h))) * pace.value; if (!w || !h || (w === W && h === H && pr === PR)) return; W = w; H = h; PR = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); { const c = renderer.domElement; composer.setPixelRatio(1); composer.setSize(c.width, c.height); } camera.aspect = w / h; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
 
   let slow = false, scale = 1; const right = V(TO_CAM.z, 0, -TO_CAM.x).normalize(), cutW = Array(FOCI).fill(0), from = V();
-  audio.listener.right = right;
+  audio.listener.right = right; audio.blocked = (p) => { const a = me.pos, dx = p.x - a.x, dz = p.z - a.z, l = Math.hypot(dx, dz); return l > 3 && !!arena.solids.ray(a.x, a.y + 2.2, a.z, dx / l, 0, dz / l, l - 1.2); };
   const update = (raw) => {
     if (input.hit('KeyB')) { slow = !slow; $('#slow').hidden = !slow; } if (input.hit('KeyL')) { const n = ORDER[(ORDER.indexOf(mood.name) + 1) % ORDER.length]; game.shift++; mood.go(n, 3); hud.banner(mood.label, '', 1.6); } if (input.hit('KeyT')) { mood.torch = !(mood.torch ?? mood.beam > 0.5); audio.play('latch'); }
     if (input.hit('Tab')) { game.think = !game.think; $('#think').hidden = !game.think; }
@@ -173,7 +173,7 @@ async function boot() {
     for (const g of armoury) g.group.visible = false; me.guns = want; me.idx = 0; me.prev = 1; me.swap = me.action = me.cycle = null; me.holster = 0; me.hands.gun = me.gun; me.gun.group.visible = true; hud.setGuns(want); hud.weapon(me);
   };
   const apply = () => {
-    const S = save.set; audio.level(S.volume, S.ambience); input.speed = S.mouse; player.shakeMul = S.shake; hud.numbers = S.numbers; fixed = { high: 1, medium: 0.78, low: 0.58 }[S.quality] || 0; me.hurtMul = 0.5 * LEVELS[save.level].hurt; { const v = VESTS[save.vest]; me.gear = v.gear; me.loud = v.loud; if (mode === 'camp') me.slots = v.slots; } if (mode === 'camp') kit();
+    const S = save.set; audio.level(S.volume, S.ambience); input.speed = S.mouse; player.shakeMul = S.shake; hud.numbers = S.numbers; me.hurtMul = 0.5 * LEVELS[save.level].hurt; { const v = VESTS[save.vest]; me.gear = v.gear; me.loud = v.loud; if (mode === 'camp') me.slots = v.slots; } if (mode === 'camp') kit();
   };
   const grab = () => { audio.start(); input.active = true; input.release(); input.flush(); input.away = false; input.x = W / 2; input.y = H / 2; input.capture(); };
   const play = () => { mode = 'play'; show('playing'); input.flush(); pace.times.length = 0; };
@@ -186,7 +186,7 @@ async function boot() {
   const enter = () => { file(); newStart(); lobby.setStart(game.start); restart(); sight.reset(); game.state = 'menu'; game.filed = true; overlay.update(squad, false, world); slow = false; scale = 1; audio.slow = 1; $('#slow').hidden = true; mood.torch = null; mode = 'camp'; menu.pause(false); menu.over(null); apply(); lobby.enter(); };
   const toCamp = () => { if (mode !== 'pause' && mode !== 'over') return; mode = 'leaving'; $('#veil').classList.add('on'); setTimeout(() => { enter(); $('#veil').classList.remove('on'); }, 260); };
   addEventListener('pad', () => hud.note(input.pad ? 'Touchpad controls' : 'Mouse controls', input.pad ? 'Point near an enemy and hold still' : '', 3)); addEventListener('amouse', () => hud.note('You are using a mouse', 'Touchpad help is off', 5)); addEventListener('maybepad', () => hud.note('Playing on a touchpad?', 'Press P for easy controls', 6));
-  const menu = new Menu({ save, guns: armoury, lobby, icons: itemIcons, act: { input, deploy, resume, again, camp: toCamp, apply } });
+  const menu = new Menu({ save, guns: armoury, lobby, icons: itemIcons, act: { input, picture, deploy, resume, again, camp: toCamp, apply } });
 
   addEventListener('keydown', (e) => { if (e.code === 'Escape') pause(); }); addEventListener('blur', pause); addEventListener('pagehide', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { once: true });                   // browsers only allow sound after the first click or key
@@ -204,10 +204,10 @@ async function boot() {
     mood.update(raw, lobby.on ? lobby.focus : player.focus, lobby.on ? null : me, lobby.on ? lobby.key : null); fx.update(raw, camera, () => null);
   };
   let last = performance.now(), manual = false; const times = [];
-  renderer.setAnimationLoop((now) => { resize(); const real = (now - last) / 1000, raw = clamp(real, 0, 0.05); last = now; if (manual) return; times.push(Math.max(0, real)); if (times.length > 120) times.shift(); advance(raw); if (mode === 'play' || mode === 'camp') { if (!fixed) pace.note(real); } render(); });
+  renderer.setAnimationLoop((now) => { if (!manual && !picture.due(now, mode === 'pause' ? 30 : undefined)) return; resize(); const real = (now - last) / 1000, raw = clamp(real, 0, 0.05); last = now; if (manual) return; times.push(Math.max(0, real)); if (times.length > 120) times.shift(); advance(raw); if (mode === 'play' || mode === 'camp') pace.note(real, picture.step); render(); });
 
   // Dev handle: lets tests step time deterministically even when the tab is in the background.
-  window.game = { THREE, V, terrain, mood, composer, state: game, world, arena, player, me, squad, fx, input, camera, hud, sight, audio, scene, renderer, WEAPONS, KITS, options, pool, save, lobby, menu, deploy, pause, resume, again, toCamp, enter, finish, mode: () => mode, begin: () => { lobby.leave(); $('#lobby').hidden = true; restart(); input.active = true; play(); }, restart, nextWave, spawn, update, render, quality: () => fixed || pace.value, fps: () => times.length / times.reduce((a, b) => a + b, 0), manual: (v) => (manual = v), step: (t, dt = 1 / 60) => { for (let i = Math.round(t / dt); i > 0; i--) advance(dt); resize(); render(); } };
+  window.game = { THREE, V, terrain, mood, composer, state: game, world, arena, player, me, squad, fx, input, camera, hud, sight, audio, scene, renderer, WEAPONS, KITS, options, pool, save, lobby, menu, deploy, pause, resume, again, toCamp, enter, finish, mode: () => mode, begin: () => { lobby.leave(); $('#lobby').hidden = true; restart(); input.active = true; play(); }, restart, nextWave, spawn, update, render, quality: () => pace.value, fps: () => times.length / times.reduce((a, b) => a + b, 0), manual: (v) => (manual = v), step: (t, dt = 1 / 60) => { for (let i = Math.round(t / dt); i > 0; i--) advance(dt); resize(); render(); } };
   $('#load').hidden = true; document.body.classList.add('loaded');
 }
 boot().catch((e) => { console.error(e); status.textContent = `Could not start: ${e.message}`; });

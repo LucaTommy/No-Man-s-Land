@@ -21,7 +21,7 @@ const SPOTS = 4, POINTS = 3, SHADOW = 48, RES = 4096, FLASH = new THREE.Color('#
 export class Mood {
   constructor(scene, renderer, arena, fx, audio) {
     Object.assign(this, { scene, arena, fx, audio }); this.weather = new Weather(scene); this.t = 0; this.strike = 0; this.next = 8; this.flashA = 0; this.torch = null;
-    this.sun = new THREE.DirectionalLight('#fff', 1); this.sun.castShadow = true; this.sun.shadow.mapSize.set(RES, RES); const c = this.sun.shadow.camera; this.wide = arena.shadow || SHADOW; c.left = c.bottom = -this.wide / 2; c.right = c.top = this.wide / 2; c.near = 1; c.far = this.wide * 2.3; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.045;
+    this.sun = new THREE.DirectionalLight('#fff', 1); this.sun.castShadow = true; this.res = RES; this.every = 1; this.beat = 0; this.reach = 1e9; this.sun.shadow.mapSize.set(RES, RES); const c = this.sun.shadow.camera; this.wide = arena.shadow || SHADOW; c.left = c.bottom = -this.wide / 2; c.right = c.top = this.wide / 2; c.near = 1; c.far = this.wide * 2.3; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.045;
     this.hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.hemi); this.dir = V(0, 1, 0); this.sx = V(); this.sy = V(); this.up = V(0, 1, 0);
     // A fixed handful of real lights is handed to whichever lamps are closest. Their shadows take turns: one is redrawn per frame.
     this.spots = [...Array(SPOTS)].map(() => { const l = new THREE.SpotLight('#ffd09a', 0, 17, 1.02, 0.75, 1.7); l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.camera.near = 0.25; l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.autoUpdate = false; scene.add(l, l.target); return { l, lamp: null }; });
@@ -71,7 +71,7 @@ export class Mood {
   }
 
   /** `key`: in the camp the torch is not on a gun but hangs behind the camera and lights whoever stands in front. */
-  update(dt, focus, me, key = null) {
+  update(dt, focus, me, key = null, air = focus) {      // air: where snow and rain fall around
     this.t += dt; U.time.value = this.t; if (this.k < 1) { const was = this.k; this.k = Math.min(1, this.k + dt * this.rate); this.cur = this.mix(this.from, this.to, smooth(this.k)); this.apply(this.cur); if (was < 0.5 && this.k >= 0.5) this.scene.environment = this.envs[this.name]; }
     const c = this.cur, m = MOODS[this.name], dip = this.k < 1 ? Math.abs(this.k - 0.5) * 2 : 1;
 
@@ -97,13 +97,18 @@ export class Mood {
       const B = Air.uniforms, q = this.aim, w = this.arena.solids.ray(F.position.x, F.position.y - 0.05, F.position.z, q.x, 0, q.z, 12); B.beam.value.set(F.position.x, F.position.y, F.position.z, this.beam * (0.1 + c.fogD * 0.7 + c.rain * 0.05)); B.beamD.value.set(q.x, 0, q.z, w ? w.distance + 0.6 : 12); } else Air.uniforms.beam.value.w = 0;
 
     const G = Air.uniforms, near = this.arena.lamps.slice().sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z)), haze = 0.35 + clamp(c.fogD * 6, 0, 1) + c.rain * 0.3;
-    for (let i = 0; i < LAMPS; i++) { const p = near[i], L = G.lamp.value[i]; if (!p) { G.lampC.value[i].setRGB(0, 0, 0); continue; } L.set(p.x, p.y, p.z, p.kind === 'lamp' ? 1.9 : 1.1); G.lampC.value[i].copy(p.color).multiplyScalar(p.now * p.glow * haze); }
-    this.weather.update(focus); this.follow(focus);
+    // Only lamps that are lit and on the screen: every one of them is worked out for every pixel.
+    let lit = 0; for (const p of near) { if (lit >= LAMPS || Math.hypot(p.x - focus.x, p.z - focus.z) > this.reach) break; const k = p.now * p.glow * haze; if (!(k > 0.004)) continue; G.lamp.value[lit].set(p.x, p.y, p.z, p.kind === 'lamp' ? 1.9 : 1.1); G.lampC.value[lit++].copy(p.color).multiplyScalar(k); } G.lampN.value = lit;
+    this.weather.update(air); this.follow(focus);
   }
+  /** How sharp the sun's shadows are, and on which frames they are drawn anew. */
+  detail(res, every) { this.every = every; if (res === this.res) return; this.res = res; const S = this.sun.shadow; S.mapSize.set(res, res); S.map?.dispose(); S.map = null; }
   /** From a plane you see more ground, so the shadows have to reach further. */
   widen(w) { if (w === this.wide) return; this.wide = w; const c = this.sun.shadow.camera; c.left = c.bottom = -w / 2; c.right = c.top = w / 2; c.far = w * 2.3; c.updateProjectionMatrix(); const k = w / 74; this.sun.shadow.bias = -0.0004 * k; this.sun.shadow.normalBias = 0.045 * k * (k > 1 ? 1.6 : 1); }
   /** Moves the sun's shadow with the player, in whole texels so its edges never crawl. */
   follow(p) {
-    const tex = this.wide / RES, a = Math.round(p.dot(this.sx) / tex) * tex, b = Math.round(p.dot(this.sy) / tex) * tex; this.sun.target.position.copy(this.sx).multiplyScalar(a).addScaledVector(this.sy, b).addScaledVector(this.dir, p.dot(this.dir)); this.sun.position.copy(this.sun.target.position).addScaledVector(this.dir, this.wide * 1.25);
+    const S = this.sun.shadow, every = this.wide > 190 ? 2 : this.every; this.beat++; S.autoUpdate = every < 2; if (!S.autoUpdate) { if (this.beat % every) return; S.needsUpdate = true;        // high up, every second frame is enough
+      }
+    const tex = this.wide / this.res, a = Math.round(p.dot(this.sx) / tex) * tex, b = Math.round(p.dot(this.sy) / tex) * tex; this.sun.target.position.copy(this.sx).multiplyScalar(a).addScaledVector(this.sy, b).addScaledVector(this.dir, p.dot(this.dir)); this.sun.position.copy(this.sun.target.position).addScaledVector(this.dir, this.wide * 1.25);
   }
 }

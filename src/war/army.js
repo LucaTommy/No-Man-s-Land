@@ -90,7 +90,7 @@ export class Match {
     for (const s of this.all) {
       if (s.state === 'down') { s.t -= dt; if (s.f?.ragdoll) s.pos.copy(s.f.ragdoll.p.H.x); if (s.t < 0) this.pass(s); else if (!s.f && !s.human && Math.random() < dt * 0.06) this.revive(s, null); continue; }
       if (s.state === 'dead') { if (s.human || this.over) continue; s.t -= dt; if (s.t < 0) this.back(s); continue; }
-      if (s.ride) { if (s.hp < 100 && this.now - (s.hot ?? -9) > 7) s.hp = Math.min(100, s.hp + 13 * dt); } else if (s.f) { s.pos.copy(s.f.pos); s.vel.copy(s.f.vel); s.yaw = s.f.yaw; s.hp = s.f.hp; if (s.hp < 100 && this.now - (s.hot ?? -9) > 7) s.f.hp = s.hp = Math.min(100, s.hp + 13 * dt); } else if (!s.human) this.distant(s, dt);
+      if (s.ride || s.f) s.trail = null; if (s.ride) { if (s.hp < 100 && this.now - (s.hot ?? -9) > 7) s.hp = Math.min(100, s.hp + 13 * dt); } else if (s.f) { s.pos.copy(s.f.pos); s.vel.copy(s.f.vel); s.yaw = s.f.yaw; s.hp = s.f.hp; if (s.hp < 100 && this.now - (s.hot ?? -9) > 7) s.f.hp = s.hp = Math.min(100, s.hp + 13 * dt); } else if (!s.human) this.distant(s, dt);
     }
     this.fleet?.update(dt); if ((this.beat -= dt) < 0) { this.beat = 0.2; this.lend(); }
   }
@@ -151,9 +151,11 @@ export class Match {
       s.look = rand(0.35, 0.8); const reach = s.cls === 'scout' ? 64 : 42, close = this.away(p) < 125; let best = null, bd = reach; for (const e of this.armies[1 - s.team]) { if (!e.alive || e.hidden || this.now - (e.born || 0) < 1.5 || (e.human && !this.fair(p, e))) continue; const l = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) * (e === s.foe ? 0.8 : 1); if (l < bd) { bd = l; best = e; } }
       if (best && close && !this.on.clear(s, best)) best = null; s.foe = best; if (best) { s.yaw = Math.atan2(-(best.pos.x - p.x), -(best.pos.z - p.z)); if (close) { if (s.burst <= 0) { s.burst = s.gun.mode === 'auto' ? 3 + ((rand(6) | 0)) : 1; s.cool = rand(0.2); } } else { s.fired = this.now; if (Math.random() < (0.09 + s.skill * 0.09) * { assault: 1.25, medic: 1.15, support: 1.35, scout: 0.36 }[s.cls] * EDGE[s.team]) this.hurt(best, rand(25, 70) * (s.cls === 'scout' ? 1.6 : 1), s, { id: s.gun.id, zone: Math.random() < 0.12 ? 'head' : 'body' }); } }
     }
-    const g = lead?.alive && !q.order && s.job?.kind === 'raid' ? s.job.g : lead?.alive && !q.order ? { x: lead.pos.x, z: lead.pos.z, flow: this.on.homeward?.(lead, p), r: 6 } : q.via || q.goal; if (!g?.flow) return; const far = F.far(g.flow, p.x, p.z), stop = q.via === g ? 4 : 5 + s.slot * 2.2; let sp = s.foe ? (s.nerve > 0.7 ? 2.4 : 0.6) : 4.5;
-    if (far < stop || far > 5000) sp = 0; if (sp && F.ahead(g.flow, p, (s.to ||= { x: 0, z: 0 }), 5)) { const dx = s.to.x - p.x, dz = s.to.z - p.z, l = Math.hypot(dx, dz) || 1, m = Math.min(l, sp * d); p.x += (dx / l) * m; p.z += (dz / l) * m; s.vel.set((dx / l) * sp, 0, (dz / l) * sp); if (!s.foe) s.yaw = Math.atan2(-dx, -dz); } else s.vel.set(0, 0, 0); p.y = this.map.land.at(p.x, p.z);
+    const T = this.trace(s, d); const g = lead?.alive && !q.order && s.job?.kind === 'raid' ? s.job.g : lead?.alive && !q.order ? { x: lead.pos.x, z: lead.pos.z, flow: this.on.homeward?.(lead, p), r: 6 } : q.via || q.goal; if (!g?.flow) { T.bx = p.x; T.bz = p.z; return; } const far = F.far(g.flow, p.x, p.z), stop = q.via === g ? 4 : 5 + s.slot * 2.2; let sp = s.foe ? (s.nerve > 0.7 ? 2.4 : 0.6) : 4.5;
+    if (far < stop || far > 5000) sp = 0; if (sp && F.ahead(g.flow, p, (s.to ||= { x: 0, z: 0 }), 5)) { const dx = s.to.x - p.x, dz = s.to.z - p.z, l = Math.hypot(dx, dz) || 1, m = Math.min(l, sp * d); p.x += (dx / l) * m; p.z += (dz / l) * m; s.vel.set((dx / l) * sp, 0, (dz / l) * sp); if (!s.foe) s.yaw = Math.atan2(-dx, -dz); } else s.vel.set(0, 0, 0); p.y = this.map.land.at(p.x, p.z); T.bx = p.x; T.bz = p.z;
   }
+  /** They think five times a second but are drawn on every frame: the way between two thoughts, for crowd.js. */
+  trace(s, d) { const p = s.pos, T = (s.trail ||= { ax: p.x, az: p.z, bx: p.x, bz: p.z, d: 0.2 }); const k = Math.min(1, d / T.d); T.ax += (T.bx - T.ax) * k; T.az += (T.bz - T.az) * k; T.d = d; if (Math.hypot(T.ax - p.x, T.az - p.z) > 3) { T.ax = p.x; T.az = p.z; } return T; }
   /** Close enough for you to hear and see the rounds coming: real bullets. */
   burst(s, dt) { if ((s.cool -= dt) > 0) return; const e = s.foe, D = s.gun; if (!e?.alive) { s.burst = 0; return; } s.burst--; s.cool = 60 / D.rpm; s.fired = this.now; this.on.shot?.(s, e, D); }
 
@@ -163,7 +165,8 @@ export class Match {
   own(s) { return s.human; }
   lend() {
     const want = []; for (const s of this.all) { if (this.own(s) || s.ride) continue; const d = this.away(s.pos); s.d = d; if (s.f && s.alive && d > FAR) this.on.free?.(s); else if (s.alive && !s.f && d < NEAR) want.push(s); }
-    want.sort((a, b) => a.d - b.d); for (const s of want) if (!this.on.body?.(s)) { const worst = this.all.filter((o) => o.f && o.alive && !this.own(o) && o.d > s.d + 14).sort((a, b) => b.d - a.d)[0]; if (!worst) break; this.on.free?.(worst); this.on.body?.(s); }
+    want.sort((a, b) => a.d - b.d); for (const s of want) { const T = s.trail; if (T) { const k = Math.min(1, s.tick / T.d); s.pos.x = T.ax + (T.bx - T.ax) * k; s.pos.z = T.az + (T.bz - T.az) * k; s.trail = null; } }
+    for (const s of want) if (!this.on.body?.(s)) { const worst = this.all.filter((o) => o.f && o.alive && !this.own(o) && o.d > s.d + 14).sort((a, b) => b.d - a.d)[0]; if (!worst) break; this.on.free?.(worst); this.on.body?.(s); }
   }
   /** Best first, for the list on the Tab key. */
   board(team) { return [...this.armies[team]].sort((a, b) => b.score - a.score); }

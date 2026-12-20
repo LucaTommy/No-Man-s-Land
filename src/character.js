@@ -2,6 +2,7 @@ import { bodyLook } from './look.js';
 import { terrain } from './ground.js';
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V, clamp, clamp01, lerp, smooth, damp, wrap, dampAngle, frameQuat, Spring } from './math.js';
 
 const UP = V(0, 1, 0), DOWN = V(0, -1, 0);
@@ -23,6 +24,19 @@ function swing(K, t, out) {
 }
 const s1 = [0, 0, 0], s2 = [0, 0, 0], s3 = [0, 0, 0], step = { z: 0, y: 0, pitch: 0, down: false };
 
+/** Every soldier comes as five meshes, one per colour. Sewn into one with the colours painted on, a full battle takes a fifth of the work. */
+const sewn = new WeakSet();
+function sew(scene) {
+  if (sewn.has(scene)) return; sewn.add(scene); const nodes = []; scene.traverse((o) => { if (o.isGroup && o.children.filter((c) => c.isSkinnedMesh).length > 1) nodes.push(o); });
+  for (const node of nodes) {
+    const list = node.children.filter((c) => c.isSkinnedMesh), m0 = list[0].material, same = (m) => !m.map && !m.normalMap && !m.transparent && m.roughness === m0.roughness && m.metalness === m0.metalness && m.side === m0.side && m.emissive?.getHex() === 0;
+    if (!list.every((o) => same(o.material) && o.bindMatrix.equals(list[0].bindMatrix) && o.skeleton.bones.every((x, i) => x === list[0].skeleton.bones[i]) && o.matrix.equals(list[0].matrix))) continue;
+    const geo = mergeGeometries(list.map((o) => { const g = o.geometry.clone(), n = g.attributes.position.count, c = o.material.color, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([c.r, c.g, c.b], i * 3); g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; })); if (!geo) continue;
+    const mat = m0.clone(); mat.name = 'Uniform'; mat.color.set('#fff'); mat.vertexColors = true; const one = new THREE.SkinnedMesh(geo, mat); one.name = `${node.name}_All`; one.position.copy(list[0].position); one.quaternion.copy(list[0].quaternion); one.scale.copy(list[0].scale);
+    if (list[0].morphTargetDictionary) { one.morphTargetDictionary = { ...list[0].morphTargetDictionary }; one.morphTargetInfluences = list[0].morphTargetInfluences.map(() => 0); } one.bind(list[0].skeleton, list[0].bindMatrix); for (const o of list) node.remove(o); node.add(one);
+  }
+}
+
 /**
  * Rigged character. The pack only ships idle/walk/run, so those clips drive the legs and the rest is layered on:
  *   clips (arms only) -> hips and legs by a stride of our own + foot IK (strafing, crouch, slopes) -> spine aim twist -> head look -> arm IK on the gun
@@ -31,7 +45,7 @@ const s1 = [0, 0, 0], s2 = [0, 0, 0], s3 = [0, 0, 0], step = { z: 0, y: 0, pitch
 export class Character {
   constructor(gltf) {
     this.root = new THREE.Group();
-    const body = clone(gltf.scene); this.root.add(body);
+    sew(gltf.scene); const body = clone(gltf.scene); this.root.add(body);
     this.skins = [];
     const bones = (this.bones = {});
     body.traverse((o) => {
