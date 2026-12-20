@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { V, clamp, clamp01, rand, pick } from '../math.js';
 import { terrain } from '../ground.js';
 import { HX, HZ, WATER } from './land.js';
@@ -98,6 +99,7 @@ export class Trails {
     Object.assign(this, { fleet, fx }); const tint = (g, c) => { const n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; }, fin = (r) => new THREE.BoxGeometry(1.25, 0.05, 0.5).rotateZ(r).translate(0, 0, -1.35);
     const G = mergeGeometries([tint(new THREE.CylinderGeometry(0.24, 0.24, 3, 10).rotateX(Math.PI / 2), [0.62, 0.63, 0.62]), tint(new THREE.ConeGeometry(0.24, 0.75, 10).rotateX(Math.PI / 2).translate(0, 0, 1.87), [0.3, 0.05, 0.03]), tint(fin(Math.PI / 4), [0.2, 0.2, 0.2]), tint(fin(-Math.PI / 4), [0.2, 0.2, 0.2])]);
     this.m = new THREE.InstancedMesh(G, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }), MAX); this.m.castShadow = true; this.m.frustumCulled = false; this.m.count = 0; scene.add(this.m);
+    new GLTFLoader().load('models/missile.glb', (g) => { const k = []; g.scene.traverse((o) => { if (o.isMesh) k.push(o); }); if (!k[0]) return; const old = this.m.geometry, mat = k[0].material; mat.metalness = Math.min(mat.metalness ?? 0, 0.35); this.m.geometry = k[0].geometry; this.m.material = mat; old.dispose(); }, undefined, () => {});      // a real missile model; the coded one stays if it cannot load
   }
   update(dt, at, view) {
     const P = this.fx.P; let n = 0; for (const o of this.fleet.missiles.list) {

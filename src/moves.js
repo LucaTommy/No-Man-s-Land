@@ -11,6 +11,8 @@ export const MOVES = {
   prone: { from: 0, to: 0.3, rate: 1, loop: true, wait: 0 },
   crawl: { from: 0, to: 2.3, rate: 1, loop: true, wait: 0 },
   revive: { from: 0, to: 8.4, rate: 1, loop: true, wait: 0 },
+  swim: { from: 0, to: 4.5, rate: 1, loop: true, wait: 0 },
+  float: { from: 0, to: 3, rate: 1, loop: true, wait: 0 },
 };
 let data = null; const q = new THREE.Quaternion(), p = new THREE.Quaternion(), w = new THREE.Quaternion(), v = new THREE.Vector3();
 export const loadMoves = () => fetch('models/moves.json').then((r) => r.json()).then((d) => { data = d; }).catch(() => {});

@@ -114,10 +114,10 @@ export class Boat extends Motor {
   get home_() { const P = this.pad; return !!P && Math.hypot(this.pos.x - P.x, this.pos.z - P.z) < 45; }
   /** Bullets do not reach a submarine under water, but the cannon of an aircraft still does, at less than half its strength. */
   struck(d, D, by) { if (this.dived) { if (!D.hull) return 0; D = { ...D, hull: D.hull * 0.45 }; } return super.struck(d, D, by); }
-  /** Out onto a pier, a deck or a beach within reach; out at sea nobody leaves a boat that floats. */
+  /** Out onto a pier, a deck or a beach within reach; out at sea you swim, and press E at the hull to climb back. */
   out(s) {
     const F = this.map.field, i = this.crew.indexOf(s); if (i < 0) return; const near = F.open(this.pos.x, this.pos.z, this.K.long + 9);
-    if (!near && this.live && !this.M.over) { if (s.human) this.fleet.on.stay?.(s, this); return; } super.out(s);
+    if (!near && this.live && !this.M.over && (!s.human || this.dived)) { if (s.human) this.fleet.on.stay?.(s, this); return; } super.out(s);       // a bot stays aboard at sea, you can dive in and swim; not out of a submarine under water
   }
   /** A crew from the soldiers about the harbour, who have nothing better to do than go to sea. Says whether anybody came. */
   muster() {

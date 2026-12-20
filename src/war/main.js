@@ -30,7 +30,7 @@ import { MAP } from './maps/index.js';
 import { Vote, CHOICES, HERE, leave, note } from './vote.js';
 import { HX, HZ } from './land.js';
 import { WarWorld, Poles } from './world.js';
-import { LAST, Match } from './army.js';
+import { LAST, Match, ROUND } from './army.js';
 import { Brain } from './brain.js';
 import { Tactics } from './squad.js';
 import { Fleet, KINDS, armName } from './motor.js';
@@ -64,7 +64,7 @@ MOODS.field = { label: 'Afternoon', az: 300, el: 44, sun: ['#ffe2b4', 5.2], sky:
 const TODAY = { label: 'Clear morning', az: 228, el: 52, sun: ['#fff6ea', 5.6], sky: ['#8fb4e6', 1.9], ground: '#6e7372', env: ['#86a6cf', '#e8eef5', 0.8], fog: ['#b9c9da', 0.007, 2.3, 0.8], dust: 0.25, dustCol: '#e6eef7', cloud: 0.25, wind: [1.2, 0.45], sat: 0.98, con: 1.12, vig: 0.3, lift: '#cfe0f5', gain: '#fff1de', smoke: 0.8, rim: 0.55, sky2: ['#3f6fb0', '#f4efe6', 0, 1.2] };
 if (MAP.mood) Object.assign(MOODS.field, MAP.mood); else if (MODERN) Object.assign(MOODS.field, TODAY);
 for (const [k, m] of Object.entries(MAP.moods || {})) { MOODS[k] = { ...MOODS.field, ...m }; SKIES.push(k); }      // a map can bring its own weather and times of day, one per round
-const ROUNDS = MAP.rounds || ['field', 'dusk', 'storm', 'dawn'];
+const ROUNDS = MAP.rounds || ['field', 'dusk', 'storm', 'dawn']; let skyNow = 'field';
 
 async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
@@ -133,7 +133,7 @@ async function boot() {
     /** The round is over and the votes are in: true when it goes on somewhere else. */
     next: () => { if (vote.won === null || vote.won === HERE) return false; if (!vote.gone) { vote.gone = true; const c = CHOICES[vote.won], s = hud.me; server.move(c.q); pause(); leave({ ...ticket(s), round: match.round, host: box?.door ? { code: box.code, key: box.key } : null }); $('#load').hidden = false; status.textContent = `Going to ${c.name}`; setTimeout(() => go(c.q), server.all.length ? 700 : 60); } return true; },
     over: (team) => { vote.open(); for (const p of people()) p.audio.play(team === p.s.team ? 'flag_ours' : 'flag_lost'); },
-    start: (n) => { vote.close(); for (const c of corpses) home(c.f); corpses = []; for (const p of people()) if (p.s.f) lay(p); for (const g of guests) { g.tally = {}; g.gone = g.wait = 0; g.death = g.lastBy = null; g.out = true; } world.clear(); garage?.clear(); if (n > 1) { mood.go(ROUNDS[(n - 1) % ROUNDS.length], 2); audio.play('whistle'); } if (mode === 'play') toMap(0); war.wait = 0; war.lastBy = null; war.tally = {}; },
+    start: (n) => { vote.close(); for (const c of corpses) home(c.f); corpses = []; for (const p of people()) if (p.s.f) lay(p); for (const g of guests) { g.tally = {}; g.gone = g.wait = 0; g.death = g.lastBy = null; g.out = true; } world.clear(); garage?.clear(); if (n > 1) { skyNow = ROUNDS[(n - 1) % ROUNDS.length]; mood.go(skyNow, 2); audio.play('whistle'); } if (mode === 'play') toMap(0); war.wait = 0; war.lastBy = null; war.tally = {}; },
   });
   for (const f of match.flags) { const o = map.field.open(f.x + (f.stand?.[0] || 0), f.z + (f.stand?.[1] || 0), 14) || f; f.px = o.x; f.pz = o.z; f.y = terrain.at(o.x, o.z); } const poles = new Poles(scene, match.flags, (x, z) => terrain.at(x, z)); world.soldiers = match.all; match.scout(); const fleet = new Fleet(match, map, {}, sky); fleet.scout(); world.motors = fleet.list; world.planes = fleet.list.filter((v) => v.K.air); world.rider = () => hud.me?.ride?.pos;
   garage = new Garage({ scene, files: gulf ? [cars, today, air, gulf] : MODERN ? [cars, today, air] : [cars, air], make: bodyOf, camera, mine: () => hud.me?.ride, fleet, map, fx, audio, body: () => body(0), take: (id) => take(id), give: (g) => { g.group.visible = false; (rack[g.def.id] ||= []).push(g); } }); const over = new Sky({ scene, garage, fleet, world, match, map }), trails = new Trails(scene, fleet, fx);
@@ -276,7 +276,7 @@ async function boot() {
   $('#menu').onclick = () => menu(true); $('#resume').onclick = () => (mode === 'pause' ? resume() : menu(false)); $('#change').onclick = () => { menu(false); choose(); }; $('#leave').onclick = () => { location.href = './'; }; $('#redeploy').onclick = () => { $('#pause').hidden = true; mode = 'play'; const s = hud.me; if (net) { net.give(); hud.ride(null); s.ride = null; s.state = 'dead'; } else if (s.ride) { s.ride.drop(s); s.state = 'dead'; s.deaths++; hud.ride(null); } else if (s.alive) { s.f.cause = {}; me.die(V(0, 0, 1), me.chest, 10, null); } if (s.state === 'down') match.pass(s); lay(war); war.gone = 0; toMap(5); };
 
   const update = (raw) => {
-    const dt = raw, s = hud.me; if (!net) vote.run(dt); if (mode === 'play') vote.play(input); vote.draw(dt, mode === 'play' || mode === 'land', s?.team); if (guests.length) war.quiet = false; war.budget = 3 + guests.length * 2; world.time += 0;
+    const dt = raw, s = hud.me; if (!net) vote.run(dt); if (mode === 'play') vote.play(input); vote.draw(dt, mode === 'play' || mode === 'land', s?.team); if (guests.length) war.quiet = false; war.budget = 3 + guests.length * 2; world.time += 0; if (mode === 'play' && match.round > 0 && !match.over) { const w = ROUNDS[(match.round - 1 + (match.time < ROUND / 2 ? 1 : 0)) % ROUNDS.length]; if (w !== skyNow) { skyNow = w; mood.go(w, 50); } }      // the day moves on halfway through every round
     if (mode === 'play') {
       if (input.hit('KeyT') && !me.dead) war.calling = !war.calling; if (war.calling && !vote.on && input.slot >= 0 && input.slot < ORDERS.length) war.order(input.slot); if (input.hit('KeyM')) big.show(!big.open, input); const ship = s.ride;
       // The ship's mortar: stop her, press G, and the camera goes up until you see as far as the bomb flies. Then fifteen seconds to load the next.

@@ -6,7 +6,7 @@ import { V, clamp, clamp01, lerp, rand } from './math.js';
 const G = 14;                         // throwables fall a little faster than life so lobs stay snappy
 export const THROWABLES = {
   frag: { name: 'Frag', model: 'Grenade_Frag', carry: 3, fuse: 1.9, r: 6.5, dmg: 240 },
-  smoke: { name: 'Smoke', model: 'Grenade_Smoke_Grey', carry: 2, fuse: 1.1, r: 3.4, time: 13 },
+  smoke: { name: 'Smoke', model: 'Grenade_Smoke_Grey', carry: 2, fuse: 1.1, r: 5.2, time: 16 },
   stun: { name: 'Stun', model: 'Grenade_Stun', carry: 2, fuse: 1.2, r: 7.5 },
   molotov: { name: 'Molotov', model: 'Molotov', carry: 2, fuse: 9, r: 2.5, time: 7, dps: 22 },
 };

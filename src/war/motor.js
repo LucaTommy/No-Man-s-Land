@@ -124,8 +124,8 @@ export class Motor {
   swap(s, i) { if (i < 0 || i >= this.crew.length || i === s.seat) return false; const o = this.crew[i]; if (o?.human) return false; this.crew[s.seat] = o || null; if (o) o.seat = s.seat; this.reset(s.seat); this.crew[i] = s; s.seat = i; this.reset(i); return true; }
   /** Out of the vehicle, onto solid ground next to it. */
   out(s) {
-    const i = this.crew.indexOf(s); if (i < 0) return; if (this.afloat && this.live && !this.M.over && !this.map.field.open(this.pos.x, this.pos.z, this.K.long + 4)) { if (s.human) this.fleet.on.stay?.(s, this); return; }      // nobody climbs out into deep water
-    this.crew[i] = null; this.reset(i); s.ride = null; const F = this.map.field; let best = null; for (const [x, z] of [[-1, 0.2], [1, 0.2], [-1, -0.5], [1, -0.5], [0, 1], [0, -1]]) { const p = this.point(a.set(x * (this.K.wide + 0.75), 0, z * (this.K.long + 0.9))), o = F.open(p.x, p.z, 1.6); if (o && !this.inside(o.x, o.z, 0.3)) { best = o; break; } } best ||= F.open(this.pos.x, this.pos.z, 12) || this.pos;
+    const i = this.crew.indexOf(s); if (i < 0) return; const dry = this.map.field.open(this.pos.x, this.pos.z, this.K.long + 4); if (this.afloat && this.live && !this.M.over && !dry && !s.human) return;      // bots do not climb out into deep water; you swim
+    this.crew[i] = null; this.reset(i); s.ride = null; const F = this.map.field; let best = null; for (const [x, z] of [[-1, 0.2], [1, 0.2], [-1, -0.5], [1, -0.5], [0, 1], [0, -1]]) { const p = this.point(a.set(x * (this.K.wide + 0.75), 0, z * (this.K.long + 0.9))), o = F.open(p.x, p.z, 1.6); if (o && !this.inside(o.x, o.z, 0.3)) { best = o; break; } } best ||= ((this.afloat || this.K.boat) && !dry ? this.point(a.set(this.K.wide + 1.6, 0, 0.2)) : F.open(this.pos.x, this.pos.z, 12)) || this.pos;
     s.pos.set(best.x, this.map.land.at(best.x, best.z), best.z); s.vel.set(0, 0, 0); s.yaw = this.yaw; s.got = this.M.now; this.fleet.on.ride?.(s, this, false); if (s.human && !this.crew.some((o) => o?.human)) for (const o of this.people) if (o.squad === s.squad) this.out(o);
   }
   /** Gone without a trace: killed, or the round is over. */

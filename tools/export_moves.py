@@ -6,7 +6,7 @@ import bpy, json, os, sys
 from mathutils import Quaternion
 
 src, out = sys.argv[sys.argv.index('--') + 1:][:2]
-MOVES = {'roll': ('roll', 2), 'slide': ('slide', 2), 'revive': ('reviving', 5), 'rise': ('prone/prone_to_crouch', 3), 'drop': ('prone/couch_to_prone', 3), 'prone': ('prone/prone_firing_rifle', 10), 'crawl': ('prone/prone_forward', 3), 'vault': ('jump_over', 3)}
+MOVES = {'roll': ('roll', 2), 'slide': ('slide', 2), 'revive': ('reviving', 5), 'rise': ('prone/prone_to_crouch', 3), 'drop': ('prone/couch_to_prone', 3), 'prone': ('prone/prone_firing_rifle', 10), 'crawl': ('prone/prone_forward', 3), 'vault': ('jump_over', 3), 'swim': ('swim', 2), 'float': ('swim_idle', 3)}
 BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase']
 R = {}
 for name, (file, every) in MOVES.items():

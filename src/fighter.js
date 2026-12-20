@@ -239,6 +239,7 @@ export class Fighter {
   update(dt, I) {
     if (this.dead) { this.ragdoll.update(dt); return; }
     this.dazed = Math.max(0, this.dazed - dt); this.shove.multiplyScalar(Math.exp(-5 * dt)); this.time += dt; this.stun = Math.max(0, this.stun - dt); this.suppress = Math.max(0, this.suppress - dt * 0.45); this.exposed = Math.max(0, this.exposed - dt);
+    if (haveMoves() && this.wet()) { this.swim(dt, I); return; }
     if (!this.stunt && !!I.prone !== this.prone && this.perform(I.prone ? 'drop' : 'rise')) this.prone = !!I.prone;
     if (I.tend && !this.stunt) this.perform('revive'); if (this.stunt && this.moving(dt, I)) return;
     const trig = !!I.fire && this.stun <= 0, aimBtn = I.aim, pulled = !!I.pulled, any = I.mx || I.mz;
@@ -317,6 +318,23 @@ export class Fighter {
   /** How the ground lies here, as a turn: a body that lies down follows it. */
   slope(k = 1) { return qt.setFromUnitVectors(UP, terrain.normal(this.pos.x, this.pos.z)).slerp(FLAT, 1 - k); }
   /** Flat on the ground: lying still, or pulling yourself along. The hands go on the gun as always. */
+  /** Deeper than a metre: you swim, and the gun stays on your back. Only where the world has a sea. */
+  wet() {
+    const sea = this.world.sea, d = sea == null || this.stunt || this.dead ? 0 : sea - terrain.at(this.pos.x, this.pos.z); const deep = this.swims ? d > 0.85 : d > 1.25;
+    if (deep && !this.swims) { this.swims = true; this.prone = this.crawls = false; this.gun.group.visible = false; this.swimT = 0; hold(this.char); this.easing = 1; this.stroke = null; }
+    else if (!deep && this.swims) { this.swims = false; if (!this.dead) this.gun.group.visible = true; hold(this.char); this.easing = 1; this.char.root.rotation.set(0, 0, 0); }
+    return this.swims;
+  }
+  swim(dt, I) {
+    const sea = this.world.sea, gx = I.mx || 0, gz = I.mz || 0, want = I.sprint ? 3.2 : 2.3, go = Math.hypot(gx, gz) > 0.1; this.crouching = this.sprinting = false;
+    this.vel.x = damp(this.vel.x, gx * want, 4, dt); this.vel.z = damp(this.vel.z, gz * want, 4, dt); this.pos.addScaledVector(this.vel, dt); this.world.contain(this);
+    const v = Math.hypot(this.vel.x, this.vel.z), moving = v > 0.35; if (go) this.yaw += wrap(Math.atan2(-gx, -gz) - this.yaw) * (1 - Math.exp(-7 * dt)); this.lastYaw = this.yaw;
+    this.pos.y = damp(this.pos.y, sea - (moving ? 0.55 : 1.2), 6, dt); if (moving !== this.stroke) { this.stroke = moving; hold(this.char); this.easing = 1; }
+    this.swimT += dt * (moving ? clamp(v / 2.3, 0.6, 1.5) : 1); const D = MOVES[moving ? 'swim' : 'float'], t = this.swimT % D.to;
+    if (moving && Math.floor((this.swimT - dt) / 1.1) !== Math.floor(this.swimT / 1.1)) this.world.splash?.(this.pos);
+    perform(this.char, moving ? 'swim' : 'float', t, this.pos, this.yaw + Math.PI, null); if (this.easing > 0) { this.easing -= dt / 0.25; if (this.easing > 0) ease(this.char, 1 - this.easing); } this.char.stepped = null; this.char.chestFrame();
+    this.aimPoint.set(this.pos.x - Math.sin(this.yaw) * 4, this.pos.y + 1, this.pos.z - Math.cos(this.yaw) * 4);
+  }
   crawl(dt) {
     const v = Math.hypot(this.vel.x, this.vel.z), go = v > 0.22, back = this.vel.x * -Math.sin(this.yaw) + this.vel.z * -Math.cos(this.yaw) < -0.1; if (go !== this.crawls) { hold(this.char); this.easing = 1; this.crawls = go; }
     const was = this.creep; this.creep += dt * (go ? (v / 0.75) * (back ? -1 : 1) : 0); const span = MOVES.crawl.to, t = ((this.creep % span) + span) % span; if (go && Math.floor(was / 1.15) !== Math.floor(this.creep / 1.15)) this.audio.play('prone_crawl', { at: this.ear, vol: 0.8 });
