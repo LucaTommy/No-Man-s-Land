@@ -1,3 +1,6 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
 // The camp's menu: Deploy, War room, Vehicles, Records, Missions, Settings, Battlefield news. Each is a station of the camp (lobby.js) with a page here.
 // Deploying is one click: it goes to the battlefield you chose last.
 
@@ -41,8 +44,39 @@ const NEWS = [
   ['Soon', 'The AC-130', 'A gunship that circles over the fight and shoots what you aim at.'],
 ];
 
+// Where each vehicle's model lives: the file, and either the parts that make it up (by name prefix) or one named part. Models load when first looked at.
+const FILE = { old: 'vehicles', modern: 'modern', planes: 'planes', gulf: 'gulf' };
+const PARTS = { tiger: ['old', 'Tiger'], sherman: ['old', 'Sherman'], kubel: ['old', 'Kubel'], willys: ['old', 'Willys'], kodiak: ['modern', 'Kodiak'], lancer: ['modern', 'Lancer'], ranger: ['modern', 'Ranger'], bastion: ['modern', 'Bastion'], badger: ['gulf', 'Badger'],
+  bf109: ['planes', 'Bf109', 1], stuka: ['planes', 'Stuka', 1], heinkel: ['planes', 'Heinkel', 1], mustang: ['planes', 'Mustang', 1], thunderbolt: ['planes', 'Thunderbolt', 1], mitchell: ['planes', 'Mitchell', 1], flak: ['planes', 'Flak'], bofors: ['planes', 'Bofors'],
+  krait: ['modern', 'Krait', 1], viper: ['modern', 'Viper', 1], falcon: ['modern', 'Falcon', 1], wraith: ['modern', 'Wraith', 1], hornet: ['modern', 'Hornet', 1], wasp: ['modern', 'Wasp', 1], shade: ['gulf', 'Shade', 1], reaper: ['gulf', 'Reaper', 1] };
+const SHIPS = { torpedo: ['ships/destroyer'], sub: ['ships/submarine'], lander: ['ships/landing_transport'], sovereign: ['ships/gulf', 'sovereign'], corvette: ['ships/gulf', 'corvette'], typhoon: ['ships/gulf', 'typhoon'] };
+
+/** A turntable at the top of the Vehicles page. Its own small canvas, so the camp scene stays as it is. */
+class Viewer {
+  constructor() {
+    this.root = h('div.hub-view'); this.note = h('small', ''); this.cv = document.createElement('canvas'); this.root.append(this.cv, this.note); this.files = {}; this.model = null; this.turn = 0.6; this.want = null;
+    this.r = new THREE.WebGLRenderer({ canvas: this.cv, alpha: true, antialias: true }); this.r.setPixelRatio(Math.min(2, devicePixelRatio)); this.r.outputColorSpace = THREE.SRGBColorSpace; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 2, 0.1, 100);
+    const sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(4, 6, 5); this.scene.add(sun, new THREE.HemisphereLight('#cfd8e6', '#6b5a44', 1.5));
+    this.stage = new THREE.Group(); this.scene.add(this.stage); this.loader = new GLTFLoader(); this.last = 0; this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
+  }
+  file(name) { return (this.files[name] ||= this.loader.loadAsync(`models/${FILE[name] || name}.glb`)); }
+  async show(id) {
+    this.want = id; const spec = PARTS[id] || SHIPS[id]; this.stage.clear(); this.model = null; if (!spec) { this.note.textContent = 'No model yet'; return; } this.note.textContent = 'Loading…';
+    let g; try { g = await this.file(spec[0]); } catch { this.note.textContent = 'Model did not load'; return; } if (this.want !== id) return;
+    const grp = new THREE.Group(); if (spec[0].startsWith('ships/')) { grp.add((spec[1] ? g.scene.getObjectByName(spec[1]) : g.scene).clone()); } else { const P = spec[1] + '_'; for (const o of g.scene.children) if (o.name.startsWith(P) && !/Link|Rocket|Chute/.test(o.name) && (!spec[2] || /Hull$/.test(o.name))) grp.add(o.clone()); }
+    if (!grp.children.length) { this.note.textContent = 'No model yet'; return; } grp.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    const box = new THREE.Box3().setFromObject(grp), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), k = 3.4 / Math.max(size.x, size.z, size.y * 1.3); grp.position.set(-mid.x, -box.min.y, -mid.z); const pivot = new THREE.Group(); pivot.add(grp); pivot.scale.setScalar(k); this.stage.add(pivot); this.model = pivot; this.note.textContent = ''; this.size = size.clone().multiplyScalar(k);
+  }
+  loop(t) {
+    requestAnimationFrame(this.loop); if (!this.cv.isConnected) { this.last = t; return; } const dt = Math.min(0.1, (t - this.last) / 1000 || 0); this.last = t;
+    const w = this.cv.clientWidth, hh = this.cv.clientHeight; if (w && (this.cv.width !== Math.round(w * this.r.getPixelRatio()) || this.cv.height !== Math.round(hh * this.r.getPixelRatio()))) { this.r.setSize(w, hh, false); this.cam.aspect = w / hh; this.cam.updateProjectionMatrix(); }
+    if (this.model) { this.model.rotation.y += dt * this.turn; const s = this.size, d = Math.max(s.x, s.z, 1.6) * 1.05 + 1; this.cam.position.set(d * 0.62, s.y * 0.9 + d * 0.3, d * 0.72); this.cam.lookAt(0, s.y * 0.42, 0); }
+    this.r.render(this.scene, this.cam);
+  }
+}
+
 export class Hub {
-  constructor(menu) { this.menu = menu; this.era = this.loaded = chosen().era; this.show = 'all'; }
+  constructor(menu) { this.menu = menu; this.era = this.loaded = chosen().era; this.show = 'all'; this.viewer = null; this.pick = null; }
   /** The label under Deploy. */
   where() { const m = chosen(); return `${m.name}, ${NAMES[m.era]}`; }
   deploy() { location.href = chosen().url; }
@@ -55,9 +89,13 @@ export class Hub {
     return ['War room', [h('p', 'Pick the era and the battlefield. Thirty-two against thirty-two; the players vote for the next map after every round. Changing the era rebuilds the camp.'), tabs, ...list, go]];
   }
   vehicles() {
+    const view = (this.viewer ||= new Viewer()), rows = V.filter((v) => this.show === 'all' || v[2] === this.show); if (!rows.some((v) => v[0] === this.pick)) { this.pick = rows[0]?.[0]; view.show(this.pick); } else if (view.want !== this.pick) view.show(this.pick);
     const tabs = h('div.hub-tabs'); for (const [k, t] of [['all', 'All'], ['old', '1944'], ['modern', 'Today']]) { const b = h('button', t); b.className = k === this.show ? 'on' : ''; b.onclick = () => { this.show = k; this.menu.draw(); }; tabs.append(b); }
-    const out = [h('p', 'Everything you can drive, fly or sail. Climb in with E. Skins and variants will come with missions.'), tabs];
-    for (const [k, title] of Object.entries(KINDS)) { const rows = V.filter((v) => v[3] === k && (this.show === 'all' || v[2] === this.show)); if (!rows.length) continue; out.push(h('h3', title)); for (const [, name, era, , hp, speed, seats, guns, about] of rows) out.push(h('div.hub-vehicle', null, h('b', name, h('em', NAMES[era])), h('small', about || BLURB[k]), h('span', [`Health ${hp}`, speed ? `${speed} km/h` : '', `${seats} ${seats > 1 ? 'seats' : 'seat'}`].filter(Boolean).join(' · ')), guns ? h('span', guns) : null)); }
+    const out = [view.root, h('p', 'Everything you can drive, fly or sail. Climb in with E. Pick one to turn it around. Skins and variants will come with missions.'), tabs];
+    for (const [k, title] of Object.entries(KINDS)) {
+      const list = rows.filter((v) => v[3] === k); if (!list.length) continue; out.push(h('h3', title));
+      for (const [id, name, era, , hp, speed, seats, guns, about] of list) { const b = h('button.hub-vehicle', null, h('b', name, h('em', NAMES[era])), h('small', about || BLURB[k]), h('span', [`Health ${hp}`, speed ? `${speed} km/h` : '', `${seats} ${seats > 1 ? 'seats' : 'seat'}`].filter(Boolean).join(' · ')), guns ? h('span', guns) : null); if (id === this.pick) b.classList.add('on'); b.onclick = () => { this.pick = id; view.show(id); for (const o of b.parentNode.querySelectorAll('.hub-vehicle')) o.classList.toggle('on', o === b); view.root.scrollIntoView({ block: 'nearest' }); }; out.push(b); }
+    }
     return ['Vehicles', out];
   }
   records() {

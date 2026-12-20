@@ -27,7 +27,7 @@ const HANG = { rifle_m4a1_sopmod: [0, 0], rifle_ak47_akm: [0, 1], west_wincheste
 const n = (B, u, y, d) => { const c = Math.cos(B.yaw), s = Math.sin(B.yaw); return [B.x + c * u + s * d, B.z + s * u - c * d, y]; };
 const VIEWS = {
   home: { p: [0.35, -6.9, 1.85], l: [0.1, 1.5, 1.22] },
-  guns: { p: n(WALL, 0.1, 1.75, 5.1), l: n(WALL, 0, 1.6, 0) },
+  guns: { p: [JEEP.x - 3.2, JEEP.z - 5.8, 1.5], l: [JEEP.x, JEEP.z, 0.9] },
   gun: { p: n(WALL, 0.3, 1.66, 4.3), l: n(WALL, 0.1, 1.55, 0) },
   squad: { p: [0.9, -4.4, 1.6], l: [0.25, 1.6, 1.02] },
   bombs: { p: [CRATE.x + 0.15, CRATE.z - 1.75, 1.5], l: [CRATE.x, CRATE.z, 0.6] },
