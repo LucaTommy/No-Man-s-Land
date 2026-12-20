@@ -65,6 +65,7 @@ const TODAY = { label: 'Clear morning', az: 228, el: 52, sun: ['#fff6ea', 5.6], 
 if (MAP.mood) Object.assign(MOODS.field, MAP.mood); else if (MODERN) Object.assign(MOODS.field, TODAY);
 for (const [k, m] of Object.entries(MAP.moods || {})) { MOODS[k] = { ...MOODS.field, ...m }; SKIES.push(k); }      // a map can bring its own weather and times of day, one per round
 const ROUNDS = MAP.rounds || ['field', 'dusk', 'storm', 'dawn']; let skyNow = 'field';
+const RECORDS = 'war-records';
 
 async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
@@ -132,7 +133,8 @@ async function boot() {
     cornered: (t) => { for (const p of people()) { const we = t === p.s.team; p.hud.banner(we ? 'We hold nothing' : 'They hold nothing', we ? 'Take a flag back within 30 seconds' : 'Keep every flag for 30 seconds to win', 4); p.audio.play('whistle'); } if (!hud.me) audio.play('whistle'); },
     /** The round is over and the votes are in: true when it goes on somewhere else. */
     next: () => { if (vote.won === null || vote.won === HERE) return false; if (!vote.gone) { vote.gone = true; const c = CHOICES[vote.won], s = hud.me; server.move(c.q); pause(); leave({ ...ticket(s), round: match.round, host: box?.door ? { code: box.code, key: box.key } : null }); $('#load').hidden = false; status.textContent = `Going to ${c.name}`; setTimeout(() => go(c.q), server.all.length ? 700 : 60); } return true; },
-    over: (team) => { vote.open(); for (const p of people()) p.audio.play(team === p.s.team ? 'flag_ours' : 'flag_lost'); },
+    over: (team) => { vote.open(); for (const p of people()) p.audio.play(team === p.s.team ? 'flag_ours' : 'flag_lost'); keep(team); },
+    // Your record of war, kept in this browser for the lobby's Records page.
     start: (n) => { vote.close(); for (const c of corpses) home(c.f); corpses = []; for (const p of people()) if (p.s.f) lay(p); for (const g of guests) { g.tally = {}; g.gone = g.wait = 0; g.death = g.lastBy = null; g.out = true; } world.clear(); garage?.clear(); if (n > 1) { skyNow = ROUNDS[(n - 1) % ROUNDS.length]; mood.go(skyNow, 2); audio.play('whistle'); } if (mode === 'play') toMap(0); war.wait = 0; war.lastBy = null; war.tally = {}; },
   });
   for (const f of match.flags) { const o = map.field.open(f.x + (f.stand?.[0] || 0), f.z + (f.stand?.[1] || 0), 14) || f; f.px = o.x; f.pz = o.z; f.y = terrain.at(o.x, o.z); } const poles = new Poles(scene, match.flags, (x, z) => terrain.at(x, z)); world.soldiers = match.all; match.scout(); const fleet = new Fleet(match, map, {}, sky); fleet.scout(); world.motors = fleet.list; world.planes = fleet.list.filter((v) => v.K.air); world.rider = () => hud.me?.ride?.pos;
@@ -160,6 +162,7 @@ async function boot() {
 
   // --- people ------------------------------------------------------------------------------------------------------------
   // You are the first of them: `war` holds what belongs to you. The others are guests (people.js), with the same fields.
+  const keep = (team) => { const s = hud.me; if (!s) return; try { const R = JSON.parse(localStorage.getItem(RECORDS)) || {}, n = (k) => R[k] || 0; R.rounds = n('rounds') + 1; R.wins = n('wins') + (team === s.team ? 1 : 0); R.kills = n('kills') + s.kills; R.deaths = n('deaths') + s.deaths; R.bestKills = Math.max(n('bestKills'), s.kills); R.bestScore = Math.max(n('bestScore'), s.score | 0); localStorage.setItem(RECORDS, JSON.stringify(R)); } catch { /* private window: nothing is kept */ } };
   const people = () => (hud.me ? [war, ...guests] : guests), of = (s) => (s?.human ? people().find((p) => p.s === s) : null), lay = (p) => { p.f.hide(); world.fighters = world.fighters.filter((f) => f !== p.f); p.s.f = null; };
   const shelve = (f) => { for (const g of f.guns) if (g !== spare && g !== f.knife) { g.group.visible = false; (rack[g.def.id] ||= []).push(g); } f.guns = [spare]; f.idx = 0; f.hands.gun = spare; };
   /** The guns of a class. Yours are always the same ones, a guest gets theirs from the rack. */

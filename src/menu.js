@@ -4,6 +4,7 @@ import { clamp, clamp01 } from './math.js';
 import { ATTACHMENTS, SLOT_NAMES, options, cleanFits } from './attachments.js';
 
 import { keyGroups, padSwitch, PAD_TIP } from './pad.js';
+import { Hub } from './hub.js';
 const $ = (s) => document.querySelector(s), KEY = 'depot-save';
 /** Small element builder: el('button.primary', { onclick }, 'Text', child). */
 const el = (spec, props = {}, ...kids) => { const [tag, ...cls] = spec.split('.'), e = document.createElement(tag); if (cls.length) e.className = cls.join(' '); for (const k in props) { if (k.startsWith('on') || k in { checked: 1, disabled: 1, value: 1, type: 1, min: 1, max: 1, step: 1, name: 1, src: 1, alt: 1, id: 1 }) e[k] = props[k]; else e.setAttribute(k, props[k]); } e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
@@ -35,6 +36,7 @@ export class Menu {
   constructor({ save, guns, lobby, icons, act }) {
     Object.assign(this, { save, guns, lobby, icons, act }); this.panel = { w: 400, h: 320, sheet: false }; this.slot = 0; this.gun = null; this.view = 'home'; lobby.emit = (type, ...a) => this.on(type, ...a); this.url = {}; this.tab = 'gun'; this.icons2 = new Map(); this.pictures();
     this.pins = lobby.pins.map((p) => { const b = el('button.pin', { onclick: () => lobby.go(p.id) }, p.text); $('#pins').append(b); return [p, b]; });
+    this.hub = new Hub(this); for (const b of document.querySelectorAll('#hub [data-go]')) b.onclick = () => lobby.go(b.dataset.go); $('#hub-deploy').onclick = () => this.hub.deploy();
     $('#deploy').onclick = () => act.deploy(); $('#back').onclick = () => this.back(); $('#kit').onclick = () => lobby.go('guns');
     $('#resume').onclick = () => act.resume(); $('#again').onclick = $('#over-again').onclick = () => act.again(); $('#camp').onclick = $('#over-camp').onclick = () => act.camp();
     const keys = () => keyGroups($('#keys'), KEYS, act.input.pad); keys(); addEventListener('pad', keys);
@@ -50,9 +52,9 @@ export class Menu {
 
   on(type, a, b) {
     if (type === 'enter') { this.view = 'home'; this.gun = null; $('#lobby').hidden = false; this.draw(); this.summary(); }
-    else if (type === 'fly') $('#lobby').hidden = true; else if (type === 'deploy') this.act.deploy();
+    else if (type === 'fly') $('#lobby').hidden = true; else if (type === 'deploy') this.hub.deploy();
     else if (type === 'view') { this.view = a; this.gun = null; this.draw(); if (a !== 'home') $('#back').focus({ preventScroll: true }); }
-    else if (type === 'gun') { this.view = 'guns'; this.gun = a; this.draw(); } else if (type === 'bomb') this.bomb(a, b); else if (type === 'person') { this.changed(); this.draw(); }
+    // The wall, the crate and the soldiers are for looking at now; what they open is in hub.js.
   }
   back() { if (this.view === 'home') return; this.lobby.go(this.gun ? 'guns' : 'home'); }
   /** Next or previous: guns stay among guns, knives among knives. */
@@ -69,13 +71,14 @@ export class Menu {
     if (t.textContent !== text) t.textContent = text; t.style.opacity = text ? 1 : 0; if (text) t.style.transform = `translate(${clamp((this.lobby.mouse.x * 0.5 + 0.5) * W + 16, 8, W - 300)}px,${(0.5 - this.lobby.mouse.y * 0.5) * H + 18}px)`;
   }
   summary() {
+    $('#hub-where').textContent = this.hub.where();
     const s = this.save, names = s.all ? ['All 12 guns'] : null; $('#kit').replaceChildren(...(names ? [el('span', {}, names[0])] : [...s.guns, s.knife].map((id) => el('span', {}, el('img', { src: this.url[id], alt: '' }), this.def(id).name)))); $('#plan').textContent = `${LEVELS[s.level].label}, ${s.mood ? MOODS[s.mood].label.toLowerCase() : 'weather moves on'}`;
   }
   def(id) { return this.guns.find((g) => g.def.id === id).def; }
 
   draw() {
     const open = this.view !== 'home'; $('#panel').hidden = !open; $('#lobby').classList.toggle('open', open); if (!open) return;
-    const [title, body] = { guns: () => (this.gun ? this.gunPage() : this.gunList()), squad: () => this.squadPage(), bombs: () => this.bombPage(), map: () => this.mapPage(), radio: () => ['Settings', this.settings()], board: () => this.boardPage() }[this.view](); $('#title').textContent = title; $('#body').replaceChildren(...body); $('#back').textContent = this.gun ? 'Back to the wall' : 'Back to camp';
+    const [title, body] = this.hub.page(this.view); $('#title').textContent = title; $('#body').replaceChildren(...body); $('#back').textContent = this.gun ? 'Back to the wall' : 'Back to camp';
   }
   choice(name, list, now, set) { return el('div.choices', { role: 'radiogroup', 'aria-label': name }, ...list.map(([v, label, text]) => el('label.choice', {}, el('input', { type: 'radio', name, checked: v === now, onchange: () => set(v) }), el('span', {}, el('b', {}, label), text ? el('small', {}, text) : null)))); }
 

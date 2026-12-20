@@ -97,7 +97,7 @@ export class Lobby {
     for (const t of this.bombs) box({ bomb: t.kind }, at(CRATE.x + t.u, CRATE.z, 0.68), 0, 0.27, 0.3, 0.42);
     this.hero = box({ person: -1 }, V(), 0, 0.7, 1.85, 0.7); this.mates = SPOTS.map((_, i) => box({ person: i }, V(), 0, 0.44, 1.85, 0.44));
     // Names that float over the things you can use.
-    this.pins = [['guns', 'Guns', onBoard(WALL, 0, 2.95, 0)], ['squad', 'Your soldier', at(HERO[0], HERO[1], 2.02)], ['bombs', 'Throwables', at(CRATE.x, CRATE.z, 1.0)], ['map', 'Mission', at(TABLE.x - 0.25, TABLE.z, 1.12)], ['radio', 'Settings', at(RADIO.x, RADIO.z, 1.22)], ['board', 'Records', onBoard(BOARD, 0, 2.5, 0)]].map(([id, text, p]) => ({ id, text, p }));
+    this.pins = [['guns', 'Vehicles', onBoard(WALL, 0, 2.95, 0)], ['squad', 'Settings', at(HERO[0], HERO[1], 2.02)], ['bombs', 'Missions', at(CRATE.x, CRATE.z, 1.0)], ['map', 'War room', at(TABLE.x - 0.25, TABLE.z, 1.12)], ['radio', 'Battlefield news', at(RADIO.x, RADIO.z, 1.22)], ['board', 'Records', onBoard(BOARD, 0, 2.5, 0)]].map(([id, text, p]) => ({ id, text, p }));
     this.listen();
   }
 
