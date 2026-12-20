@@ -6,7 +6,7 @@ import { V, clamp, clamp01, lerp, rand } from './math.js';
 const G = 14;                         // throwables fall a little faster than life so lobs stay snappy
 export const THROWABLES = {
   frag: { name: 'Frag', model: 'Grenade_Frag', carry: 3, fuse: 1.9, r: 6.5, dmg: 240 },
-  smoke: { name: 'Smoke', model: 'Grenade_Smoke_Grey', carry: 2, fuse: 1.1, r: 5.2, time: 16 },
+  smoke: { name: 'Smoke', model: 'Grenade_Smoke_Grey', carry: 2, fuse: 1.1, r: 7, time: 17 },
   stun: { name: 'Stun', model: 'Grenade_Stun', carry: 2, fuse: 1.2, r: 7.5 },
   molotov: { name: 'Molotov', model: 'Molotov', carry: 2, fuse: 9, r: 2.5, time: 7, dps: 22 },
 };
@@ -245,7 +245,7 @@ export class World {
       g.o.position.copy(g.p); g.o.rotation.x += g.w.x * dt; g.o.rotation.z += g.w.z * dt; return true;
     });
     this.clouds = this.clouds.filter((c) => {
-      c.t -= dt; c.r = Math.min(c.max, c.r + dt * 3.2); const k = clamp01(c.t / 2.5); c.acc += dt * 26 * (c.thick || 1); while (c.acc > 1) { c.acc -= 1; if (c.t > 1) this.fx.screen(c, k); }
+      c.t -= dt; c.r = Math.min(c.max, c.r + dt * (c.max > 6 ? 4.6 : 3.2)); const k = clamp01(c.t / 2.5); c.acc += dt * 26 * (c.thick || 1); while (c.acc > 1) { c.acc -= 1; if (c.t > 1) this.fx.screen(c, k); }
       if (c.t <= 0.8 && !c.off) { c.off = true; this.solids.smokes.splice(this.solids.smokes.indexOf(c), 1); } return c.t > 0;
     });
     this.fires = this.fires.filter((f) => {

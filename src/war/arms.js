@@ -7,8 +7,8 @@ const MG = { heavy: true, mode: 'auto', cls: 'Machine gun', flash: 1.1 };
 /** How fast a mortar bomb has to leave the tube to come down `l` metres away, at a steep angle: more powder for more distance. */
 export const charge = (l) => Math.sqrt((9.8 * l) / 0.93);
 export const ARMS = {
-  kwk36: { id: 'kwk36', name: 'Tiger cannon', cls: 'Cannon', speed: 240, dmg: 380, blast: [6.4, 250], crater: 'shell', load: 5.2, carry: 30, kick: 1.15, heavy: true, flash: 3 },
-  m3: { id: 'm3', name: 'Sherman cannon', cls: 'Cannon', speed: 230, dmg: 310, blast: [6, 220], crater: 'shell', load: 3.9, carry: 36, kick: 0.85, heavy: true, flash: 2.6 },
+  kwk36: { id: 'kwk36', name: 'Tiger cannon', cls: 'Cannon', speed: 240, dmg: 380, blast: [6.4, 250], crater: 'shell', load: 5.2, carry: 30, kick: 1.15, heavy: true, flash: 3, reach: 480 },
+  m3: { id: 'm3', name: 'Sherman cannon', cls: 'Cannon', speed: 230, dmg: 310, blast: [6, 220], crater: 'shell', load: 3.9, carry: 36, kick: 0.85, heavy: true, flash: 2.6, reach: 460 },
   mg34: { ...MG, id: 'mg34', name: 'MG 34', rpm: 780, mag: 75, carry: 750, load: 3.2, dmg: 24, speed: 270, falloff: 55, spread: 0.6 },
   browning_30: { ...MG, id: 'browning_30', name: 'Browning .30', rpm: 540, mag: 100, carry: 700, load: 3.6, dmg: 31, speed: 270, falloff: 55, spread: 0.55 },
   browning_50: { ...MG, id: 'browning_50', name: 'Browning .50', rpm: 470, mag: 60, carry: 480, load: 4, dmg: 46, speed: 300, falloff: 70, spread: 0.5 },
@@ -48,7 +48,7 @@ Object.assign(RACKS, {
 export const rackName = (id) => Object.values(RACKS).find((r) => r.id === id)?.name.replace(/s$/, '');
 // Today's guns on vehicles.
 Object.assign(ARMS, {
-  kodiak120: { id: 'kodiak120', name: '120 mm cannon', cls: 'Cannon', speed: 300, dmg: 420, blast: [6.8, 270], crater: 'shell', load: 5.5, carry: 32, kick: 1.2, heavy: true, flash: 3.2 },
+  kodiak120: { id: 'kodiak120', name: '120 mm cannon', cls: 'Cannon', speed: 300, dmg: 420, blast: [6.8, 270], crater: 'shell', load: 5.5, carry: 32, kick: 1.2, heavy: true, flash: 3.2, reach: 600 },
   ac30: { id: 'ac30', name: '30 mm autocannon', cls: 'Cannon', mode: 'auto', rpm: 220, mag: 20, speed: 320, dmg: 95, blast: [2.6, 80], crater: 'rocket', load: 4.5, carry: 200, kick: 0.22, heavy: true, flash: 1.6 },
   coax762: { ...MG, id: 'coax762', name: 'Coaxial gun', rpm: 750, mag: 100, carry: 800, load: 3.4, dmg: 26, speed: 300, falloff: 60, spread: 0.5 },
   twin35: { ...MG, id: 'twin35', name: 'Twin 35 mm', mode: 'auto', rpm: 550, mag: 40, carry: 640, load: 4, dmg: 50, air: 30, speed: 560, falloff: 420, reach: 480, fuse: 0.95, spread: 0.4, flash: 1.8, puff: true, light: true, kick: 0.08 },
