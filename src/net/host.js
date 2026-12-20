@@ -2,6 +2,9 @@ import { V } from '../math.js';
 import { terrain } from '../ground.js';
 import { ALL } from '../war/guns.js';
 import { HX } from '../war/land.js';
+import { MAP } from '../war/maps/index.js';
+import { ERA } from '../war/era.js';
+import { CHOICES, HERE } from '../war/vote.js';
 import { Write, pack, xyz, dir, clean } from './wire.js';
 
 // The computer where the war really happens. It plays everybody who joined through `Guest` (war/people.js) with the keys they send, and
@@ -22,7 +25,7 @@ export class Host {
     // The ground remembers: whoever comes later gets every crater so far.
     after(terrain, 'dig', (a) => { if (this.digs.length < 4000) this.digs.push(a.slice(0, 4).map((v) => Math.round(v * 1000) / 1000)); });
     after(w, 'clear', () => { this.digs = []; this.told = 0; });
-    after(w, 'fly', ([by, muzzle, from, , D, , skip]) => { if (!this.all.length || skip) return; const b = w.bullets.at(-1), d = b.v.clone().normalize(); this.near(muzzle, ['f', num(by), D.id, xyz(from), dir(d)], by.s || by); });
+    after(w, 'fly', ([by, muzzle, from, , D, , skip]) => { if (!this.all.length || skip) return; const b = w.bullets.at(-1), d = b.v.clone().normalize(); this.near(muzzle, ['f', num(by), D.id, xyz(from), dir(d), b.seek ? car(b.seek) : -1], by.s || by); });
     after(w, 'explode', ([p, o]) => this.near(p, ['x', xyz(p), o.r, o.id || 'frag', o.steel || 0], null, 1e9));
     const fell = w.onDeath; w.onDeath = (f, by) => { const B = f.blow; if (f.s && B) this.near(f.pos, ['d', num(f.s), dir(B.dir), Math.round(B.n), B.blast ? [xyz(B.blast.at), B.blast.power] : null]); fell.call(w, f, by); };
     for (const [k, c] of [['cannon', 'c'], ['round', 'r'], ['heavy', 'h']]) { const old = on[k]; on[k] = (v, s, from, d, D, aim) => { this.near(from, [c, car(v), num(s), xyz(from), dir(d), D.id, xyz(aim)]); old(v, s, from, d, D, aim); }; }
@@ -43,12 +46,14 @@ export class Host {
     if (q.g) this.dismiss(q.g); const g = this.invite(q.name, team, squad); if (!g) { q.pipe.send({ k: 'full' }); return; } q.g = g; q.net = null; q.life++; g.feed = () => this.feed(q); g.settle = (dt) => this.settle(q, dt); if (!this.all.includes(q)) this.all.push(q);
     const you = { k: 'you', i: this.W.men.indexOf(g.s), life: q.life, round: this.match.round, t: this.match.now }; if (fresh) Object.assign(you, { digs: this.digs, fell: this.map.props.fell, kit: [...this.kits.values()].map((o) => o.what) }); q.pipe.send(you); this.roster([q]);
   }
+  /** Everybody goes to another map: the same address as ours, and they find us there again. */
+  move(to) { for (const q of this.all) { q.pipe.onclose = null; q.pipe.send({ k: 'next', q: to }); } }
   hear(q, m) {
-    if (m.k === 'hi') { if (q.g) return; if (this.all.length >= SEATS - 1) { q.pipe.send({ k: 'full' }); return; } const me = this.war.s; q.name = this.free(clean(m.name)); this.enlist(q, me ? me.team : Math.random() < 0.5 ? 0 : 1, me ? me.squad.i : 0, true); this.war.hud.note(`${q.name} has joined`, g_in(me, q), 4); this.changed?.(); return; }
+    if (m.k === 'hi') { if (q.g) return; if (m.map && m.map !== `${ERA}/${MAP.id}` && HERE >= 0) { q.pipe.send({ k: 'next', q: CHOICES[HERE].q }); return; } if (this.all.length >= SEATS - 1) { q.pipe.send({ k: 'full' }); return; } const me = this.war.s, { match } = this; q.name = this.free(clean(m.name)); const back = [0, 1].includes(m.t) && match.squads[m.t][m.q]; this.enlist(q, back ? m.t : me ? me.team : Math.random() < 0.5 ? 0 : 1, back ? m.q : me ? me.squad.i : 0, true); this.war.hud.note(`${q.name} has joined`, g_in(me, q), 4); this.changed?.(); return; }
     const g = q.g; if (!g) return; const { war, match } = this, s = g.s;
     if (m.k === 'i') { if (m.n <= q.seq) return; q.seq = m.n; q.net = m; const I = g.input; I.keys = new Set(m.keys); I.fire = !!m.fire; I.aim = !!m.aim; I.pulse = !!m.auto; g.aspect = m.asp; return; }
     if (m.k === 'p') { const I = g.input; for (const c of m.keys) I.press(c); if (m.tap) { I.tap = true; I.button = m.button; } if (m.slot >= 0) I.slot = m.slot; return; }
-    if (m.k === 'bye') { q.pipe.end?.(); this.drop(q); return; } if (m.k === 'join') { this.enlist(q, m.t, m.q, false); return; }
+    if (m.k === 'bye') { q.pipe.end?.(); this.drop(q); return; } if (m.k === 'vote') { war.vote.cast(`p${this.W.men.indexOf(s)}`, q.name, s.team, m.i, true); return; } if (m.k === 'join') { this.enlist(q, m.t, m.q, false); return; }
     if (m.k === 'go') { if (s.state === 'alive' || match.over) return; s.cls = CLS.includes(m.cls) ? m.cls : s.cls; const at = match.spawns(s).find((p) => p.ok && war.hud.keyOf(p) === m.at); if (!at || (g.gone > 0 && g.dead < 5)) { q.pipe.send({ k: 'no' }); return; } if (s.state === 'down') match.pass(s); if (g.gone > 0) { this.lay(g); g.gone = 0; } q.life++; q.net = null; this.land(g, at); q.pipe.send({ k: 'life', life: q.life, at: xyz(s.pos), yaw: s.yaw, name: at.name, cls: s.cls }); return; }
     if (m.k === 'give') { if (s.ride) { s.ride.drop(s); s.state = 'dead'; s.deaths++; } else if (s.alive && s.f) { s.f.cause = {}; s.f.die(V(0, 0, 1), s.f.chest, 10, null); } if (s.state === 'down') match.pass(s); this.lay(g); g.gone = 0; g.out = true; g.wait = 4.5; return; }
     if (g.out || !s.alive) return; this.feed(q); if (m.k === 'spot') war.spot(g); else if (m.k === 'order') war.order(m.i, g); else if (m.k === 'send') war.send(m.p && V(...m.p), m.f >= 0 ? match.flags[m.f] : null, g);
@@ -69,7 +74,7 @@ export class Host {
     if (!this.all.length) { this.keep(false); return; } this.keep(true); const now = this.match.now;
     for (const q of this.all) { const mail = q.g.mail.splice(0); if (mail.length) q.pipe.send({ k: 'm', mail: mail.map((m) => pack(m, this.W)) }); if (q.out.length) { q.pipe.send({ k: 'e', t: Math.round(now * 1000) / 1000, e: q.out }); q.out = []; } }
     if ((this.mid -= dt) < 0) { this.mid = 0.1; for (const q of this.all) if (q.g.s.ride) q.pipe.send(this.cockpit(q.g.s), false); }
-    if ((this.slow -= dt) < 0) { this.slow = 0.5; const F = this.map.props.fell; if (this.told > F.length) this.told = 0; const fell = F.slice(this.told); this.told = F.length; const O = this.match.over; for (const q of this.all) { const g = q.g, o = g.s.squad.order?.g; q.pipe.send({ k: 't', round: this.match.round, over: O && { team: O.team, why: O.why, t: O.t }, lost: this.match.lost, last: g.lastBy ? [this.W.men.indexOf(g.lastBy), g.lastGun] : null, order: o ? (o.id ? this.match.flags.indexOf(o) : [o.x, o.z]) : -1, fell }); } this.roster(this.all); }
+    if ((this.slow -= dt) < 0) { this.slow = 0.5; const F = this.map.props.fell; if (this.told > F.length) this.told = 0; const fell = F.slice(this.told); this.told = F.length; const O = this.match.over; for (const q of this.all) { const g = q.g, o = g.s.squad.order?.g; q.pipe.send({ k: 't', round: this.match.round, over: O && { team: O.team, why: O.why, t: O.t }, vote: this.war.vote.pack(), lost: this.match.lost, last: g.lastBy ? [this.W.men.indexOf(g.lastBy), g.lastGun] : null, order: o ? (o.id ? this.match.flags.indexOf(o) : [o.x, o.z]) : -1, fell }); } this.roster(this.all); }
     if ((this.beat -= dt) < 0) { this.beat = Math.max(0, this.beat + RATE); const w = this.w; this.paint(w); const o = w.o; for (const q of this.all) { w.o = o; this.self(w, q); q.pipe.send(w.b.slice(0, w.o), false); } w.o = 0; }
   }
   /** Bags, boxes, flares and grenades: whatever is new or gone since the last look. */

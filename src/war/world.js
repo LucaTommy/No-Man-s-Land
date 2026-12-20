@@ -48,7 +48,7 @@ export class WarWorld extends World {
   /** A round leaves the barrel. It falls on the way, so it starts out a little high: it lands where the gun was pointed. */
   fly(by, muzzle, from, d, D, at = by.aimPoint || by.want, skip = null) {
     const v = D.speed || 200, l = at ? Math.min(D.reach || 160, at.distanceTo(from)) : 30; d = d.clone(); if (!D.lob) d.y += (0.5 * DROP * l) / (v * v); d.normalize();      // a mortar's arc is already worked out
-    this.bullets.push({ p: from.clone(), v: d.multiplyScalar(v), by, D, t: 0, far: 0, from: muzzle.clone(), col: ARMIES[by.team].tracer, skip, w: D.blast ? (D.rocket ? 1.4 : 3.2) : D.scope ? 1.7 : D.cls === 'Pistol' ? 0.9 : 1.15 });
+    this.bullets.push({ p: from.clone(), v: d.multiplyScalar(v), by, D, t: 0, far: 0, from: muzzle.clone(), seek: D.seek && !skip && by.lock?.live ? by.lock : null, col: ARMIES[by.team].tracer, skip, w: D.blast ? (D.rocket ? 1.4 : 3.2) : D.scope ? 1.7 : D.cls === 'Pistol' ? 0.9 : 1.15 });
   }
   fly1(b, dt) {
     if (b.seek) { this.home(b, dt); const T = b.hit_; if (T) return this.arrive(b, u.copy(b.v).normalize().clone(), { motor: T, point: T.pos.clone(), normal: u.clone().negate() }); }
@@ -61,6 +61,7 @@ export class WarWorld extends World {
       if (f.dead || f.team === b.by.team || hit.fighter === f) continue; const cx = f.chest.x - b.p.x, cz = f.chest.z - b.p.z, k = cx * d.x + cz * d.z; if (k < 0 || k > go + 0.8 || b.far + k < 1 || Math.abs(cx * d.z - cz * d.x) > 1.3 || Math.abs(b.p.y + d.y * k - f.chest.y) > 1.6) continue;
       f.suppress = Math.min(1.5, f.suppress + (b.D.heavy ? 0.22 : 0.15)); f.onNear?.(b.by); if (f.isPlayer) this.audio.play('bullet_whiz', { at: a.copy(b.p).addScaledVector(d, k), near: 0.5 });
     }
+    if (b.D.near && !hit.motor) { const h = this.graze(b, d, go); if (h) return this.arrive(b, d, h); }
     if (b.D.blast) this.trail(b, head, d, go); if (b.D.puff && this.fuse(b, head, d, go, hit)) return false;
     b.far += go; b.p.copy(head); b.v.y -= DROP * dt * (b.seek ? 0 : b.D.rocket ? 0.6 : 1); b.t += dt;
     if (hit.kind === 'none') return b.t < (b.D.life || (b.D.seek ? 6 : b.D.rocket ? 3 : 1.4)) && Math.abs(b.p.x) < HX + 20 && Math.abs(b.p.z) < HZ + 20;
@@ -116,7 +117,11 @@ export class WarWorld extends World {
     const by = this.who(o.by); for (const s of this.soldiers) if (s.alive && !s.hidden && s.team !== by.team) { const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < D.r) this.hooks.struck?.(s, D.power * blastAt(d, D.r) * rand(0.35, 0.9), by, { id: D.id, zone: 'blast' }); } for (const m of this.motors) if (m.live && !m.K.air && this.foe(m, by)) { const d = m.reach(p); if (d < D.r * 0.75) m.hurt(D.power * blastAt(d, D.r * 0.75) * (m.K.tank ? 0.39 * D.steel : 0.95), by, { id: D.id }); } return false;
   }
   /** A rocket leaves a shoulder. */
-  launch(by, from, dir) { this.fly(by, from, from, dir, by.def.arm); }
+  launch(by, from, dir) { const D = by.def.arm, T = D.seek ? by.lock : null; this.fly(by, from, from, dir, D); if (T?.live) { T.threat = T.M.now; T.fleet.on.warn?.(T); } }
+  /** A rocket from the ground that just misses an aircraft goes off beside it. */
+  graze(b, d, go) {
+    for (const m of this.planes || []) { if (!m.shown || m.side === b.by.team || m.rolling) continue; a.copy(m.pos).sub(b.p); const s = clamp(a.dot(d), 0, go); if (s < go && a.addScaledVector(d, -s).length() < b.D.near + 1.2) return { motor: m, point: b.p.clone().addScaledVector(d, s), normal: d.clone().negate() }; } return null;
+  }
   /** What a heavy bomb throws up on land: a fountain of earth higher than the houses, balls of fire, dust rolling out along the ground,
    *  burning pieces, and a dark cloud that stands there for a while. */
   plume(p) {

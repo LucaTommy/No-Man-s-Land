@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { V, clamp, clamp01, damp, rand, pick } from '../math.js';
 import { terrain } from '../ground.js';
-import { HX, HZ } from './land.js';
+import { HX, HZ, WATER } from './land.js';
 import { Body, paint, dyed } from './garage.js';
 import { post } from './motor.js';
 import { warm } from './optics.js';
@@ -55,13 +55,15 @@ export class Flyer {
   blow() { this.U.burn.value = 1; }
   hide() { if (this.root.visible) this.root.visible = false; }
   update(dt) {
-    const v = this.v, K = v.K, G = this.garage, P = G.fx.P; if (!v.up && v.state !== 'wreck') { this.hide(); return; } this.root.visible = true; const H = v.hull, fall = v.state === 'fall', down = v.state === 'wreck'; set(this.hull, H); this.spin += dt * (down ? 0 : fall ? 9 : 31); this.blur.uniforms.spin.value = this.spin * 0.6;
+    const v = this.v, K = v.K, G = this.garage, P = G.fx.P; if (!v.up && v.state !== 'wreck') { this.hide(); return; } this.root.visible = true; const H = v.hull, fall = v.state === 'fall', down = v.state === 'wreck'; set(this.hull, H); this.pace = down ? 0 : v.down && !v.driver ? Math.max(0, (this.pace ?? 1) - dt / 7) : Math.min(1, (this.pace ?? 1) + dt / 1.5); this.spin += dt * (down ? 0 : fall ? 9 : 31 * this.pace); this.blur.uniforms.spin.value = this.spin * 0.6;
     // Whatever flies between you and the ground must not hide the fight.
     const cam = G.camera, mine = G.mine?.() === v, d = cam ? cam.position.distanceTo(v.pos) : 99; this.U.veil.value = damp(this.U.veil.value, mine || down ? 0 : clamp01(1 - d / (K.span * 11)) * 0.9, 12, dt);
     for (const { p, m, d: D, r } of this.props) { m1.makeRotationZ(this.spin); m1.setPosition(p); set(m, m1.premultiply(H)); const on = !fall && !down; D.visible = on; if (on) { m1.makeScale(r, r, r); m1.setPosition(p.x, p.y, p.z - 0.2); set(D, m1.premultiply(H)); } }
-    if (this.rotor) { const on = !down, s = (this.spin * (fall ? 0.5 : 0.3)) % (Math.PI * 2); m1.makeRotationY(-s); m1.setPosition(K.rotor); set(this.rotor, m1.premultiply(H)); this.disc.visible = on; if (on) { m1.compose(a.copy(K.rotor).setY(K.rotor.y + 0.05), q1.setFromAxisAngle(X, -Math.PI / 2), c.setScalar(K.blade)); set(this.disc, m1.premultiply(H)); } }
+    if (this.rotor) { const on = !down && this.pace > 0.45, s = (this.spin * (fall ? 0.5 : 0.3)) % (Math.PI * 2); m1.makeRotationY(-s); m1.setPosition(K.rotor); set(this.rotor, m1.premultiply(H)); this.disc.visible = on; if (on) { m1.compose(a.copy(K.rotor).setY(K.rotor.y + 0.05), q1.setFromAxisAngle(X, -Math.PI / 2), c.setScalar(K.blade)); set(this.disc, m1.premultiply(H)); } }
     this.guns.forEach((g, i) => { if (!g) return; const S = K.seats[i], w = v.mounts[i]; q1.setFromEuler(e1.set(w.pitch, w.yaw, 0)); m1.compose(post(S, w.yaw, b).addScaledVector(a.set(0, 0, 1).applyQuaternion(q1), (w.kick || 0) * 0.04), q1, c.set(1, 1, 1)); set(g, m1.premultiply(H)); const O = this.domes[i]; if (O) { m1.compose(b.set(S.mount.x, S.mount.y - 0.18, S.mount.z), q1.setFromAxisAngle(a.set(0, 1, 0), w.yaw), c.set(1, 1, 1)); set(O, m1.premultiply(H)); } });
     if (this.bombs) { this.bombs.visible = !down && v.bay.left > 0; m1.makeTranslation(0, -0.98, -0.2); set(this.bombs, m1.premultiply(H)); }
+    // Close to the ground the blades blow the dust away to all sides.
+    if (K.heli && v.live && this.pace > 0.5 && v.high < 9 && d < 260 && Math.random() < dt * 34 * (1 - v.high / 9)) { const q = rand(6.28), r = rand(1.5, 4.5), x = v.pos.x + Math.cos(q) * r, z = v.pos.z + Math.sin(q) * r, w = rand(5, 10), wet = terrain.at(x, z) < WATER, c = wet ? [0.85, 0.89, 0.9] : G.fx.powder || [0.5, 0.45, 0.38]; P.add({ p: V(x, Math.max(WATER, terrain.at(x, z)) + 0.3, z), v: V(Math.cos(q) * w, rand(0.4, 1.4), Math.sin(q) * w), life: rand(0.7, 1.5), size: [0.5, rand(1.6, 3)], col: c, alpha: 0.2, spr: SMOKE(), drag: 2.2, spin: rand(-1, 1), fadeIn: 0.1 }); }
     // Wing tips draw lines in the air in a hard turn. Engines smoke when hurt, burn when lost.
     const hard = Math.abs(v.spin) / K.turn; if (v.live && hard > 0.72 && K.job !== 'bomber' && !K.heli) for (const s of [-1, 1]) { const p = a.set(s * K.span, 0.05, 0.6).applyMatrix4(H).clone(), o = (this.tip ||= [])[s + 1]; if (o && o.distanceTo(p) < 5) P.add({ p: o, life: 0.75, size: [0.05, 0.16], col: [0.9, 0.93, 0.97], alpha: 0.24 * clamp01((hard - 0.72) * 5), add: 3, axis: b.copy(p).sub(o).normalize().clone(), len: o.distanceTo(p) }); this.tip[s + 1] = p; } else this.tip = null;
     const at = (z = 0) => { const E = pick(K.engines); return V(E.x + rand(-0.3, 0.3), E.y + rand(0, 0.5), E.z + 1.4 + z).applyMatrix4(H); }, hurt = v.health, smoke = down ? clamp01((30 - v.t) / 10) * 0.8 : fall ? 1 : hurt < 0.55 ? (0.6 - hurt) * 1.5 : 0, fire = fall ? 1 : down ? clamp01((24 - v.t) / 8) : v.burning ? 0.6 : 0;

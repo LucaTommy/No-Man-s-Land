@@ -10,9 +10,9 @@ const draw = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((v) => LE
 export const code = () => draw(8);
 export const legal = (c) => (/^[A-Z2-9]{8}$/.test(c || '') ? c : '');
 
-/** Resolves when we are in the room. `mine`: you are the host, and come back by yourself when the connection is lost. */
-export function room(c, mine = false) {
-  const key = draw(24), D = { id: mine ? 'host' : 'guest', ice: [{ urls: STUN }], onmessage: null, up: false, shut: false, ws: null, close() { D.shut = true; D.ws?.close(); }, send(to, kind, what) { if (D.up) D.ws.send(JSON.stringify({ to, kind, what })); } };
+/** Resolves when we are in the room. `mine`: you are the host, and come back by yourself when the connection is lost. `key` says it is you who comes back. */
+export function room(c, mine = false, key = draw(24)) {
+  const D = { id: mine ? 'host' : 'guest', ice: [{ urls: STUN }], onmessage: null, up: false, shut: false, ws: null, close() { D.shut = true; D.ws?.close(); }, send(to, kind, what) { if (D.up) D.ws.send(JSON.stringify({ to, kind, what })); } };
   return new Promise((done, fail) => {
     const dial = () => {
       const ws = (D.ws = new WebSocket(`${DOOR}/room/${c}?role=${mine ? `host&key=${key}` : 'guest'}`)); let beat;

@@ -4,12 +4,13 @@ import { terrain } from '../ground.js';
 import { HX, HZ, WATER } from './land.js';
 import { BASES } from './map.js';
 import { Crew } from './crew.js';
-import { ARMS, ROCKET, rackName } from './arms.js';
+import { ARMS, rackName } from './arms.js';
+import { launcherOf } from './guns.js';
 import { MODERN } from './era.js';
 import { MAP } from './maps/index.js';
 import { Missiles } from './missile.js';
 import { calm, clock, swell } from './waves.js';
-export { ARMS, ROCKET };
+export { ARMS };
 
 // Tanks and jeeps: how they drive, aim, shoot, break and come back. Nothing in this file draws anything (see garage.js), so it runs
 // the same next to you, at the other end of the map, and one day on a server. Forward is -z, like everywhere.
@@ -45,8 +46,8 @@ const KODIAK = {
 };
 const LANCER = {
   model: 'Lancer', name: 'Lancer carrier', tank: true, links: false, hp: 760, wide: 1.45, long: 3.5, tall: 2.2, road: 15, off: 11, back: 6, turn: 1.15, gain: 4.6, weight: 22, face: [0.6, 1, 1.4], back_in: 50,
-  ring: V(0, 2.2, 0.6), trunnion: V(0, 0.35, -1.5), barrel: 2.75, coax: V(0.32, 0.05, -0.4), lay: 1.4, tilt: [-0.15, 0.5], head: [1.05, 1.2, 0.85, 0.15], cannon: 'ac30', coaxial: 'coax762', track: [1.37, 0.56],
-  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(-0.55, -0.55, 0.45), mount: V(-0.55, 0.85, 0.45), orbit: 0.3, arm: 'hmg50', gun: 'Willys_Gun' }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 1.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 2) }],
+  ring: V(0, 2.2, 0.915), trunnion: V(0, 0.35, -1.815), barrel: 2.75, coax: V(0.32, 0.05, -0.4), lay: 1.4, tilt: [-0.15, 0.5], head: [1.05, 1.2, 0.85, 0.15], cannon: 'ac30', coaxial: 'coax762', track: [1.37, 0.56],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(-0.55, -0.55, 0.135), mount: V(-0.55, 0.85, 0.135), orbit: 0.3, arm: 'hmg50', gun: 'Willys_Gun' }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 1.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 2) }],
 };
 const RANGER = {
   model: 'Ranger', name: 'Ranger', tank: false, hp: 420, wide: 1.15, long: 2.45, tall: 2, road: 21, off: 14.5, back: 7, turn: 1.75, gain: 6.8, weight: 3, face: [1, 1, 1], back_in: 32,
@@ -54,13 +55,13 @@ const RANGER = {
 };
 const BASTION = {
   model: 'Bastion', name: 'Bastion', about: 'Anti-aircraft tank', tank: true, aa: true, links: false, hp: 820, wide: 2, long: 3.5, tall: 1.8, road: 12, off: 9, back: 5, turn: 1, gain: 4, weight: 40, face: [0.5, 1, 1.5], back_in: 60,
-  ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 1.17, -0.74), barrel: 2.8, coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'sam', track: [1.6, 0.5],
+  ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 0.73, 0.82), barrel: 4.4, pod: V(0.68, 1.5, 0.75), coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'sam', track: [1.6, 0.5],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.8) }, { name: 'Commander', role: 'ride', shut: true, at: V(0.5, 0.7, 0) }],
 };
 // The carrier of Amber Coast: eight wheels' worth of speed on four, a quick 40 mm gun and two missiles that find their own way.
 const BADGER = {
   model: 'Badger', name: 'Badger', about: 'Missile carrier', tank: true, links: false, hp: 700, wide: 1.32, long: 3.3, tall: 2, road: 18, off: 13, back: 7, turn: 1.3, gain: 5.2, weight: 18, face: [0.65, 1, 1.4], back_in: 45, swim: 13,
-  ring: V(0, 1.95, 1.42), trunnion: V(0, 0.47, 0), barrel: 2.35, coax: V(0.4, 0.2, -0.4), lay: 1.9, elev: 1, tilt: [-0.15, 0.9], head: [0.9, 1, 0.8, 0.05], cannon: 'ac40', coaxial: 'lance', track: [1.07, 0.5], view: [56, 230],
+  ring: V(0, 1.95, 1.295), trunnion: V(0, 0.64, 0), barrel: 2.35, coax: V(0.4, 0.2, -0.4), lay: 1.9, elev: 1, tilt: [-0.15, 0.9], head: [0.9, 1, 0.8, 0.05], cannon: 'ac40', coaxial: 'lance', track: [1.07, 0.5], view: [56, 230],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 0.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 0.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0, 0.9, 1) }],
 };
 for (const [id, K] of [['kodiak', KODIAK], ['badger', BADGER], ['lancer', LANCER], ['ranger', RANGER], ['bastion', BASTION]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
@@ -227,7 +228,7 @@ export class Motor {
   }
   /** The Badger's missiles: up out of the box beside the gun, then down onto what it was locked on, over any wall in between. */
   lance(I, s) {
-    const M = this.coax; if (!I.mg) { this.held = false; return; } if (!s?.alive || !M.ready || (this.held && s.human)) return; this.held = true; const side = M.ammo % 2 ? 1 : -1, from = V(side * 0.95, 0.35, -0.5).applyMatrix4(this.top), d = V(0, 0.75, -1).normalize().transformDirection(this.top), X = this.fleet.missiles; M.shot(); this.rock.v += 0.12; X.launch(this, s, from, d, M.D, X.find(s.team, this.aim, this.pos, M.D, 14, I.mark), this.aim, 0.45);
+    const M = this.coax; if (!I.mg) { this.held = false; return; } if (!s?.alive || !M.ready || (this.held && s.human)) return; this.held = true; const side = M.ammo % 2 ? 1 : -1, from = V(side * 0.7, 0.64, -1).applyMatrix4(this.top), d = V(0, 0.75, -1).normalize().transformDirection(this.top), X = this.fleet.missiles; M.shot(); this.rock.v += 0.12; X.launch(this, s, from, d, M.D, X.find(s.team, this.aim, this.pos, M.D, 14, I.mark), this.aim, 0.45);
   }
   /** An enemy aircraft in front of the guns, the closest to where they point. */
   sight(team) { const f = this.pointing; let best = null, bs = 0.5; for (const o of this.fleet.list) { if (!o.K.air || !o.shown || o.side !== 1 - team) continue; a.copy(o.pos).sub(this.muzzle); const l = a.length(); if (l > 650 || l < 15) continue; const k = Math.acos(clamp(a.dot(f) / l, -1, 1)); if (k < bs) { bs = k; best = o; } } return best; }
@@ -272,7 +273,7 @@ export class Fleet {
   scout() { const F = this.map.field; for (const g of this.match.flags) { g.wide = {}; for (const k of ['tank', 'jeep']) { const o = F.roomy(g.px ?? g.x, g.pz ?? g.z, F.wide[k]); g.wide[k] = F.flow(o.x, o.z, 65000, F.wide[k]); } } }
   reset() { this.missiles.clear(); for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } this.early = this.match.now; }
   get ready() { return this.list.filter((v) => v.live); }
-  near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if (v.K.air || !v.room(s)) continue; const d = v.reach(p) - (v.K.boat ? 1.6 : 0); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
+  near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if ((v.K.air && !v.down) || !v.room(s)) continue; const d = v.reach(p) - (v.K.boat ? 1.6 : v.K.heli ? 0.8 : 0); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
 
   update(dt) {
     this.torps?.update(dt); this.missiles.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt; if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
@@ -281,8 +282,8 @@ export class Fleet {
   /** Twice a second: who sees whom, which vehicles need people, which were left behind. */
   watch() {
     const M = this.match, S = this.map.solids; for (const v of this.list) {
-      if (!v.live) continue; const T = v.side; if (v.K.air) { this.squadron(v, T); continue; } if (v.K.still && this.man(v, T)) continue; if (T !== null) { v.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive) continue; const d = Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z); if (d > 70) continue; S.skip = v; S.skip2 = s.ride; const ok = d < 12 || S.clear(s.chest, v.chest, true); S.skip = S.skip2 = null; if (!ok) continue; v.seen[1 - T] = M.now;
-        if (s.rockets > 0 && !v.K.still && !s.f && !s.ride && !s.human && d < 44 && d > 6 && Math.random() < 0.09) { s.rockets--; s.fired = M.now; if (v.far) { if (Math.random() < 0.34 + s.skill * 0.3) v.struck(a.copy(v.pos).sub(s.pos), ROCKET[s.team], s); } else this.on.rocket?.(s, v); } } continue; }
+      if (!v.live) continue; const T = v.side; if (v.down && v.empty) { v.lone += 0.5; if (v.lone > 75 && !M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 70)) { v.go(); v.t = 4; } continue; } if (v.K.air) { this.squadron(v, T); continue; } if (v.K.still && this.man(v, T)) continue; if (T !== null) { v.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive) continue; const d = Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z); if (d > 70) continue; S.skip = v; S.skip2 = s.ride; const ok = d < 12 || S.clear(s.chest, v.chest, true); S.skip = S.skip2 = null; if (!ok) continue; v.seen[1 - T] = M.now;
+        if (s.rockets > 0 && !v.K.still && !s.f && !s.ride && !s.human && d < 44 && d > 6 && Math.random() < 0.09) { s.rockets--; s.fired = M.now; if (v.far) { if (Math.random() < 0.34 + s.skill * 0.3) v.struck(a.copy(v.pos).sub(s.pos), launcherOf(s).arm, s); } else this.on.rocket?.(s, v); } } continue; }
       v.idle += 0.5; if (M.over) continue; const person = M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 45), mine = M.all.some((s) => s.human && s.team === v.home && !s.ride);
       if (v.parked && v.K.boat && v.idle > 10 + v.i * 4 && v.muster()) continue;
       if (v.parked) { if (v.idle > (v.K.boat && MAP.desert ? 9 + v.i * 2 : v.K.tank ? (v.i === 0 ? 5 : mine ? 70 : 18) : v.i === 2 ? 8 : mine ? 60 : 26)) this.enlist(v); } else if (v.idle > KEEP && !person) { v.go(); v.t = 2; } else if (!person && v.idle > 6 && v.health > 0.5) { const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.f && !o.squad.leader && M.now - (o.got ?? -99) > 20 && v.reach(o.pos) < 7); if (s) v.board(s); }

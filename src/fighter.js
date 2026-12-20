@@ -178,7 +178,7 @@ export class Fighter {
     if (this.isPlayer) fx.shake = Math.min(0.8, fx.shake + c.cam * 0.07);
     if (D.cycle) { if (g.ammo > 0) this.cycle = { c: CYCLES[D.cycle], t: 0, ej: false, snd: 0 }; else g.needCycle = true; }
     else if (D.shell) this.eject();
-    if (D.projectile) { g.loaded = false; g.part('Warhead').node.visible = false; fx.backblast(V(0, 0.035, 0.7).applyMatrix4(g.group.matrixWorld), V(0, 0, 1).applyQuaternion(g.group.quaternion)); }
+    if (D.projectile) { g.loaded = false; g.part(D.magPart).node.visible = false; fx.backblast(V(0, 0.035, 0.7).applyMatrix4(g.group.matrixWorld), V(0, 0, 1).applyQuaternion(g.group.quaternion)); }
   }
 
   eject() {

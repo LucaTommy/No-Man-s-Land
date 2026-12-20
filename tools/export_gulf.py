@@ -158,6 +158,8 @@ def corvette():
     for nm, c, zp, turn in (('Fore', (55.4, 14.0, 8.66), 10.4, 0), ('AftP', (15.23, 16.66, 10.97), 11.75, 120), ('AftS', (15.17, 12.38, 10.97), 11.75, -122)):
         C = at(*c); big = nm == 'Fore'; b = C.z + .02
         g = split(me, (lambda p: b < p.z < b + 3.6 and abs(p.y - C.y) < 2.2 and -3 < p.x - C.x < 6.5 and not (p.z < b + .95 and p.x > C.x + 2.3)) if big else (lambda p: b < p.z < b + 2 and (p.x - C.x) ** 2 + (p.y - C.y) ** 2 < 2.9 ** 2 and p.x < C.x + 2.2))
+        far = 3 if big else 2.4; skirt = {f.index for f in me.polygons if (lambda V: all(math.hypot(v.x - C.x, v.y - C.y) < far for v in V) and max(v.z for v in V) > C.z + .05 and C.z - 1.5 < min(v.z for v in V) < C.z)([me.vertices[i].co for i in f.vertices])}      # the mount's skirt reaches down into the deck: by its middle it looked like hull
+        mid = {tuple(round(q, 4) for q in me.polygons[i].center) for i in skirt}; g = joined(g, split(me, lambda p: tuple(round(q, 4) for q in p) in mid)) if mid else g; print('SKIRT', nm, len(skirt))
         g.transform(Matrix.Rotation(math.radians(-turn), 4, 'Z') @ Matrix.Translation(-C));
         if not big:                                                                   # the barrel says which way it really points
             f = max((v.co for v in g.vertices), key=lambda q: math.hypot(q.x, q.y)); g.transform(Matrix.Rotation(-math.atan2(f.y, f.x), 4, 'Z'))

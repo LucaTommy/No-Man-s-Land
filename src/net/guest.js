@@ -3,6 +3,9 @@ import { terrain } from '../ground.js';
 import { ALL, LAUNCHERS } from '../war/guns.js';
 import { ARMS, RACKS } from '../war/arms.js';
 import { Arm, post } from '../war/motor.js';
+import { MAP } from '../war/maps/index.js';
+import { ERA } from '../war/era.js';
+import { CHOICES } from '../war/vote.js';
 import { THROWABLES } from '../combat.js';
 import { WarWorld } from '../war/world.js';
 import { Read, unpack, vec, clean } from './wire.js';
@@ -33,7 +36,7 @@ export class Visitor {
   /** `G`: { war, match, fleet, world, map, garage, hud, audio, fx, take, strip, buried, risen, mount, wear, ... } and what to show when: { begin, round, ready, lost }. */
   constructor(G, pipe) {
     Object.assign(this, G); this.pipe = pipe; this.W = { men: G.match.all, cars: [...G.fleet.list, ...G.fleet.chutes] }; this.buf = []; this.late = []; this.clock = null; this.life = -1; this.alive = false; this.n = 0; this.beat = 0; this.next = 0; this.kits = new Map(); this.bytes = 0; this.hush(); pipe.onclose = () => this.lost();
-    const take = (m) => { try { this.hear(m); } catch (e) { console.error('from the host', e); } }; if (pipe.listen) pipe.listen(take); else pipe.onmessage = take; pipe.send({ k: 'hi', name: G.name });
+    const take = (m) => { try { this.hear(m); } catch (e) { console.error('from the host', e); } }; if (pipe.listen) pipe.listen(take); else pipe.onmessage = take; pipe.send({ k: 'hi', name: G.name, map: `${ERA}/${MAP.id}`, ...(G.came?.squad >= 0 ? { t: G.came.team, q: G.came.squad } : {}) });
   }
   /** Everything in here that would decide something does nothing from now on. */
   hush() {
@@ -50,12 +53,12 @@ export class Visitor {
     const M = this.match, men = this.W.men; if (m.k === 'e') { m.e = m.e.filter((e) => { if (e[0] !== 'd' || men[e[1]] !== this.me) return true; this.happen(e, m.t); return false; }); this.late.push(m); return; }      // your own end does not wait
     if (m.k === 'm') { for (const a of m.mail) this.post(unpack(a, this.W)); return; }
     if (m.k === 'w') { for (const [i, name, kills, deaths, score, human] of m.rows) Object.assign(men[i], { name: men[i] === this.me ? 'You' : clean(name), kills, deaths, score, human: !!human, steve: name === 'Steve' }); return; }
-    if (m.k === 't') { M.round = m.round; M.lost = m.lost; M.over = m.over; const war = this.war; if (m.last) { war.lastBy = men[m.last[0]]; war.lastGun = m.last[1]; } const q = this.me?.squad; if (q) q.order = m.order === -1 ? null : { g: Array.isArray(m.order) ? { x: m.order[0], z: m.order[1] } : M.flags[m.order] }; this.fell(m.fell); return; }
+    if (m.k === 't') { M.round = m.round; M.lost = m.lost; M.over = m.over; const war = this.war; war.vote.hear(m.vote); if (m.last) { war.lastBy = men[m.last[0]]; war.lastGun = m.last[1]; } const q = this.me?.squad; if (q) q.order = m.order === -1 ? null : { g: Array.isArray(m.order) ? { x: m.order[0], z: m.order[1] } : M.flags[m.order] }; this.fell(m.fell); return; }
     if (m.k === 'you') {
-      const s = men[m.i]; if (this.me) this.me.human = false; s.human = true; s.name = 'You'; s.state = 'dead'; this.life = -1; this.alive = false; M.round = m.round; if (m.digs) { for (const d of m.digs) { const c = terrain.dig(...d, this.world.solids, []); if (c) this.map.mow(c); } this.fell(m.fell, true); for (const k of m.kit) this.happen(k); } this.ready(s, m); return;
+      const s = men[m.i]; if (this.me) this.me.human = false; s.human = true; s.name = 'You'; s.state = 'dead'; this.life = -1; this.alive = false; M.round = m.round; if (m.digs) { for (const d of m.digs) { const c = terrain.dig(...d, this.world.solids, []); if (c) this.map.mow(c); } this.fell(m.fell, true); for (const k of m.kit) this.happen(k); } if (this.came?.cls) { s.cls = this.came.cls; this.came = null; } this.ready(s, m); return;
     }
     if (m.k === 'life') { this.life = m.life; this.alive = true; const s = this.me; s.cls = m.cls; s.state = 'alive'; s.hp = 100; s.revived = false; s.ride = null; s.pos.set(...m.at); s.yaw = m.yaw; s.born = M.now; s.net = null; this.begin(m.name); return; }
-    if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'full') { this.pipe.onclose = null; this.lost('That war is full: eight people are in it already.'); }
+    if (m.k === 'next') { this.pipe.onclose = null; if (CHOICES.some((c) => c.q === m.q)) this.follow(m.q); return; } if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'full') { this.pipe.onclose = null; this.lost('That war is full: eight people are in it already.'); }
   }
   /** Messages for your screen and speakers. */
   post([kind, name, ...a]) {
@@ -69,7 +72,7 @@ export class Visitor {
     switch (e[0]) {
       case 'f': {
         const s = men[e[1]], D = SHOTS[e[2]], d = vec(e[4]); let from = vec(e[3]); if (!s || !D) return; s.fired = this.match.now; const f = s.f && !s.f.dead && !s.ride ? s.f : null; if (f) { const g = f.gun; if (g.def.id === D.id && !f.stunt) { const m = f.muzzle(); if (m.distanceTo(from) < 1.5) from = m; g.sinceShot = 0; g.cylTarget++; g.heat = Math.min(1.5, g.heat + (D.mode === 'auto' ? 0.07 : 0.35)); f.calm = 0; f.kick(); } }
-        fx.muzzle(from, d, D, s.vel); audio.shot(D.id, from, D.quiet); w.fly(f || s, from, from, d, D, from.clone()); return;
+        fx.muzzle(from, d, D, s.vel); audio.shot(D.id, from, D.quiet); w.fly(f || s, from, from, d, D, from.clone()); if (e[5] >= 0) Object.assign(w.bullets.at(-1), { seek: cars[e[5]], warned: true }); return;
       }
       case 'c': case 'r': case 'h': { const v = cars[e[1]], s = men[e[2]]; if (!s) return; s.fired = v.fired = this.match.now; if (e[0] === 'c') { v.slide.x = 0.42; v.rock.v += 0.5; } else if (e[0] === 'r') { const i = v.crew.indexOf(s); if (v.mounts[i]) v.mounts[i].kick = 1; } on[{ c: 'cannon', r: 'round', h: 'heavy' }[e[0]]](v, s, vec(e[3]), vec(e[4]), SHOTS[e[5]], vec(e[6])); return; }
       case 'b': on.bomb(cars[e[1]], men[e[2]], vec(e[3]), SHOTS[e[4]]); return; case 'v': on.veil(cars[e[1]]); return; case 'o': on.roll(cars[e[1]]); return;
@@ -129,7 +132,7 @@ export class Visitor {
       const n = b.cars[i], o = a.cars[i], K = v.K, was = v.state; v.seen[0] = n.seen[0] ? this.match.now : -99; v.seen[1] = n.seen[1] ? this.match.now : -99; if (K.chute) { if (n.here && !v.up) v.t = 0; v.up = n.here; if (!n.here) return; }
       if (!K.chute && n.state !== was) { if (n.state === 'ready') v.arrive(); else if (n.state === 'gone') v.go(); else { v.state = n.state; v.t = 0; if (this.began) { const on = this.fleet.on; if (K.air && !K.still) { if (n.state === 'fall') on.down(v, null, null, false); else on.crash(v); } else on.wreck(v, null, null, false); } else if (n.state === 'wreck') this.garage.of(v)?.blow(); } v.state = n.state; }
       if (n.t !== undefined && Math.abs(v.t - n.t) > 1.2) v.t = n.t; else v.t += dt * (n.state === 'gone' ? -1 : 1); v.idle = v.side === null ? 9 : 0; if (!n.here) { v.up = false; if (K.air && n.state === 'ready') v.pos.y = 400; return; }
-      const near = o.here && Math.hypot(o.x - n.x, o.z - n.z) < 12, L = (q) => (near ? lerp(o[q], n[q], k) : n[q]), T = (q) => (near ? turn(o[q], n[q], k) : n[q]); if (K.air && !K.chute) v.up = n.up; v.pos.set(L('x'), L('y'), L('z')); v.yaw = T('yaw'); v.pitch = T('pitch'); v.roll = T('roll'); v.ty = T('ty'); v.tp = T('tp'); v.v = L('v'); v.spin = L('spin'); v.vy = L('vy'); v.trick = n.roll_ ? 0.5 : 0; v.hp = n.hp * K.hp;
+      const near = o.here && Math.hypot(o.x - n.x, o.z - n.z) < 12, L = (q) => (near ? lerp(o[q], n[q], k) : n[q]), T = (q) => (near ? turn(o[q], n[q], k) : n[q]); if (K.air && !K.chute) v.up = n.up; v.pos.set(L('x'), L('y'), L('z')); if (K.heli) { const on = v.up && n.state === 'ready' && Math.abs(n.vy) < 0.3 && v.high < 2.6; if (on !== !!v.down) v.stand(on); } v.yaw = T('yaw'); v.pitch = T('pitch'); v.roll = T('roll'); v.ty = T('ty'); v.tp = T('tp'); v.v = L('v'); v.spin = L('spin'); v.vy = L('vy'); v.trick = n.roll_ ? 0.5 : 0; v.hp = n.hp * K.hp;
       v.vel.set(-Math.sin(v.yaw) * v.v, K.air ? v.vy : 0, -Math.cos(v.yaw) * v.v); v.went += Math.abs(v.v) * dt; const own = v === this.me?.ride && this.me.seat === 0; if (!own) { v.I.mx = n.mx; v.I.mz = n.mz; v.I.gas = n.gas; } n.mounts.forEach((m, j) => { const w = v.mounts[j], p = near ? o.mounts[j] : m; if (w.yaw !== undefined) { w.yaw = turn(p[0], m[0], k); w.pitch = lerp(p[1], m[1], k); } w.d.set(lerp(p[2], m[2], k), lerp(p[3], m[3], k), lerp(p[4], m[4], k)).normalize(); w.kick = Math.max(0, (w.kick || 0) - dt * 14); });
       for (const s of [v.rock, v.sway, v.slide]) s.update(dt); v.place(); K.seats.forEach((S, j) => { const w = v.mounts[j]; if (j || K.seats[0].role !== 'drive') (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(S.turret ? v.top : v.hull); });
     }); this.began = true;

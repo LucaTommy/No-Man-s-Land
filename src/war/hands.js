@@ -2,7 +2,7 @@ import { terrain } from '../ground.js';
 import { V } from '../math.js';
 import { THROWABLES } from '../combat.js';
 import { RIGHT, UPWARD } from '../player.js';
-import { CLASSES } from './guns.js';
+import { CLASSES, most } from './guns.js';
 import { WATER } from './land.js';
 import { steer } from './ride.js';
 
@@ -19,21 +19,28 @@ export class Hands {
   enter(s, guns) {
     const f = this.f; this.s = s; s.f = f; f.s = s; f.team = s.team; for (const g of f.guns) g.group.visible = false; f.guns = guns; f.idx = 0; f.prev = 1; f.reset(s.pos.x, s.pos.z, s.yaw); f.hands.gun = f.gun; f.relax = 0; this.crouch = this.holding = this.flat = false; this.jab = 0; this.fill(); this.gear = 0; this.target = this.blockedAt = null; this.help = 0;
   }
-  fill() { for (const g of this.f.guns) g.reserve = g.def.spare ?? Infinity; const c = CLASSES[this.s.cls]; this.bag = { frag: c.frags, smoke: c.smokes }; }
-  get full() { const c = CLASSES[this.s.cls]; return this.f.guns.every((g) => g.reserve >= (g.def.spare ?? 0)) && this.bag.frag >= c.frags && this.bag.smoke >= c.smokes; }
+  fill() { for (const g of this.f.guns) g.reserve = most(g, this.s); const c = CLASSES[this.s.cls]; this.bag = { frag: c.frags, smoke: c.smokes }; }
+  get full() { const c = CLASSES[this.s.cls]; return this.f.guns.every((g) => g.reserve >= (g.def.spare ? most(g, this.s) : 0)) && this.bag.frag >= c.frags && this.bag.smoke >= c.smokes; }
   /** Ammunition from a box, a bit at a time. */
-  load(k) { for (const g of this.f.guns) if (g.def.spare) g.reserve = Math.min(g.def.spare, g.reserve + Math.ceil(g.def.spare * k)); const c = CLASSES[this.s.cls]; this.extra = (this.extra || 0) + k; if (this.extra > 0.5) { this.extra = 0; if (this.bag.frag < c.frags) this.bag.frag++; else if (this.bag.smoke < c.smokes) this.bag.smoke++; } }
+  load(k) { for (const g of this.f.guns) if (g.def.spare) g.reserve = Math.min(most(g, this.s), g.reserve + Math.ceil(g.def.spare * k)); const c = CLASSES[this.s.cls]; this.extra = (this.extra || 0) + k; if (this.extra > 0.5) { this.extra = 0; if (this.bag.frag < c.frags) this.bag.frag++; else if (this.bag.smoke < c.smokes) this.bag.smoke++; } }
   get throwable() { return KINDS[this.type]; }
 
   /** On board your body is put away; its place in the world moves with the vehicle. */
   sit() { const f = this.f, v = this.s.ride; if (!v) return; if (v.K.air) { f.pos.copy(v.K.chute ? this.s.pos : v.pos); f.vel.copy(v.vel); f.yaw = v.yaw; f.chest.copy(f.pos); f.head.copy(f.pos).setY(f.pos.y + 1); f.hp = Math.max(1, this.s.hp); f.ads = f.suppress = f.dazed = f.sprintW = 0; return; } f.pos.copy(v.pos); f.vel.copy(v.vel); f.yaw = v.K.tank ? v.yaw + v.ty : v.yaw; f.chest.copy(v.pos).setY(v.pos.y + (v.K.tank ? 2 : 1.2)); f.head.copy(v.pos).setY(v.pos.y + (v.K.tank ? 3 : 2)); f.hp = Math.max(1, this.s.hp); f.ads = f.suppress = f.dazed = 0; f.sprintW = 0; }
+
+  /** The homing launcher on your shoulder: it looks for an enemy vehicle near the pointer, and after a moment it has it. */
+  track(dt, war) {
+    const f = this.f, D = f.def.arm; if (!D?.seek || f.dead || f.swap || !f.gun.ammo) { this.lock = f.lock = null; this.lockT = 0; return; }
+    if ((this.peer = (this.peer || 0) - dt) < 0) { this.peer = 0.12; const S = this.world.solids; let T = war.fleet.missiles.find(this.s.team, this.cursor, f.pos, D, 12, this.mark); if (T) { S.skip = T; if (!S.clear(f.head, T.chest, true)) T = null; S.skip = null; } if (T !== this.lock) { this.lock = T; this.lockT = 0; } }
+    if (this.lock) this.lockT += dt; f.lock = this.lock && this.lockT > D.lock ? this.lock : null;
+  }
 
   /** Shown to whoever is throwing. */
   arc() {}
 
   /** One moment of this person's life. `input` answers like a keyboard, `calling` means the number keys are giving orders. */
   act(dt, input, war, calling = false) {
-    const V0 = this.s.ride; if (V0) input.latched = false; this.aimed = input.sights; if (V0 || !this.s.f) { this.near = this.door = this.blockedAt = null; this.help = 0; this.arc(null); this.holding = false; if (V0) { steer(this, input, war, calling); if (this.s.ride) this.sit(); } return; }
+    const V0 = this.s.ride; if (V0) { input.latched = false; this.lock = this.f.lock = null; } this.aimed = input.sights; if (V0 || !this.s.f) { this.near = this.door = this.blockedAt = null; this.help = 0; this.arc(null); this.holding = false; if (V0) { steer(this, input, war, calling); if (this.s.ride) this.sit(); } return; }
     const f = this.f, w = this.world, s = this.s; this.gear = Math.max(0, this.gear - dt); const I = { mx: 0, mz: 0, slot: -1, at: this.cursor }; this.near = null;
     if (!f.dead) {
       const r = (input.held('KeyD') || input.held('ArrowRight') ? 1 : 0) - (input.held('KeyA') || input.held('ArrowLeft') ? 1 : 0), u = (input.held('KeyW') || input.held('ArrowUp') ? 1 : 0) - (input.held('KeyS') || input.held('ArrowDown') ? 1 : 0), l = Math.hypot(r, u) || 1;
@@ -62,7 +69,7 @@ export class Hands {
       if (this.jab) { I.sprint = false; if (f.action?.kind === 'melee') this.jab = 2; else if (this.jab === 2) { this.jab = 0; f.equip(this.was, true); } else if (f.def.melee && !f.swap) I.pulled = true; } if (I.slot >= f.guns.length) I.slot = 0;
       f.speed = 1.06 * (terrain.at(f.pos.x, f.pos.z) < WATER - 0.15 ? 0.55 : 1);
     } else { this.arc(null); this.holding = false; this.help = 0; }
-    f.update(dt, I); this.blockedAt = null;
+    this.track(dt, war); f.update(dt, I); this.blockedAt = null;
     if (!f.dead && !this.holding && !f.def.melee) { const c = f.chest, m = f.muzzle(), d = this.cursor.clone().sub(m), l = d.length(); d.divideScalar(l || 1); const n = m.clone().sub(c), sl = n.length(), b = w.solids.ray(c.x, c.y, c.z, n.x / sl, n.y / sl, n.z / sl, sl), h = b || w.solids.ray(m.x, m.y, m.z, d.x, d.y, d.z, l - 0.3), rim = h ? -1 : terrain.ray(m.x, m.y, m.z, d.x, d.y, d.z, l - 0.5, false); if (rim > 0) this.blockedAt = m.clone().addScaledVector(d, rim); if (h) this.blockedAt = b ? c.clone() : m.addScaledVector(d, h.distance); }
   }
 }

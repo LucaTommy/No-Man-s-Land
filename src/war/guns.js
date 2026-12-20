@@ -1,7 +1,7 @@
 // The guns, classes and names of the two armies. Gun space and the meaning of every field: see ../weapons.js.
 // speed: metres a second, slower than life so you can see a bullet go. reach: how far away a bot likes to use it.
 
-import { ROCKET } from './arms.js';
+import { ARMS, ROCKET } from './arms.js';
 import { MODERN } from './era.js';
 import { MAP } from './maps/index.js';
 import { WEAPONS } from '../weapons.js';
@@ -107,25 +107,31 @@ const COAST_GUNS = [
     mech: { part: 'Charging_Handle', travel: 0.06 }, cycle: undefined, cycleSnd: undefined, reload: 'ar', magOut: [0, -0.15, 0], chargePart: 'Charging_Handle', charge: 0.06, chargeHand: OVER },
 ];
 if (MAP.desert) NEW_GUNS.push(...COAST_GUNS);
-const NEW_LAUNCHERS = [{ ...DEPOT.lnch_rpg7, spare: 2, noise: 100, cls: 'Rocket', dmg: 460, arm: ROCKET[0] }];
-export const GUNS = MODERN ? NEW_GUNS : OLD_GUNS, LAUNCHERS = MODERN ? [NEW_LAUNCHERS[0], NEW_LAUNCHERS[0]] : OLD_LAUNCHERS;
-export const ALL = MODERN ? [...GUNS, NEW_LAUNCHERS[0]] : [...GUNS, ...LAUNCHERS];
+const NEW_LAUNCHERS = [{ ...DEPOT.lnch_rpg7, spare: 2, noise: 100, cls: 'Rocket', dmg: 460, arm: ROCKET[0] },
+  { ...TUBE, id: 'lnch_fim92_stinger', name: 'Homing Launcher', spare: 1, move: 0.92, dmg: 340, arm: ARMS.stinger, reloadPace: 0.85, magPart: 'Battery_Coolant', hold: { ref: [0, 0, 0.25], hip: [-0.02, 0.1, 0], ads: [-0.03, 0.12, 0], blade: 0.35 }, rhand: { at: [0.005, -0.1, -0.15], ...FIRE }, lhand: { at: [0.005, -0.045, -0.42], ...UNDER }, magOut: [-0.03, -0.14, -0.05] }];
+export const GUNS = MODERN ? NEW_GUNS : OLD_GUNS, LAUNCHERS = MODERN ? NEW_LAUNCHERS : OLD_LAUNCHERS;
+export const ALL = [...GUNS, ...LAUNCHERS];
+/** Everybody has something against steel. Today the assault soldier has the heavy rocket and the others one that finds its own way; in 1944 each army has its own tube. */
+export const launcherOf = (s) => (MODERN ? LAUNCHERS[s.cls === 'assault' ? 0 : 1] : LAUNCHERS[s.team]);
+/** The most rounds somebody carries for a gun besides what is in it. */
+export const most = (g, s) => (g.def.projectile ? CLASSES[s.cls].rockets - 1 : g.def.spare ?? Infinity);
 export const gunOfId = (id) => ALL.find((g) => g.id === id);
 
 /** What each class carries and does. `gear` is what the H key puts down. */
 const OLD_CLASSES = {
-  assault: { name: 'Assault', gun: ['ww2_mp40', 'ww2_thompson_m1928'], frags: 4, smokes: 1, gear: null, about: 'Fast and close. Carries grenades, and rockets against tanks.' },
-  medic: { name: 'Medic', gun: ['ww2_gewehr_43', 'ww2_m1_garand'], frags: 2, smokes: 3, gear: 'bandages', about: 'Gets fallen soldiers back on their feet. H drops a medical bag.' },
-  support: { name: 'Support', gun: ['lmg_mg42', 'ww2_browning_bar'], frags: 2, smokes: 1, gear: 'ammo', about: 'Pins them down. H drops ammunition. Crouch and stand still for a steady gun.' },
-  scout: { name: 'Scout', gun: ['ww2_kar98k', 'ww2_lee_enfield_no4'], frags: 2, smokes: 1, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
+  assault: { name: 'Assault', gun: ['ww2_mp40', 'ww2_thompson_m1928'], frags: 4, smokes: 1, rockets: 3, gear: null, about: 'Fast and close. Carries grenades and the most rockets.' },
+  medic: { name: 'Medic', gun: ['ww2_gewehr_43', 'ww2_m1_garand'], frags: 2, smokes: 3, rockets: 2, gear: 'bandages', about: 'Gets fallen soldiers back on their feet. H drops a medical bag.' },
+  support: { name: 'Support', gun: ['lmg_mg42', 'ww2_browning_bar'], frags: 2, smokes: 1, rockets: 2, gear: 'ammo', about: 'Pins them down. H drops ammunition. Crouch and stand still for a steady gun.' },
+  scout: { name: 'Scout', gun: ['ww2_kar98k', 'ww2_lee_enfield_no4'], frags: 2, smokes: 1, rockets: 2, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
 };
 const NEW_CLASSES = {
-  assault: { name: 'Assault', gun: ['rifle_ak47_akm', 'rifle_m4a1_sopmod'], frags: 4, smokes: 1, gear: null, about: 'Rifle with a laser, grenades, and rockets against tanks.' },
-  medic: { name: 'Medic', gun: ['smg_hk_mp5a3', 'smg_hk_mp5a3'], frags: 2, smokes: 3, gear: 'bandages', about: 'Quiet and fast. Gets fallen soldiers back on their feet. H drops a medical bag.' },
-  support: { name: 'Support', gun: ['lmg_m249_saw', 'lmg_m249_saw'], frags: 2, smokes: 1, gear: 'ammo', about: 'A hundred rounds a belt. H drops ammunition. Repairs vehicles.' },
-  scout: { name: 'Scout', gun: ['sniper_ai_awm', 'sniper_ai_awm'], frags: 2, smokes: 1, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
+  assault: { name: 'Assault', gun: ['rifle_ak47_akm', 'rifle_m4a1_sopmod'], frags: 4, smokes: 1, rockets: 3, gear: null, about: 'Rifle with a laser, grenades, and the heavy rocket: the best against tanks.' },
+  medic: { name: 'Medic', gun: ['smg_hk_mp5a3', 'smg_hk_mp5a3'], frags: 2, smokes: 3, rockets: 2, gear: 'bandages', about: 'Quiet and fast. Gets fallen soldiers back on their feet. H drops a medical bag.' },
+  support: { name: 'Support', gun: ['lmg_m249_saw', 'lmg_m249_saw'], frags: 2, smokes: 1, rockets: 2, gear: 'ammo', about: 'A hundred rounds a belt. H drops ammunition. Repairs vehicles.' },
+  scout: { name: 'Scout', gun: ['sniper_ai_awm', 'sniper_ai_awm'], frags: 2, smokes: 1, rockets: 2, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
 };
-if (MAP.desert) for (const [k, id, about] of [['assault', 'rifle_scar_l_mk16', 'A hard-hitting rifle with a laser, grenades, and rockets against tanks.'], ['medic', 'smg_kriss_vector', 'Very fast, up close. Gets fallen soldiers back on their feet. H drops a medical bag.'], ['support', 'lmg_pkm', 'A heavy belt-fed gun. H drops ammunition. Repairs vehicles.'], ['scout', 'sniper_barrett_m82a1', 'Ten rounds without working a bolt. H fires a flare that shows every enemy below it.']]) Object.assign(NEW_CLASSES[k], { gun: [id, id], about });
+if (MAP.desert) for (const [k, id, about] of [['assault', 'rifle_scar_l_mk16', 'A hard-hitting rifle with a laser, grenades, and the heavy rocket: the best against tanks.'], ['medic', 'smg_kriss_vector', 'Very fast, up close. Gets fallen soldiers back on their feet. H drops a medical bag.'], ['support', 'lmg_pkm', 'A heavy belt-fed gun. H drops ammunition. Repairs vehicles.'], ['scout', 'sniper_barrett_m82a1', 'Ten rounds without working a bolt. H fires a flare that shows every enemy below it.']]) Object.assign(NEW_CLASSES[k], { gun: [id, id], about });
+for (const [k, C] of Object.entries(MODERN ? NEW_CLASSES : OLD_CLASSES)) if (k !== 'assault') C.about += MODERN ? ' Homing missiles against aircraft and tanks.' : ' Two rockets against tanks and planes.';
 export const CLASSES = MODERN ? NEW_CLASSES : OLD_CLASSES;
 export const ORDER = Object.keys(CLASSES);
 

@@ -12,8 +12,8 @@ export const ARMS = {
   mg34: { ...MG, id: 'mg34', name: 'MG 34', rpm: 780, mag: 75, carry: 750, load: 3.2, dmg: 24, speed: 270, falloff: 55, spread: 0.6 },
   browning_30: { ...MG, id: 'browning_30', name: 'Browning .30', rpm: 540, mag: 100, carry: 700, load: 3.6, dmg: 31, speed: 270, falloff: 55, spread: 0.55 },
   browning_50: { ...MG, id: 'browning_50', name: 'Browning .50', rpm: 470, mag: 60, carry: 480, load: 4, dmg: 46, speed: 300, falloff: 70, spread: 0.5 },
-  panzerfaust: { id: 'lnch_panzerfaust_60', name: 'Fist Rocket', rocket: true, cls: 'Rocket', speed: 62, dmg: 430, blast: [3.8, 150], crater: 'rocket', heavy: true, flash: 1.6 },
-  bazooka: { id: 'lnch_bazooka', name: 'Tube Rocket', rocket: true, cls: 'Rocket', speed: 78, dmg: 390, blast: [3.8, 150], crater: 'rocket', heavy: true, flash: 1.6 },
+  panzerfaust: { id: 'lnch_panzerfaust_60', name: 'Fist Rocket', rocket: true, cls: 'Rocket', speed: 62, dmg: 430, near: 3.4, blast: [3.8, 150], crater: 'rocket', heavy: true, flash: 1.6 },
+  bazooka: { id: 'lnch_bazooka', name: 'Tube Rocket', rocket: true, cls: 'Rocket', speed: 78, dmg: 390, near: 3.4, blast: [3.8, 150], crater: 'rocket', heavy: true, flash: 1.6 },
 };
 /** Guns of the planes and against them. air: what one hit does to a plane; everything else does a fifth of its damage. `puff`: bursts close to a plane. */
 const WING = { hull: 0.8, ...MG, carry: Infinity, speed: 340, falloff: 170, spread: 0.45, flash: 1 };
@@ -77,5 +77,7 @@ Object.assign(RACKS, {
   carpet: { id: 'bomb', name: 'Bunker busters', bomb: true, big: 2.6, steer: 26, us: true, n: 6, gap: 0.34, load: 20, fall: 19, r: 15, power: 540, steel: 4.4 },
   pike: { id: 'pike', name: 'Guided missiles', n: 6, gap: 1, load: 22, speed: 95, rocket: true, seek: true, agile: 2.8, dmg: 480, air: 420, blast: [4.4, 170], crater: 'rocket', heavy: true, flash: 1.4 },
 });
-ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };
+ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, near: 3, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };
+/** The homing launcher. lock: seconds it has to look at a vehicle before it follows it; range: from how far. Flares and smoke fool it. */
+ARMS.stinger = { id: 'lnch_fim92_stinger', name: 'Homing Launcher', rocket: true, seek: true, lock: 0.9, range: 260, agile: 2.5, cls: 'Rocket', speed: 92, dmg: 340, air: 420, blast: [3.6, 140], crater: 'rocket', heavy: true, flash: 1.7 };
 export const ROCKET = MODERN ? [ARMS.rpg7, ARMS.rpg7] : [ARMS.panzerfaust, ARMS.bazooka];

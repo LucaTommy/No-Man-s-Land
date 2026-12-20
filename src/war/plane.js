@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { V, clamp, clamp01, damp, rand, wrap } from '../math.js';
 import { terrain } from '../ground.js';
-import { HX, HZ } from './land.js';
+import { HX, HZ, WATER } from './land.js';
 import { BASES } from './map.js';
 import { ARMS, RACKS } from './arms.js';
 import { Motor, KINDS, Arm } from './motor.js';
@@ -64,6 +64,7 @@ const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THRE
 /** Bombs, rockets, heavy shells: so many on board, and some time after the last one the racks are full again. */
 /** The highest roof under a point, within `pad` metres of a wall. Trees and fences don't count: an aircraft goes through those. */
 const CITY = !!MAP.city, LONG = [...Array(20)].map((_, i) => i * 0.23);          // over a city of skyscrapers a jet looks four seconds ahead and pulls up hard
+const FEET = 1.94;                                                    // from the middle of a helicopter down to its wheels
 const LIFT = 26;                                                      // how fast a helicopter climbs over a tower
 function roof(S, x, z, pad) {
   let y = -1e9, hit = null; for (const q of S.near(x, z, pad + 2)) { if (q.vehicle || q.tag === 'tree' || q.h < 3) continue; const dx = x - q.x, dz = z - q.z; if (Math.hypot(Math.max(0, Math.abs(dx * q.c - dz * q.s) - q.hw), Math.max(0, Math.abs(dx * q.s + dz * q.c) - q.hd)) < pad && q.y + q.h > y) { y = q.y + q.h; hit = q; } }
@@ -196,10 +197,49 @@ export class Heli extends Plane {
     const B = BASES[this.home], e = -Math.sign(B.x), p = this.pos; p.set(B.x + e * rand(18, 34), 0, B.z + rand(-30, 30)); p.y = terrain.base(p.x, p.z) + 2.5; this.yaw = Math.atan2(-e, 0); this.v = this.vy = 0; this.vel.set(0, 0, 0); this.up = true; this.floor = p.y; this.look_ = 0;
     this.pitch = this.roll = this.spin = this.lean = this.trick = this.dip = 0; this.safe = this.M.now + 4; this.place();
   }
+  // --- on the ground ---------------------------------------------------------------------------------------------------------------
+  // down: it stands on its wheels. spot: the place it is settling onto. Empty, it waits there for anybody of its own army.
+  get side() { for (const s of this.crew) if (s) return s.team; return this.down ? this.home : null; }
+  get empty() { return !this.crew.some(Boolean); }
+  arrive() { this.stand(false); this.spot = null; super.arrive(); }
+  go() { this.stand(false); this.up = false; super.go(); }
+  stand(on) { this.down = on; this.lone = 0; this.free = false; for (const b of this.boxes) b.on = on; }
+  reach(p) { return this.down ? Motor.prototype.reach.call(this, p) : super.reach(p); }
+  inside(x, z, pad) { return this.down && Motor.prototype.inside.call(this, x, z, pad); }
+  board(s, seat = -1) { if (!this.down) return super.board(s, seat); this.trade = true; const ok = Motor.prototype.board.call(this, s, seat); this.trade = false; return ok; }
+  out(s) { if (this.down) Motor.prototype.out.call(this, s); else super.out(s); }
+  hurtFor(s) { return this.live && this.down && this.hp < this.K.hp && s.team === this.home; }
+  wreck(by, cause) { if (this.live) { this.stand(false); this.spot = null; } super.wreck(by, cause); }
+  /** Flat, dry and with room for the blades: the nearest place like that, or null. */
+  place_() {
+    const S = this.map.solids, P = this.pos, ok = (x, z, wide) => { if (Math.abs(x) > HX - 14 || Math.abs(z) > HZ - 14) return null; let lo = 1e9, hi = -1e9; for (const [a, b] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 4], [0, -4]]) { const y = terrain.at(x + a, z + b); lo = Math.min(lo, y); hi = Math.max(hi, y); } if (lo < WATER + 0.15 || hi - lo > 1.1) return null; for (const q of S.near(x, z, 9)) { if (q.vehicle === this) continue; const dx = x - q.x, dz = z - q.z; if (Math.hypot(Math.max(0, Math.abs(dx * q.c - dz * q.s) - q.hw), Math.max(0, Math.abs(dx * q.s + dz * q.c) - q.hd)) < (q.h > 1.6 ? wide : 3.4)) return null; } return { x, z, y: hi }; };
+    for (const wide of [8.2, 5.6]) for (let r = 0; r < 27; r += 2.2) for (let i = 0, n = Math.max(1, Math.round(r * 2)); i < n; i++) { const o = ok(P.x + this.vel.x * 0.6 + Math.cos((i / n) * 6.283) * r, P.z + this.vel.z * 0.6 + Math.sin((i / n) * 6.283) * r, wide); if (o) return o; } return null;
+  }
+  /** L: look for a place and go down there; again: up. Returns what happened. */
+  land() { if (this.down) { this.rise(); return 'up'; } if (this.spot) { this.spot = null; return 'stop'; } this.spot = this.place_(); return this.spot ? 'land' : 'none'; }
+  rise() { this.stand(false); this.floor = this.pos.y; this.vy = 0; this.look_ = 0; this.safe = Math.max(this.safe, this.M.now + 1); }
+  /** The last metres, and standing there. */
+  touch(dt) {
+    const p = this.pos, v = this.vel, I = this.I, s = this.driver; this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
+    if (this.down) {
+      const on = s && (Math.hypot(I.mx || 0, I.mz || 0) > 0.3 || I.gas > 0); if (!on) this.free = true; if (s && ((on && this.free) || !s.human)) { this.rise(); return; }      // pushing the stick takes it up, once it was let go
+      v.set(0, 0, 0); this.v = this.vy = this.spin = 0; this.lean = this.roll; this.edge = false; return;
+    }
+    const S = this.spot, dx = S.x - p.x, dz = S.z - p.z, l = Math.hypot(dx, dz), y = S.y + FEET, k = Math.min(14, l * 1.1) / (l || 1), over = l > 2.2; v.x = damp(v.x, dx * k, 2.6, dt); v.z = damp(v.z, dz * k, 2.6, dt); if (over && (this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
+    const want = over ? Math.max(Math.min(p.y, (this.ground ?? 0) + this.K.high), y + 6, (this.tops ?? -9) + 4) : y; this.vy = damp(this.vy, clamp((want - p.y) * 1.3, -6.5, this.K.climb), 4, dt); v.y = this.vy; this.floor = p.y; p.x += v.x * dt; p.z += v.z * dt; p.y = Math.max(y, p.y + this.vy * dt); this.spin = damp(this.spin, 0, 4, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.went += l * dt;
+    const X = Math.sin(this.yaw), Z = Math.cos(this.yaw), near = clamp01(1 - (p.y - y) / 5), g = (a_, b_) => terrain.at(p.x + a_ * Z + b_ * X, p.z - a_ * X + b_ * Z), fwd = -v.x * X - v.z * Z; this.v = fwd; this.pitch = damp(this.pitch, near ? Math.atan2(g(0, -3) - g(0, 3), 6) * near : clamp(-fwd * 0.016, -0.2, 0.2), 4, dt); this.lean = damp(this.lean || 0, Math.atan2(g(1.3, 0) - g(-1.3, 0), 2.6) * near, 4, dt); this.roll = this.lean;
+    if (!over && p.y - y < 0.07) { this.spot = null; this.stand(true); this.vy = 0; v.set(0, 0, 0); this.fleet.on.touch?.(this); }
+  }
+  /** Standing without anybody in it: the crew is gone, the machine is not. */
+  update(dt) {
+    if (this.live && this.up && this.down && this.empty) { this.t += dt; this.touch(dt); this.place(); this.I.fire = this.I.mg = this.I.drop = false; this.fixing = false; return; }
+    super.update(dt); if (this.live && this.down && this.hp < this.K.hp && this.M.now - this.hot > 6) this.mend(this.K.hp * 0.02 * dt);
+  }
   fly(dt) {
+    if (this.spot && !this.driver) this.spot = null; if (this.down || this.spot) return this.touch(dt);
     const K = this.K, I = this.I, p = this.pos, hurt = this.health < 0.25 ? 0.8 : 1; if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
     const way = I.way ?? this.yaw, turn = clamp(wrap(way - this.yaw) * 2.8, -1, 1) + (I.wheel || 0); this.spin = damp(this.spin, clamp(turn, -1.2, 1.2) * K.turn, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt);
-    let mx = this.driver ? I.mx || 0 : 0, mz = this.driver ? I.mz || 0 : 0; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } const top = K.fast * (I.gas > 0 ? 1.3 : 1) * hurt;
+    let mx = this.driver ? I.mx || 0 : 0, mz = this.driver ? I.mz || 0 : 0; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } const top = K.fast * (I.gas > 0 ? 1.3 : 1) * hurt * clamp((p.y - (this.ground ?? -99)) / 6, 0.25, 1);      // off the ground first, then away
     if (Math.abs(p.x) > HX - 40) mx = -Math.sign(p.x) * 0.6; if (Math.abs(p.z) > HZ - 40) mz = -Math.sign(p.z) * 0.6;
     this.vel.x = damp(this.vel.x, mx * top, 1.25, dt); this.vel.z = damp(this.vel.z, mz * top, 1.25, dt);
     const want = Math.max((this.ground ?? 0) + (I.low ? K.low : K.high), (this.tops ?? -9) + 4); this.floor = damp(this.floor, want, CITY ? 8 : 3, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.2, CITY ? -14 : -K.dive, CITY ? LIFT : K.climb), CITY ? 4 : 2.4, dt); this.vel.y = this.vy; if (CITY) this.canyon(dt);
