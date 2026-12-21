@@ -2,12 +2,14 @@ import oldTown from './old-town.json';
 import meridian from './port-meridian.json';
 import cape from './cape-anvil.json';
 import amber from './amber-coast.json';
+import dustline from './dustline.json';
+import fjord from './fjord.json';
 import { MODERN } from '../era.js';
 
 // Every battlefield is one file in this folder: where the places, roads, river and trenches are, and what stands there. README.md
 // explains the fields. One map is loaded with the page; ?map=<id> in the address picks another one.
 
-export const MAPS = { [oldTown.id]: oldTown, [meridian.id]: meridian, [cape.id]: cape, [amber.id]: amber };
+export const MAPS = { [oldTown.id]: oldTown, [meridian.id]: meridian, [cape.id]: cape, [amber.id]: amber, [dustline.id]: dustline, [fjord.id]: fjord };
 let want = null; try { want = new URLSearchParams(globalThis.location?.search || '').get('map'); } catch { /* no address: the first map */ }
 export const MAP = MAPS[want] || (MODERN ? meridian : oldTown);          // the modern war is fought in the city
 

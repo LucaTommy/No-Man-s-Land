@@ -64,6 +64,35 @@ const BADGER = {
   ring: V(0, 1.95, 1.295), trunnion: V(0, 0.64, 0), barrel: 2.35, coax: V(0.4, 0.2, -0.4), lay: 1.9, elev: 1, tilt: [-0.15, 0.9], head: [0.9, 1, 0.8, 0.05], cannon: 'ac40', coaxial: 'lance', track: [1.07, 0.5], view: [56, 230],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 0.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 0.2) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0, 0.9, 1) }],
 };
+// Operation Fjord's own (models in rigged.js): three German tanks, light, medium and heavy.
+Object.assign(KINDS, {
+  tigervi: { ...KINDS.tiger, id: 'tigervi', model: 'TigerVI', file: 'tigervi', name: 'Tiger', links: false, wide: 1.8, long: 3.05, ring: V(0, 1.56, 0.13), trunnion: V(-0.05, 0.58, -1.45), barrel: 3.86, coax: V(0.4, 0.04, -0.3), head: [1.15, 1.5, 1, 0.1], track: [1.41, 0.74],
+    seats: [KINDS.tiger.seats[0], { ...KINDS.tiger.seats[1], at: V(-0.48, 0.1, 0.3), mount: V(-0.48, 1.42, 0.3) }] },
+  panzer3: { ...KINDS.tiger, id: 'panzer3', model: 'Panzer3', file: 'panzer3', name: 'Panzer III', about: 'Medium tank', links: false, hp: 760, wide: 1.4, long: 2.7, tall: 1.75, road: 11.5, off: 9, back: 4.6, turn: 1.05, gain: 3.8, weight: 23, back_in: 50, ring: V(0, 1.64, -0.01), trunnion: V(-0.06, 0.32, -1.3), barrel: 2, coax: V(0.35, 0.02, -0.3), lay: 1.1, head: [0.9, 1.3, 0.85, 0.05], cannon: 'kwk39', track: [1.2, 0.4],
+    seats: [KINDS.tiger.seats[0], { ...KINDS.tiger.seats[1], at: V(-0.3, -0.2, 0.4), mount: V(-0.3, 1.12, 0.4), orbit: 0.4 }] },
+  leichttraktor: { ...KINDS.tiger, id: 'leichttraktor', model: 'Leichttraktor', file: 'leichttraktor', name: 'Leichttraktor', about: 'Light tank, small and quick', links: false, hp: 480, wide: 1.05, long: 2.1, tall: 1.6, road: 14.5, off: 11.5, back: 6, turn: 1.35, gain: 4.8, weight: 9, back_in: 38, ring: V(0, 1.45, 0.7), trunnion: V(-0.14, 0.5, -0.65), barrel: 1.15, coax: V(0.3, 0, -0.1), lay: 1.4, head: [0.75, 0.9, 0.8, 0.05], cannon: 'kwk37', track: [0.93, 0.28],
+    seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.3, 0.6, -1) }, { name: 'Lookout', role: 'ride', shut: true, at: V(0.3, 0.6, 0.6) }] },
+});
+// Dustline's own (models in rigged.js): one main battle tank for both, and a carrier each. `wash`: this army's paint, laid over the model's colours.
+const VICKERS = {
+  ...KODIAK, model: 'Vickers', file: 'vickers', name: 'Vickers tank', hp: 1200, wide: 1.95, long: 3.45, tall: 1.5, road: 12, off: 9.4, gain: 3.9, weight: 54,
+  ring: V(0, 1.2, 0.24), trunnion: V(0.05, 0.54, -1.65), barrel: 4.95, coax: V(0.4, 0.05, -0.5), head: [1.25, 1.6, 1.15, 0.1], track: [1.65, 0.6],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.6) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(0.5, 0.1, 0.4), mount: V(0.5, 1.62, 0.4), orbit: 0.46, arm: 'hmg50', gun: 'Willys_Gun' }],
+};
+const BRADLEY = {
+  ...LANCER, model: 'Bradley', file: 'bradley', name: 'Bradley', about: 'Carrier with guided missiles', hp: 800, wide: 1.6, long: 3.2, tall: 2, road: 14, off: 10.6, weight: 27,
+  ring: V(0, 1.86, 0.81), trunnion: V(0.22, 0.4, -1.08), barrel: 2.05, coax: V(-1.25, 0.35, -0.4), head: [1.2, 1.4, 1.1, 0.1], coaxial: 'lance', track: [1.3, 0.54], view: [56, 230],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -1.8) }, { name: 'Back seat', role: 'ride', shut: true, at: V(-0.4, 0.9, 1.4) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0.4, 0.9, 1.4) }, { name: 'Back seat', role: 'ride', shut: true, at: V(0, 0.9, 2.2) }],
+};
+const BTR82 = {
+  ...LANCER, model: 'Btr82', file: 'btr82', name: 'BTR-82', about: 'Fast carrier on eight wheels', hp: 700, wide: 1.45, long: 3.7, tall: 2.1, road: 18, off: 13, back: 7, turn: 1.25, gain: 5.4, weight: 15, back_in: 45,
+  ring: V(0, 1.77, -1), trunnion: V(0.02, 0.64, 0.55), barrel: 2, coax: V(0.3, 0, -0.4), head: [0.5, 0.6, 0.85, 0.05], tilt: [-0.12, 0.7], track: [1.15, 0.36],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2.4) }, ...[[-0.5, 0.6], [0.5, 0.6], [-0.5, 1.6], [0.5, 1.6]].map(([x, z]) => ({ name: 'Back seat', role: 'ride', shut: true, at: V(x, 0.9, z) }))],
+};
+Object.assign(KINDS, {
+  vickers_0: { ...VICKERS, id: 'vickers_0', base: 'vickers', team: 0, wash: [0.32, 0.36, 0.66] }, vickers_1: { ...VICKERS, id: 'vickers_1', base: 'vickers', team: 1, wash: [0.95, 0.86, 1.05] },
+  btr82: { ...BTR82, id: 'btr82', base: 'btr82', team: 0, wash: [1.15, 0.85, 1] }, bradley: { ...BRADLEY, id: 'bradley', base: 'bradley', team: 1, wash: [3.4, 2.5, 1.9] },
+});
 for (const [id, K] of [['kodiak', KODIAK], ['badger', BADGER], ['lancer', LANCER], ['ranger', RANGER], ['bastion', BASTION]]) for (const t of [0, 1]) KINDS[`${id}_${t}`] = { ...K, id: `${id}_${t}`, base: id, team: t, dye: t ? null : [0.1, 0.1, 0.095] };
 const FLEET = MAP.fleet || (MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'bastion_0', 'ranger_0', 'ranger_0'], ['kodiak_1', 'kodiak_1', 'lancer_1', 'bastion_1', 'ranger_1', 'ranger_1']] : [['tiger', 'tiger', 'kubel', 'kubel'], ['sherman', 'sherman', 'willys', 'willys']]), KEEP = 45;          // KEEP: seconds an empty one is left standing
 /** Vehicles that are not cars: boats register here (boat.js), so the fleet can build them without this file knowing them. */
@@ -209,6 +238,12 @@ export class Motor {
     const K = this.K; if (!K.tank) return; const s = this.driver, w = a.copy(this.aim).sub(b.copy(K.ring).add(c.set(0, K.trunnion.y, 0)).applyMatrix4(this.hull)).applyQuaternion(q.copy(this.q).invert()), on = !!s?.alive && w.lengthSq() > 4; this.off = on ? wrap(Math.atan2(-w.x, -w.z) - this.ty) : 9;
     const want = on ? clamp(this.off * 7, -K.lay, K.lay) : 0; this.whirl = damp(this.whirl || 0, want, 14, dt); this.ty = wrap(this.ty + this.whirl * dt); const up = on ? clamp(Math.atan2(w.y, Math.hypot(w.x, w.z)), K.tilt[0], K.tilt[1]) : 0; this.tp += clamp(up - this.tp, -(K.elev || 0.55) * dt, (K.elev || 0.55) * dt); this.aimed = on && Math.abs(this.off) < 0.03 && Math.abs(up - this.tp) < 0.03;
   }
+  /** A big ship's turret: it turns at its own speed (`lay`, radians a second) and only fires when it points at the target (`sure`), never within
+   *  its blind arc over the ship's own bridge. */
+  train(S, w, d, dt) {
+    const a = Math.atan2(-w.d.x, -w.d.z), off = wrap(Math.atan2(-d.x, -d.z) - a), yaw = a + clamp(off, -S.lay * dt, S.lay * dt), y = w.d.y + clamp(d.y - w.d.y, -0.25 * dt, 0.25 * dt), r = Math.sqrt(1 - y * y);
+    w.sure = Math.abs(off) < 0.02 && Math.abs(d.y - y) < 0.01 && Math.abs(wrap(yaw - this.yaw - (S.face || 0))) < S.arc; w.d.set(-Math.sin(yaw) * r, y, -Math.cos(yaw) * r);
+  }
   shoot(dt) {
     const K = this.K, I = this.I, s = this.driver, on = this.fleet.on; if (this.cannon) {
       const G = this.cannon, full = G.update(dt); if (full) on.loaded?.(this); if (I.fire && s?.alive && G.ready) { G.shot(); const d = this.pointing, from = this.muzzle, k = G.D.kick, l = d.clone().applyQuaternion(q.copy(this.q).invert()); this.fired = s.fired = this.M.now; this.slide.x = 0.42; this.rock.v += -l.z * 0.75 * k; this.sway.v += l.x * 0.6 * k; this.slip.addScaledVector(d, -0.5 * k); on.cannon?.(this, s, from, d, G.D, this.aim); }
@@ -216,8 +251,8 @@ export class Motor {
     }
     for (let i = K.seats[0].role === 'drive' ? 1 : 0; i < this.crew.length; i++) {
       const S = K.seats[i], w = this.mounts[i], g = this.crew[i]; (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(S.turret ? this.top : this.hull); if (!g) { if (S.mount) { w.d.set(-Math.sin(w.yaw), 0, -Math.cos(w.yaw)).transformDirection(S.turret ? this.top : this.hull); } continue; }
-      let G = this.arms[i]; if (!G || (S.role === 'ride' && G.mine !== g.gun.id)) G = this.arms[i] = new Arm({ ...g.gun, carry: 240, load: 2.6 }, g.gun.id); G.update(dt); const d = b.copy(w.at).sub(w.p), l = d.length(); if (l > 0.5) { d.divideScalar(l); d.y = clamp(d.y, ...(S.tilt || TILT)); const k = 1 - Math.exp(-(S.role === 'ride' ? 12 : 9) * dt); w.d.lerp(d, k).normalize(); }
-      if (S.mount) { const h = c.copy(w.d).applyQuaternion(q.copy(this.q).invert()); w.yaw = wrap(Math.atan2(-h.x, -h.z) - (S.turret ? this.ty : 0)); w.pitch = Math.asin(clamp(h.y, -1, 1)); } if (w.fire && g.alive && G.ready && l > 1.2) { G.shot(); this.fired = g.fired = this.M.now; w.kick = 1; on.round?.(this, g, c.copy(w.p).addScaledVector(w.d, S.reach || (S.mount ? 0.85 : 0.5)).clone(), w.d.clone(), G.D, w.at); } w.kick = Math.max(0, (w.kick || 0) - dt * 14); if (G.D.mode === 'semi') w.fire = false;
+      let G = this.arms[i]; if (!G || (S.role === 'ride' && G.mine !== g.gun.id)) G = this.arms[i] = new Arm({ ...g.gun, carry: 240, load: 2.6 }, g.gun.id); G.update(dt); const d = b.copy(w.at).sub(w.p), l = d.length(); if (l > 0.5) { d.divideScalar(l); d.y = clamp(d.y, ...(S.tilt || TILT)); const k = 1 - Math.exp(-(S.role === 'ride' ? 12 : 9) * dt); if (S.lay) this.train(S, w, d.normalize(), dt); else w.d.lerp(d, k).normalize(); }
+      if (S.mount) { const h = c.copy(w.d).applyQuaternion(q.copy(this.q).invert()); w.yaw = wrap(Math.atan2(-h.x, -h.z) - (S.turret ? this.ty : 0)); w.pitch = Math.asin(clamp(h.y, -1, 1)); } if (w.fire && g.alive && G.ready && l > 1.2 && (!S.lay || w.sure)) { G.shot(); this.fired = g.fired = this.M.now; w.kick = 1; on.round?.(this, g, c.copy(w.p).addScaledVector(w.d, S.reach || (S.mount ? 0.85 : 0.5)).clone(), w.d.clone(), G.D, w.at); } w.kick = Math.max(0, (w.kick || 0) - dt * 14); if (G.D.mode === 'semi') w.fire = false;
     }
   }
 
@@ -279,7 +314,9 @@ export class Fleet {
   clearing(x, z, r) { return !this.map.solids.near(x, z, r).some((b) => !b.vehicle && Math.hypot(Math.max(0, Math.abs((x - b.x) * b.c - (z - b.z) * b.s) - b.hw), Math.max(0, Math.abs((x - b.x) * b.s + (z - b.z) * b.c) - b.hd)) < r) && Math.abs(this.map.land.at(x + 2, z) - this.map.land.at(x - 2, z)) + Math.abs(this.map.land.at(x, z + 2) - this.map.land.at(x, z - 2)) < 1; }
   /** Wide roads to every flag and home: worked out once. */
   scout() { const F = this.map.field; for (const g of this.match.flags) { g.wide = {}; for (const k of ['tank', 'jeep']) { const o = F.roomy(g.px ?? g.x, g.pz ?? g.z, F.wide[k]); g.wide[k] = F.flow(o.x, o.z, 65000, F.wide[k]); } } }
-  reset() { this.missiles.clear(); for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } this.early = this.match.now; }
+  /** An army lost a flag. After so many (`event` of the kind), and behind on points, its battleship comes, once a round and for one army only. Says which ship set sail. */
+  lost(t) { const v = this.list.find((o) => o.K.event && o.home === t); if (!v || this.list.some((o) => o.called)) return null; v.losses = (v.losses || 0) + 1; const P = this.match.points; if (v.losses < v.K.event || P[t] >= P[1 - t]) return null; v.called = true; v.arrive(); return v; }
+  reset() { this.missiles.clear(); for (const v of this.list) if (v.K.event) { v.called = false; v.losses = 0; } for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } this.early = this.match.now; }
   get ready() { return this.list.filter((v) => v.live); }
   near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if ((v.K.air && !v.down) || !v.room(s)) continue; const d = v.reach(p) - (v.K.boat ? 1.6 : v.K.heli ? 0.8 : 0); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
 
@@ -294,7 +331,7 @@ export class Fleet {
         if (s.rockets > 0 && !v.K.still && !s.f && !s.ride && !s.human && d < 44 && d > 6 && Math.random() < 0.09) { s.rockets--; s.fired = M.now; if (v.far) { if (Math.random() < 0.34 + s.skill * 0.3) v.struck(a.copy(v.pos).sub(s.pos), launcherOf(s).arm, s); } else this.on.rocket?.(s, v); } } continue; }
       v.idle += 0.5; if (M.over) continue; const person = M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 45), mine = M.all.some((s) => s.human && s.team === v.home && !s.ride);
       if (v.parked && v.K.boat && v.idle > 10 + v.i * 4 && v.muster()) continue;
-      if (v.parked) { if (v.idle > (v.K.boat && MAP.desert ? 9 + v.i * 2 : v.K.tank ? (v.i === 0 ? 5 : mine ? 70 : 18) : v.i === 2 ? 8 : mine ? 60 : 26)) this.enlist(v); } else if (v.idle > KEEP && !person) { v.go(); v.t = 2; } else if (!person && v.idle > 6 && v.health > 0.5) { const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.f && !o.squad.leader && M.now - (o.got ?? -99) > 20 && v.reach(o.pos) < 7); if (s) v.board(s); }
+      if (v.parked) { if (v.idle > (v.K.boat && MAP.desert ? 9 + v.i * 2 : v.K.event ? 2 : v.K.tank ? (v.i === 0 ? 5 : mine ? 70 : 18) : v.i === 2 ? 8 : mine ? 60 : 26)) this.enlist(v); } else if (v.idle > KEEP && !person) { v.go(); v.t = 2; } else if (!person && v.idle > 6 && v.health > 0.5) { const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.f && !o.squad.leader && M.now - (o.got ?? -99) > 20 && v.reach(o.pos) < 7); if (s) v.board(s); }
     }
   }
   /** Who flies next. Never the whole air force at once, and people find a plane when they want one. */
@@ -308,5 +345,5 @@ export class Fleet {
     v.idle += 0.5; v.quiet = 0; if (M.over) return true; if (v.home >= 0) { if (v.idle > 7) this.enlist(v); return true; } const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.squad.leader && M.now - (o.got ?? -99) > 25 && v.reach(o.pos) < (o.f ? 4 : 26) && (o.f || v.far) && plane(o.team)); if (s) v.board(s); return true;
   }
   /** Bots who are waiting to come back take a vehicle from headquarters. */
-  enlist(v) { const M = this.match, n = v.crew.length, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.steve && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + n); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
+  enlist(v) { const M = this.match, n = v.crew.length, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.steve && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + (v.K.hands || n)); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
 }

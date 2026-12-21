@@ -15,7 +15,7 @@ const SMOKE = () => 5 + ((Math.random() * 3) | 0);
 const RUN = {
   tiger: { loop: [[-2.62, 0.76, 0.46], [-1.98, 0.46, 0.43], [1.94, 0.46, 0.43], [2.56, 0.7, 0.35], [0, 0.5, 0.42]], pitch: 0.13, x: 1.42, r: { WS: 0.43, WI: 0.32, W: 0.4 }, pipes: [[-0.45, 1.75, 2.95], [0.45, 1.75, 2.95]] },
   sherman: { loop: [[-2.3, 0.82, 0.37], [-1.86, 0.32, 0.29], [1.82, 0.32, 0.29], [2.42, 0.64, 0.33], [-1.5, 0.95, 0.17], [-0.02, 0.95, 0.17], [1.46, 0.95, 0.17]], pitch: 0.14, x: 1.13, r: { WS: 0.34, WI: 0.3, WR: 0.14, W: 0.26 }, pipes: [[-0.4, 1.1, 2.85], [0.4, 1.1, 2.85]] },
-  kodiak: { x: 1.59, r: { W: 0.405 }, pipes: [[-0.6, 1.2, 4.6], [0.6, 1.2, 4.6]] }, badger: { x: 1.07, r: { WF: 0.714, WB: 0.714 }, pipes: [[1.1, 1.9, 1]] }, bastion: { x: 1.6, r: {}, pipes: [[0.6, 1.1, 3.4]] }, lancer: { x: 1.37, r: { WF: 0.56, WB: 0.56 }, pipes: [[0.8, 1.5, 3.4]] }, ranger: { r: { WF: 0.457, WB: 0.457 }, pipes: [[0.5, 0.4, 2.5]] },
+  kodiak: { x: 1.59, r: { W: 0.405 }, pipes: [[-0.6, 1.2, 4.6], [0.6, 1.2, 4.6]] }, badger: { x: 1.07, r: { WF: 0.714, WB: 0.714 }, pipes: [[1.1, 1.9, 1]] }, bastion: { x: 1.6, r: {}, pipes: [[0.6, 1.1, 3.4]] }, lancer: { x: 1.37, r: { WF: 0.56, WB: 0.56 }, pipes: [[0.8, 1.5, 3.4]] }, tigervi: { x: 1.41, r: {}, pipes: [[-0.45, 1.7, 3.1], [0.45, 1.7, 3.1]] }, panzer3: { x: 1.2, r: {}, pipes: [[-0.5, 1.2, 2.7], [0.5, 1.2, 2.7]] }, leichttraktor: { x: 0.93, r: {}, pipes: [[0.4, 1.2, 1.6]] }, vickers: { x: 1.65, r: {}, pipes: [[1.2, 1.2, 3.4]] }, bradley: { x: 1.3, r: {}, pipes: [[1.2, 1.7, -0.6]] }, btr82: { x: 1.15, r: { WF: 0.56, WB: 0.56 }, pipes: [[-1.4, 1.6, 2.6], [1.4, 1.6, 2.6]] }, ranger: { r: { WF: 0.457, WB: 0.457 }, pipes: [[0.5, 0.4, 2.5]] },
   kubel: { r: { W: 0.35 }, pipes: [[0.5, 0.35, 1.8]] }, willys: { r: { W: 0.411 }, pipes: [[0.45, 0.35, 1.7]] },
 };
 
@@ -25,6 +25,12 @@ export function dyed(garage, dye) {
     if (!seen.has(g)) { const h = g.clone(), C = h.attributes.color; for (let i = 0; i < C.count; i++) { const r = C.getX(i), gr = C.getY(i), b = C.getZ(i); if (gr > r * 1.08 && gr > b * 1.08 && gr > 0.02) { const k = (r + gr + b) / 3 / 0.11; C.setXYZ(i, dye[0] * k, dye[1] * k, dye[2] * k); } } seen.set(g, h); }
     out[n] = seen.get(g);
   } return ((garage.dyes ||= {})[key] = out);
+}
+/** One vehicle's parts with an army's paint over all of its colours; black rubber and white markings stay. */
+export function washed(garage, K) {
+  const all = (garage.washes ||= {}); if (all[K.id]) return all[K.id]; const out = { ...garage.parts }, seen = new Map(), w = K.wash; for (const n of Object.keys(out)) {
+    if (!n.startsWith(`${K.model}_`)) continue; const g = out[n]; if (!seen.has(g)) { const h = g.clone(), C = h.attributes.color; for (let i = 0; i < C.count; i++) { const r = C.getX(i), gr = C.getY(i), b = C.getZ(i), m = Math.max(r, gr, b); if (m > 0.045 && m < 0.7) C.setXYZ(i, Math.min(0.75, r * w[0]), Math.min(0.75, gr * w[1]), Math.min(0.75, b * w[2])); } seen.set(g, h); } out[n] = seen.get(g);
+  } return (all[K.id] = out);
 }
 /** One piece with its colours baked in. */
 function bake(node) {
@@ -99,7 +105,7 @@ class Marks {
 export class Body {
   constructor(garage, v, still = false) {
     Object.assign(this, { garage, v }); const K = v.K, name = K.model; let F = garage.parts; this.U = { burn: { value: 0 }, floorY: { value: 0 }, grime: { value: K.base ? 1 : 0 } }; const mat = (this.mat = paint(this.U)), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
-    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); if (K.dye) F = dyed(garage, K.dye); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); if (v.coax?.D.salvo) this.pods(); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
+    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); if (K.dye) F = dyed(garage, K.dye); if (K.wash) F = washed(garage, K); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); if (v.coax?.D.salvo) this.pods(); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
     this.riders = K.seats.map(() => null); this.fly = null; if (still) return; this.run = RUN[K.base || K.id]; this.wheels = []; const by = new Map(); for (const [n, p] of Object.entries(garage.spots)) { if (!n.startsWith(`${name}_W`)) continue; const kind = n.split('_')[1].replace(/[\d-]+$/, ''), w = { x: p.x, y: p.y, z: p.z, r: this.run.r[kind] ?? this.run.r[kind[0]], front: kind === 'WF', side: Math.sign(p.x) }, g = F[n]; if (!by.has(g)) by.set(g, []); by.get(g).push(w); }
     for (const [g, list] of by) { const m = new THREE.InstancedMesh(g, mat, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); this.wheels.push({ m, list }); }
     if (K.tank && K.links !== false) { this.band = garage.bands[K.id] ||= band(this.run); const n = this.band.n * 2, m = (this.links = new THREE.InstancedMesh(F[`${name}_Link`], mat, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); }
@@ -154,8 +160,8 @@ export class Body {
 export class Garage {
   /** `body()` makes a Character; take / give: guns from the rack. */
   constructor({ scene, files, fleet, map, fx, audio, body, take, give, make, camera, mine, riders = 12 }) {
-    Object.assign(this, { scene, fleet, map, fx, audio, take, give, camera, mine }); this.ring = new THREE.CircleGeometry(1, 40); this.parts = {}; this.spots = {}; this.bands = {}; const seen = new Map();
-    for (const file of files) file.scene.updateWorldMatrix(true, true); for (const o of files.flatMap((f) => f.scene.children)) { const g = o.geometry || o.children[0]?.geometry; if (!seen.has(g)) seen.set(g, bake(o)); this.parts[o.name] = seen.get(g); this.spots[o.name] = o.position.clone(); }
+    Object.assign(this, { scene, fleet, map, fx, audio, take, give, camera, mine }); this.ring = new THREE.CircleGeometry(1, 40); this.parts = {}; this.spots = {}; this.bands = {}; this.stick = {}; const seen = new Map();
+    for (const file of files) file.scene.updateWorldMatrix(true, true); for (const o of files.flatMap((f) => f.scene.children)) { const g = o.geometry || o.children[0]?.geometry; if (!seen.has(g)) seen.set(g, bake(o)); this.parts[o.name] = seen.get(g); this.spots[o.name] = o.position.clone(); if (o.name.endsWith('_Decals')) this.stick[o.name.slice(0, -7)] = o; }
     this.marks = new Marks(scene); this.riders = [...Array(riders)].map(() => new Rider(body())); this.list = fleet.list.map((v) => make(this, v));
   }
   of(v) { return this.list[this.fleet.list.indexOf(v)]; }

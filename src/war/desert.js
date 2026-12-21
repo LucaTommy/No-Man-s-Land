@@ -59,14 +59,14 @@ export function dressDesert(map) {
   // Water in the desert: palms close together, smaller ones under them.
   for (const [x, z, q] of D.oasis) for (let i = 0; i < q * 2.6; i++) { const a = r(0, TAU), d = Math.sqrt(R()) * q * 1.05, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (ok(X, Z, 2, 1.5)) (R() < 0.62 ? palm : bush)(X, Z); }
   // The old town: palms between the houses. Along the coast road: wires, and palms here and there.
-  for (let i = 0; i < 46; i++) { const a = r(0, TAU), d = r(14, 62), x = MAP.places[1].x + Math.cos(a) * d, z = MAP.places[1].z + Math.sin(a) * d; if (ok(x, z, 1.4, 1.2)) palm(x, z, 0.9); }
+  if (!D.inland) for (let i = 0; i < 46; i++) { const a = r(0, TAU), d = r(14, 62), x = MAP.places[1].x + Math.cos(a) * d, z = MAP.places[1].z + Math.sin(a) * d; if (ok(x, z, 1.4, 1.2)) palm(x, z, 0.9); }
   for (const road of map.roads) { if (!road.paved) continue; const C = road.c; let gone = 99, last = null, run = 0; for (let i = 1; i < C.length; i++) { const [x0, z0] = C[i - 1], [x1, z1] = C[i], l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l, nz = (x1 - x0) / l; gone += l; run += l; if (gone > 33) { const x = x1 + nx * (road.w + 2.2), z = z1 + nz * (road.w + 2.2); if (ok(x, z, 1, 0.7)) { const p = A('Pole_Electric', x, z, Math.atan2(x1 - x0, z1 - z0), { s: 0.9, solid: [0.4, 6, 0.4], tag: 'pole', tree: true, hp: 1, tint: [0.8, 0.68, 0.55] }); p.to = last && gone < 50 ? last : null; last = p; map.poles.push(p); gone = 0; } else if (gone > 48) last = null; } if (run > 13 && R() < 0.5) { run = 0; const x = x1 - nx * (road.w + r(2.5, 4)), z = z1 - nz * (road.w + r(2.5, 4)); if (noise(x / 60, z / 60, 81) > 0 && ok(x, z, 2, 1.2)) palm(x, z); } } }
   // The battle that went over this road: burnt out cars, lorries, a bus.
   const WRECKS = [['Car_Destroyed_Apocalypse', 2], ['Car_Broken_Apocalypse', 2], ['Car_Truck_Tanker_Destroyed_Apocalypse', 9], ['Bus_Passenger_Destroyed_Apocalypse', 9], ['Military_Truck_Apocalypse', 5], ['Car_Pickup_Modern', 2]]; let n = 0;
   for (let i = 0; i < 400 && n < 34; i++) { const road = of(map.roads), [x0, z0] = of(road.c), x = x0 + r(-9, 9), z = z0 + r(-9, 9), [w, hp] = of(WRECKS); if (Math.abs(x) > HX - 30 || map.road(x, z) < 1.8 || !ok(x, z, 1.8, 4) || place(x, z, 0.45)) continue; A(w, x, z, r(0, TAU), { solid: true, hp }); n++; }
   // Dry bushes, stones, slabs of sandstone; more of them where nothing else is.
-  for (let i = 0; i < 2300; i++) {
-    const x = (R() - 0.5) * (HX * 2 - 24), z = -30 + R() * (HZ + 20), k = R(), far = noise(x / 80, z / 80, 82); if (!ok(x, z, 1.4, 1) || place(x, z, 0.5)) continue;
+  for (let i = 0; i < (D.inland ? 3600 : 2300); i++) {
+    const x = (R() - 0.5) * (HX * 2 - 24), z = D.inland ? (R() - 0.5) * (HZ * 2 - 24) : -30 + R() * (HZ + 20), k = R(), far = noise(x / 80, z / 80, 82); if (!ok(x, z, 1.4, 1) || place(x, z, 0.5)) continue;
     if (k < 0.4 + far * 0.2) A('Rocks_Small_orange', x, z, r(0, TAU), { s: r(0.4, 1.1), hp: 2, tint: [1.02, 0.9, 0.76] }); else if (k < 0.62) bush(x, z, 0.62); else if (k < 0.72) A('Tree_Dry', x, z, r(0, TAU), { s: r(0.6, 1), solid: [0.4, 3, 0.4], tree: true, tag: 'tree', hp: 0.7 }); else if (k < 0.78 && far > -0.1 && map.free(x, z, 5)) A('Rock_Large', x, z, r(0, TAU), { s: r(1, 1.7), y: -0.2, solid: true, hp: 50 }); else if (k < 0.83) A('Rock_Large', x, z, r(0, TAU), { s: r(0.6, 1.3), solid: true, hp: 4, tint: [1.15, 0.8, 0.5] }); else if (k < 0.845) A('Barrel_Old', x, z, r(0, TAU), { solid: true, hp: 0.6 });
   }
   // Needles of rock in the surf off the headland, and the islets' palms.
@@ -121,7 +121,7 @@ export const SAND = !D ? '' : `
         { float oas=0.; ${D.oasis.map(([x, z, r]) => `oas=max(oas,smoothstep(1.35,.55,distance(gp,vec2(${f(x)},${f(z)}))/${f(r)}));`).join(' ')}
           vec3 sand=mix(vec3(.47,.315,.165),vec3(.585,.425,.245),smoothstep(.25,.75,n0.r*.6+n1.g*.4))*(.8+.32*n3.g); sand=mix(sand,vec3(.43,.25,.125)*(.75+.5*n3.r),smoothstep(.62,.8,n1.r+(n2.g-.5)*.3)*.5);
           float rip=sin(dot(gp,vec2(2.5,.9))*2.1+n2.r*5.+n1.b*9.); ripple=(1.-smoothstep(.2,.5,max(max(sp.r,sp.g),sp.b)))*(1.-steep)*smoothstep(.35,.6,n1.g+n0.b*.3)*(1.-oas); sand*=1.+.075*rip*ripple; groove=vec2(.94,.34)*cos(dot(gp,vec2(2.5,.9))*2.1+n2.r*5.+n1.b*9.)*.11*ripple;
-          vec3 rock=mix(vec3(.4,.2,.095),vec3(.55,.33,.175),smoothstep(.3,.7,sin(wPos.y*2.6+n1.r*3.)*.5+.5))*(.6+.7*n3.b); c=mix(sand,rock,smoothstep(.35,.9,steep));
+          vec3 rock=mix(vec3(.4,.2,.095),vec3(.55,.33,.175),smoothstep(.3,.7,sin(wPos.y*2.6+n1.r*3.)*.5+.5))*(.6+.7*n3.b); ${D.inland ? 'sand=mix(sand,vec3(.4,.355,.25)*(.75+.4*n3.g),.45); sand=mix(sand,mix(vec3(.31,.285,.13),vec3(.4,.35,.18),n3.r)*(.6+.6*n2.b),smoothstep(.46,.66,n1.g*.55+n0.r*.45+(n2.r-.5)*.3)*.75);' : ''} c=mix(sand,rock,smoothstep(.35,.9,steep));
           c=mix(c,mix(vec3(.13,.17,.05),vec3(.24,.24,.09),n1.g)*(.6+.75*n3.g),oas*smoothstep(.2,.6,n2.r+oas*.5-.2)*.85);
           vec3 track=mix(vec3(.4,.27,.15),vec3(.33,.215,.115),n1.r)*(.75+.45*n3.r); float rt=exp(-pow((off-.95+(n2.r-.5)*.2)/.26,2.)); track*=1.-.3*rt; c=mix(c,track,rd*.9);
           float conc=smoothstep(.6,.8,sp.b+(n2.b-.5)*.18), slab=smoothstep(.28,.42,sp.b+(n2.b-.5)*.2)*(1.-conc);

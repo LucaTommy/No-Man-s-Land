@@ -9,8 +9,10 @@ const NAMES = { old: '1944', modern: 'Today' };
 export const MAPS = [
   { id: 'old-town', era: 'old', name: 'Old Town', url: 'war.html', text: 'Farms, a windmill and a river town. Tanks and planes' },
   { id: 'cape-anvil', era: 'old', name: 'Cape Anvil', url: 'war.html?map=cape-anvil', text: 'Snowy islands, warships and a battleship in the ice' },
+  { id: 'fjord', era: 'old', name: 'Operation Fjord', url: 'war.html?map=fjord', text: 'Norway in winter: a town, a railway and a coast battery. Lose too much and the Bismarck comes' },
   { id: 'port-meridian', era: 'modern', name: 'Port Meridian', url: 'war.html?era=modern', text: 'A harbour city. Jets, helicopters and tanks' },
   { id: 'amber-coast', era: 'modern', name: 'Amber Coast', url: 'war.html?map=amber-coast', text: 'Desert, burning oil wells and the sea. Missile ships, bombers and tanks' },
+  { id: 'dustline', era: 'modern', name: 'Dustline', url: 'war.html?map=dustline', text: 'An airbase on the dry steppe, far from any sea. Tanks, tank hunters and helicopters' },
 ];
 const KEY = 'nml-map', get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 export const chosen = () => MAPS.find((m) => m.id === get(KEY)) || MAPS[0];
@@ -23,20 +25,26 @@ const KINDS = { T: 'Tanks', C: 'Cars', P: 'Planes', J: 'Jets', H: 'Helicopters',
 const V = [
   ['tiger', 'Tiger', 'old', 'T', 1150, 31, 2, 'Tiger cannon, MG 34', 'Heavy and slow. Its cannon is the biggest on the 1944 field'],
   ['sherman', 'Sherman', 'old', 'T', 1000, 35, 2, 'Sherman cannon, Browning .30, Browning .50', 'Lighter and quicker than the Tiger, with a roof gun'],
+  ['tigervi', 'Tiger, Fjord', 'old', 'T', 1150, 31, 2, 'Tiger cannon, MG 34', 'The heavy tank of Operation Fjord'], ['panzer3', 'Panzer III', 'old', 'T', 760, 41, 2, '5 cm cannon, MG 34', 'Medium tank, quicker than the Tiger'], ['leichttraktor', 'Leichttraktor', 'old', 'T', 480, 52, 2, '3.7 cm cannon, MG 34', 'Light tank, small and quick'],
   ['kubel', 'Kübelwagen', 'old', 'C', 320, 68, 3, 'MG 34', ''], ['willys', 'Willys jeep', 'old', 'C', 320, 70, 3, 'Browning .30', ''],
   ['bf109', 'Bf 109', 'old', 'P', 330, 191, 1, '', 'Fighter'], ['mustang', 'P-51 Mustang', 'old', 'P', 330, 198, 1, '', 'Fighter'], ['thunderbolt', 'P-47 Thunderbolt', 'old', 'P', 560, 173, 1, '', 'Ground attack'],
   ['stuka', 'Stuka', 'old', 'P', 520, 158, 2, 'MG 81', 'Tank hunter'], ['heinkel', 'He 111', 'old', 'P', 900, 137, 3, 'MG 81', 'Bomber'], ['mitchell', 'B-25 Mitchell', 'old', 'P', 900, 140, 3, 'Browning .50', 'Bomber'],
   ['flak', 'Flak 38', 'old', 'S', 420, 0, 1, 'Flak 38', 'Anti-aircraft gun'], ['bofors', 'Twin 20 mm', 'old', 'S', 420, 0, 1, 'Twin 20 mm', 'Anti-aircraft gun'],
+  ['bismarck', 'Bismarck', 'old', 'B', 9000, 0, 7, 'Eight 38 cm guns, Flak 38', 'Comes to Operation Fjord for the side that is losing'], ['xxi', 'Type XXI', 'old', 'B', 2100, 0, 2, 'Six torpedoes, Flak 38', 'Submarine, fastest under water'],
   ['torpedo', 'Destroyer', 'old', 'B', 2600, 0, 5, '10.5 cm naval gun, Flak 38', 'Torpedoes and a big gun'], ['sub', 'Submarine', 'old', 'B', 2000, 0, 2, '8.8 cm deck gun', 'Dives out of sight'], ['lander', 'Landing boat', 'old', 'B', 1300, 0, 8, 'MG 34', 'Carries eight to the beach'],
   ['kodiak', 'Kodiak tank', 'modern', 'T', 1250, 40, 2, '120 mm cannon, coaxial gun, heavy machine gun', 'The main battle tank of today'],
   ['badger', 'Badger', 'modern', 'T', 700, 65, 4, '40 mm cannon, guided missiles', 'Missile carrier. Swims'], ['lancer', 'Lancer carrier', 'modern', 'T', 760, 54, 4, '30 mm autocannon, heavy machine gun', 'Carries four'], ['bastion', 'Bastion', 'modern', 'T', 820, 43, 2, 'Twin 35 mm, missiles', 'Anti-aircraft tank'],
   ['ranger', 'Ranger', 'modern', 'C', 420, 76, 3, 'Heavy machine gun', ''],
+  ['vickers', 'Vickers tank', 'modern', 'T', 1200, 43, 2, '120 mm cannon, coaxial gun, heavy machine gun', 'Main battle tank of Dustline'], ['bradley', 'Bradley', 'modern', 'T', 800, 50, 4, '30 mm autocannon, guided missiles', 'Carrier that hunts tanks'], ['btr82', 'BTR-82', 'modern', 'T', 700, 65, 5, '30 mm autocannon, coaxial gun', 'Fast carrier on eight wheels'],
+  ['su30', 'Su-30', 'modern', 'J', 480, 259, 1, 'Bombs', 'Heavy fighter'], ['warthog', 'A-10 Warthog', 'modern', 'J', 720, 187, 1, '30 mm rotary cannon, bombs', 'Tank hunter'],
+  ['ka52', 'Ka-52', 'modern', 'H', 560, 86, 2, '', 'Attack helicopter with two rotors'], ['blackhawk', 'Black Hawk', 'modern', 'H', 640, 101, 5, '', 'Transport helicopter'],
   ['krait', 'Krait', 'modern', 'J', 420, 259, 1, 'Bombs', 'Jet with bombs'], ['viper', 'Viper', 'modern', 'J', 450, 259, 1, 'Bombs', 'Jet with bombs'], ['falcon', 'Falcon', 'modern', 'J', 460, 245, 1, '', 'Strike jet'],
   ['wraith', 'Wraith', 'modern', 'J', 470, 238, 1, '', 'Stealth attack jet'], ['shade', 'Shade', 'modern', 'J', 620, 194, 1, 'Bombs', 'Stealth bomber'],
   ['hornet', 'Hornet', 'modern', 'H', 480, 86, 2, '', 'Attack helicopter'], ['wasp', 'Wasp', 'modern', 'H', 300, 112, 3, '', 'Scout helicopter, room for two'], ['reaper', 'Reaper', 'modern', 'H', 620, 83, 2, '', 'Heavy attack helicopter'],
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
 const NEWS = [
+  ['22 Dec', 'Two new battlefields', 'Operation Fjord: Norway in winter, with a railway, new German tanks and the Bismarck, who comes for the side that is losing. Dustline: an inland air base with new tanks, jets and helicopters.'],
   ['20 Dec', 'Swim, and climb back aboard', 'Leave a ship at sea and you swim. Press E at the hull to get back on. The sky also moves on halfway through every round, and smoke screens are much bigger.'],
   ['20 Dec', 'Armour and blasts', 'Bullets now wear tanks down a little, and a bomb on top of a low wall reaches both sides. Tanks look and shoot further.'],
   ['19 Dec', 'Pick the next battlefield', 'After every round the players vote for the next map. Homing launchers, landing helicopters and jets that land on the Amber Coast runway.'],
@@ -47,6 +55,7 @@ const NEWS = [
 // Where each vehicle's model lives: the file, and either the parts that make it up (by name prefix) or one named part. Models load when first looked at.
 const FILE = { old: 'vehicles', modern: 'modern', planes: 'planes', gulf: 'gulf' };
 const PARTS = { tiger: ['old', 'Tiger'], sherman: ['old', 'Sherman'], kubel: ['old', 'Kubel'], willys: ['old', 'Willys'], kodiak: ['modern', 'Kodiak'], lancer: ['modern', 'Lancer'], ranger: ['modern', 'Ranger'], bastion: ['modern', 'Bastion'], badger: ['gulf', 'Badger'],
+  bismarck: ['rigged/bismarck', 'Bismarck'], xxi: ['rigged/typexxi', 'TypeXXI'], tigervi: ['rigged/tigervi', 'TigerVI'], panzer3: ['rigged/panzer3', 'Panzer3'], leichttraktor: ['rigged/leichttraktor', 'Leichttraktor'], vickers: ['rigged/vickers', 'Vickers'], bradley: ['rigged/bradley', 'Bradley'], btr82: ['rigged/btr82', 'Btr82'], su30: ['rigged/su30', 'Su30'], warthog: ['rigged/warthog', 'Warthog'], ka52: ['rigged/ka52', 'Ka52'], blackhawk: ['rigged/blackhawk', 'Blackhawk'],
   bf109: ['planes', 'Bf109', 1], stuka: ['planes', 'Stuka', 1], heinkel: ['planes', 'Heinkel', 1], mustang: ['planes', 'Mustang', 1], thunderbolt: ['planes', 'Thunderbolt', 1], mitchell: ['planes', 'Mitchell', 1], flak: ['planes', 'Flak'], bofors: ['planes', 'Bofors'],
   krait: ['modern', 'Krait', 1], viper: ['modern', 'Viper', 1], falcon: ['modern', 'Falcon', 1], wraith: ['modern', 'Wraith', 1], hornet: ['modern', 'Hornet', 1], wasp: ['modern', 'Wasp', 1], shade: ['gulf', 'Shade', 1], reaper: ['gulf', 'Reaper', 1] };
 const SHIPS = { torpedo: ['ships/destroyer'], sub: ['ships/submarine'], lander: ['ships/landing_transport'], sovereign: ['ships/gulf', 'sovereign'], corvette: ['ships/gulf', 'corvette'], typhoon: ['ships/gulf', 'typhoon'] };

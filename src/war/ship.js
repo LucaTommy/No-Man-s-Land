@@ -19,6 +19,11 @@ const TINT = [[0.74, 0.8, 0.86], [0.92, 0.88, 0.78], [0.82, 0.83, 0.82]];
 export const ships = (files) => Object.assign(SHIPS, files);
 /** The airliner or the oil rig, as modelled. */
 export const hulkModel = (name) => SHIPS.gulf.scene.getObjectByName(name);
+/** A ship from public/models/rigged, turned the way the pack's ships lie (bow along +x) and given the marks a Vessel looks for: bow, stern, funnel. */
+export function adapt(g) {
+  const inner = new THREE.Group(), scene = new THREE.Group(), box = new THREE.Box3().setFromObject(g.scene), mark = (n, x, y, z) => { const o = new THREE.Object3D(); o.name = n; o.position.set(x, y, z); inner.add(o); }; for (const o of [...g.scene.children]) inner.add(o); inner.rotation.y = -Math.PI / 2; scene.add(inner);
+  mark('Wake_Stern', 0, 0, box.max.z * 0.95); mark('Bow_Splash', 0, 0, box.min.z * 0.93); mark('Smoke_01', 0, box.max.y * 0.75, 0); return { scene, animations: [] };
+}
 /** A boat as the game holds it (bow ahead, along -z), for pictures. */
 const hullOf = (K) => (K.root ? SHIPS[K.model].scene.getObjectByName(K.root) : SHIPS[K.model].scene);
 export function boatModel(K) { const o = copyRig(hullOf(K)), g = new THREE.Group(); o.rotation.y = Math.PI / 2; o.scale.set(...K.size); repaint(o, TINT[K.team]); g.add(o); return g; }

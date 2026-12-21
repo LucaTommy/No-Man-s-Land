@@ -9,6 +9,8 @@ export const charge = (l) => Math.sqrt((9.8 * l) / 0.93);
 export const ARMS = {
   kwk36: { id: 'kwk36', name: 'Tiger cannon', cls: 'Cannon', speed: 240, dmg: 380, blast: [6.4, 250], crater: 'shell', load: 5.2, carry: 30, kick: 1.15, heavy: true, flash: 3, reach: 480 },
   m3: { id: 'm3', name: 'Sherman cannon', cls: 'Cannon', speed: 230, dmg: 310, blast: [6, 220], crater: 'shell', load: 3.9, carry: 36, kick: 0.85, heavy: true, flash: 2.6, reach: 460 },
+  kwk39: { id: 'kwk39', name: 'Panzer III cannon', cls: 'Cannon', speed: 240, dmg: 235, blast: [4.8, 175], crater: 'shell', load: 3, carry: 40, kick: 0.7, heavy: true, flash: 2.2, reach: 430 },
+  kwk37: { id: 'kwk37', name: '3.7 cm cannon', cls: 'Cannon', speed: 240, dmg: 140, blast: [3.4, 120], crater: 'rocket', load: 1.9, carry: 60, kick: 0.4, heavy: true, flash: 1.7, reach: 380 },
   mg34: { ...MG, id: 'mg34', name: 'MG 34', rpm: 780, mag: 75, carry: 750, load: 3.2, dmg: 24, speed: 270, falloff: 55, spread: 0.6 },
   browning_30: { ...MG, id: 'browning_30', name: 'Browning .30', rpm: 540, mag: 100, carry: 700, load: 3.6, dmg: 31, speed: 270, falloff: 55, spread: 0.55 },
   browning_50: { ...MG, id: 'browning_50', name: 'Browning .50', rpm: 470, mag: 60, carry: 480, load: 4, dmg: 46, speed: 300, falloff: 70, spread: 0.5 },
@@ -37,6 +39,7 @@ export const RACKS = {
 Object.assign(ARMS, {
   gau25: { ...WING, id: 'gau25', name: '25 mm cannon', rpm: 900, mag: 180, load: 3.4, dmg: 40, air: 19, speed: 420 },
   chin30: { ...WING, id: 'chin30', name: '30 mm chin gun', rpm: 300, mag: 90, load: 5, dmg: 30, air: 16, speed: 330, spread: 1.4, blast: [1.2, 22], crater: 'rocket', heavy: true, flash: 1.3 },
+  gau8: { ...WING, id: 'gau8', name: '30 mm rotary cannon', rpm: 900, mag: 120, load: 5, dmg: 30, air: 14, speed: 400, spread: 0.9, blast: [1.2, 22], crater: 'rocket', heavy: true, flash: 1.4 },
   mini: { ...WING, id: 'mini', name: 'Minigun', rpm: 1500, mag: 300, load: 5, dmg: 13, air: 7, speed: 360, spread: 1.6 },
 });
 Object.assign(RACKS, {
@@ -61,6 +64,7 @@ ARMS.sam_r = { ...ARMS.sam, id: 'sam_r', name: 'Rockets', salvo: false, seek: fa
 // The ships and the carrier of Amber Coast. guided: the missiles of missile.js. smart: a mortar that fires under way, with shells that think.
 Object.assign(ARMS, {
   navy127: { ...ARMS.navy105, id: 'navy127', name: '127 mm gun', rpm: 24, mag: 6, carry: 600, load: 4.5, dmg: 430, blast: [7, 300], spread: 0.2, speed: 420 },
+  navy380: { ...ARMS.navy105, id: 'navy380', name: '38 cm guns', rpm: 40, mag: 2, carry: 200, load: 15, speed: 330, dmg: 1100, blast: [15, 620], steel: 3, kick: 3, flash: 7, spread: 0.9 },
   navy76: { ...ARMS.navy105, id: 'navy76', name: '76 mm gun', rpm: 55, mag: 12, carry: 900, load: 4.5, speed: 430, dmg: 210, blast: [4.4, 170], kick: 0.8, flash: 3, spread: 0.3 },
   twin30: { ...ARMS.twin35, id: 'twin30', name: 'Twin 30 mm', mag: 60, carry: Infinity, load: 3.4, dmg: 44, air: 24 },
   ac40: { ...ARMS.ac30, id: 'ac40', name: '40 mm cannon', rpm: 130, mag: 12, load: 4, dmg: 130, blast: [3.2, 110], carry: 180, speed: 380 },

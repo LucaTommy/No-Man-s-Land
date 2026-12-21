@@ -69,3 +69,31 @@ Open questions: guns for both eras, map sizes, contents, season, lighting, setti
 - Old map tanks: Leichttraktor, Panzer III J, Tiger VI (CC0).
 - Sides on the new maps are made up, with original names (no real flags).
 - New guns found in `Assets\New guns` (30 files): TastyTony low-poly machine guns, CC BY, credit TastyTony (https://sketchfab.com/TastyTony). Must be added to CREDITS.md and credits.html before they ship. Mostly machine guns and a few rifles/launchers: BAR 1918 and M1918A2, Barrett M82A1 and MRAD, Chauchat, DP-28, G40, Korsac EM1, KS-23, Lewis, M134 Minigun, M240B, M249, M60, Madsen, MG 42, Model 29, Panzerfaust 3, PKM, RG-6, RPD, RPK, RSh-12, Simeon North 1826, Six 12, SKS Bullpup, SMLE Mk III, Ultimax 100, VPO-102, Bren (.blend only).
+
+## The two map plans (proposed 21 Dec, updated with your decisions; not built yet)
+
+### Operation Fjord (old map): Norway, 1944, winter dawn
+
+**Built 22 Dec** (`tools/make_fjord.py`). The Bismarck comes when an army has lost 5 flags and is behind on points, once a round: all four turrets, 15 s to load, no repairs.
+
+- **Setting:** a fjord with a coastal town, a rail line and a cliff battery. Snow, low sun, fog; blue-grey and orange. Reuses the Cape Anvil snow and naval code.
+- **Size:** medium, a bit smaller than Cape Anvil, about two thirds land and one third water.
+- **Special:** the Bismarck arrives for the losing side once they have lost a set number of flags. A slow scripted arrival, sits offshore, 2-3 main-gun seats, not driven. Long reload and it can be sunk (bombers are the counter), so the comeback stays fair.
+- **Tanks:** Leichttraktor, Panzer III J, Tiger VI for one side; the Sherman for the other.
+- **Sea:** Type XXI submarine as a second unit.
+
+### Dustline (modern map): inland airbase, hot, midday
+
+**Built 22 Dec** (`tools/make_dustline.py`). Still missing: the AC-130, and the new modern guns.
+
+- **Setting:** dry inland plateau with an airbase, a radar hill and a highway. Hard overhead sun and haze; dry steppe with rock ridges, so it does not look like Amber Coast. No water.
+- **Size:** large, about 1.5 times Port Meridian, because aircraft need room.
+- **Special:** the AC-130, called in by the losing team. Circles for a limited time, the player gets a gun camera, it can be shot down. The Flakpanzer is the counter.
+- **Air:** A-10 (its gun hurts armour), Su-30, Black Hawk (transport), Ka-52 (attack). X-02 Wyvern held back: one sci-fi jet breaks the style (your call).
+- **Ground:** Bradley, Vickers Mk7, Gepard. Not air only: infantry needs cover and flags.
+
+### Still open
+
+- Names for the made-up sides.
+- Guns still missing for 1944: STG 44, M1 Carbine, M3, Sten. Modern: a DMR, a shotgun for the new map.
+- Build order: Dustline vehicles first (shares the Amber Coast code); Fjord needs the new Bismarck event.

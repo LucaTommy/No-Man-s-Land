@@ -7,8 +7,8 @@ import { ERA } from './era.js';
 
 /** What can be voted for. `q` is the address of the map. */
 export const CHOICES = [
-  { id: 'old-town', era: 'old', q: '', name: 'Old Town', when: '1944' }, { id: 'cape-anvil', era: 'old', q: '?map=cape-anvil', name: 'Cape Anvil', when: '1944' },
-  { id: 'port-meridian', era: 'modern', q: '?era=modern', name: 'Port Meridian', when: 'Today' }, { id: 'amber-coast', era: 'modern', q: '?map=amber-coast', name: 'Amber Coast', when: 'Today' },
+  { id: 'old-town', era: 'old', q: '', name: 'Old Town', when: '1944' }, { id: 'cape-anvil', era: 'old', q: '?map=cape-anvil', name: 'Cape Anvil', when: '1944' }, { id: 'fjord', era: 'old', q: '?map=fjord', name: 'Operation Fjord', when: '1944' },
+  { id: 'port-meridian', era: 'modern', q: '?era=modern', name: 'Port Meridian', when: 'Today' }, { id: 'amber-coast', era: 'modern', q: '?map=amber-coast', name: 'Amber Coast', when: 'Today' }, { id: 'dustline', era: 'modern', q: '?map=dustline', name: 'Dustline', when: 'Today' },
 ];
 export const HERE = CHOICES.findIndex((c) => c.id === MAP.id && c.era === ERA);
 const KEY = 'nml.next', LAST = 2.6, PEOPLE = 3, make = (tag, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }, text = (e, t) => { if (e.textContent !== t) e.textContent = t; };
