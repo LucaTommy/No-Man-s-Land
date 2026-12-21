@@ -1,0 +1,71 @@
+# Roadmap notes (saved 21 Dec 2026)
+
+Saved so we do not forget it. Written as the plan after the lobby remake.
+
+## What I think
+
+**Lobby remake.** Keep the 3D camp and make the menu shorter.
+
+- DEPLOY is one big button. It starts a match with your last era and map, and the map vote we already built does the rest. That keeps the "no ten minutes of menus" rule.
+- WAR ROOM picks era, map and faction. VEHICLES, RECORDS and MISSIONS sit in a smaller second row. BATTLEFIELD NEWS is a small panel on the side, not a full page.
+
+**Removing Depot.** Hide it first and delete it later, because git keeps the history. Depot is the only solo mode, and the "Guns / Soldier / Throwables" loadout screen belongs to it. Rename that screen to Armory and keep it. The 3D camp scene stays too.
+
+**Missions, XP and crates.** XP, levels and unlocks are good. Make unlocks earned, not random crates (random crates feel like gambling even with a fake currency). Progress is saved on the player's own computer, so it can be edited. Fine for a hobby game, but don't tie it to anything competitive.
+
+**Operations.** The best idea on the list. One big map with three zones is the right size. It is also the biggest job.
+
+**AC-130.** Powerful but not freely flyable. The Sovereign missile is a precedent for taking over a weapon camera. Flak 38 and the Gepard model are the natural counter.
+
+**New models.** All 24 have CC-BY-4.0 and the author SIpriv embedded in the files, with the Sketchfab source link. That allows commercial use and changes, but we must credit SIpriv in the game and say the models are modified (done: CREDITS.md and credits.html). Before release, check that each Sketchfab page still shows CC BY, as the creator's note suggests.
+
+Where the models fit:
+
+- Old era: only the Bismarck and the Type XXI submarine.
+- Modern map: everything else, including the Warthog.
+- AC-130: the model is in the pack.
+- B-52, B-1 and B-2: too big to fly in a fight. Use them as call-in bombing runs.
+- Gepard: the AA counter to the AC-130.
+- Warthog: its 30 mm gun has to hurt armour, an exception to the small bullet damage.
+- Nimitz: a carrier set-piece, with real deck landings much later.
+
+Two catches:
+
+- Parts. The parts inside the files have generic names, so each turret, rotor and landing gear must be identified by hand.
+- Missiles. No missile parts found by name; the models need to be looked at to find them (the Falken missile was found and is in).
+
+## Order, easiest to hardest
+
+| # | Item | Size | State |
+|---|------|------|-------|
+| 1 | Bigger smoke | minutes | done |
+| 2 | Credits screen and licence file | small | done |
+| 3 | Swim animations, climbing back onto a ship | small to medium | done |
+| 4 | Model missiles instead of code-made ones | small once found | done (Falken) |
+| 5 | Day cycle and weather | medium | done |
+| 6 | Lobby remake: DEPLOY, WAR ROOM, SETTINGS, NEWS, camp changes per era | medium | done (slices 1-2) |
+| 7 | Vehicles page, Records upgrade | medium | done (3D viewer, war records) |
+| 8 | Vehicle damage states: tracks, turret, engine, fixed by holding R | medium to hard | |
+| 9 | New vehicles in groups: ground (Vickers, T-62, BTR-82, Bradley, Gepard), then air (Black Hawk, Ka-52, Warthog, jets), then ships | hard, about a day each | |
+| 10 | Missions, XP, levels and skins (skins need art) | large | |
+| 11 | AC-130 | hard | |
+| 12 | Operations | hardest | |
+
+Multiplayer is not ranked, because we don't know yet what is broken. It should come before Operations and the AC-130, since both are shared between players. Start with a two-browser test, then the gaming PC. A short room code and an invite link would make joining easy.
+
+Before the vehicle batches: check how the bigger models affect speed in a full 32v32 match.
+
+## Two new maps (ideas from the user, to discuss)
+
+**Old map.** Special event vehicle: the Bismarck, used when the losing team needs help (so the map needs water). New tank: T-62 (1960s). Found three CC0 tanks in `Assets\New vehicles\Tanks`: Leichttraktor, Panzer III J, Tiger VI (CC0: no credit needed, commercial use and changes allowed; FBX, Blender, Unitypackage).
+
+**Modern map.** Special vehicle: AC-130. Planes: A-10 Warthog, Su-30. Helicopters: Black Hawk, Ka-52. Tanks: M3A3, MBT Mk7. Anti-air: Flakpanzer (Gepard). Plus the usual transport vehicles. Maybe mostly an air map, with the X-02 Strike Wyvern. No water.
+
+Open questions: guns for both eras, map sizes, contents, season, lighting, setting.
+
+## Decisions (21 Dec)
+
+- T-62 is kept for the Operations maps, not the two new maps.
+- Old map tanks: Leichttraktor, Panzer III J, Tiger VI (CC0).
+- Sides on the new maps are made up, with original names (no real flags).
+- New guns found in `Assets\New guns` (30 files): TastyTony low-poly machine guns, CC BY, credit TastyTony (https://sketchfab.com/TastyTony). Must be added to CREDITS.md and credits.html before they ship. Mostly machine guns and a few rifles/launchers: BAR 1918 and M1918A2, Barrett M82A1 and MRAD, Chauchat, DP-28, G40, Korsac EM1, KS-23, Lewis, M134 Minigun, M240B, M249, M60, Madsen, MG 42, Model 29, Panzerfaust 3, PKM, RG-6, RPD, RPK, RSh-12, Simeon North 1826, Six 12, SKS Bullpup, SMLE Mk III, Ultimax 100, VPO-102, Bren (.blend only).
