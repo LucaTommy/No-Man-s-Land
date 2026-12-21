@@ -1,5 +1,5 @@
 """Turns the vehicles in Assets/New vehicles (SIpriv, CC BY 4.0; Tanks/*: CC0) into the game's format: <Name>_Hull, _Turret, _Gun, _Rotor, _Gear ... each
-with its pivot where it turns, front to -Z, real size, flat colours, one mesh per part.
+with its pivot where it turns, front to -Z, real size, flat colours, one mesh per part. Triangles are not reduced: that tore thin parts (rocket pods, fins) into spikes, and only a few vehicles are on the field at once.
 
 blender -b --python tools/export_new_vehicles.py -- <folder> <preview folder> [Name ...]
 """
@@ -139,8 +139,6 @@ def build(name):
     total = sum(len(m.polygons) for _, m in todo); stat = []
     for n, me in todo:
         t0 = len(me.polygons); o = bpy.data.objects.new(f'{name}_{n}', me); S.collection.objects.link(o)
-        if total > tris and t0 > 200:
-            d = o.modifiers.new('d', 'DECIMATE'); d.ratio = max(tris * .72 / total * (.45 if n == 'Stores' else .75 if n.startswith('Track') else 1.1), 150 / t0); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data = me
         me.uv_layers.new(name='UVMap'); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(30)); a, b = box([v.co for v in me.vertices]); c = (a + b) / 2; hub = opt.get('hub', {}).get(n)
         if n in ('Hull', 'Gear', 'Stores') or n.startswith('Track'): c = Vector()
         elif hub: c.x, c.y = (hub[0] - O.x) * k, (hub[1] - O.y) * k
