@@ -4,6 +4,8 @@ import { RIGHT, UPWARD } from '../player.js';
 import { launcherOf } from './guns.js';
 import { WATER } from './land.js';
 import { charge } from './arms.js';
+import { MAP } from './maps/index.js';
+import { KINDS } from './motor.js';
 import { guided } from './missile.js';
 
 // What you see, hear and feel of vehicles: flashes, dust, shake, engines. The rules are in motor.js, the looks in garage.js.
@@ -16,7 +18,7 @@ const spread = (d, deg) => { const k = Math.tan(deg * RAD); d.x += rand(-k, k); 
 const FLY = { keys: (() => { try { return localStorage.getItem('nml-fly') === 'keys'; } catch { return false; } })() };      // only for whoever sits at this computer; a guest has their own
 
 export function events(G) {
-  const { match, world, fx, audio, hud, me } = G, shot = (v, D, from) => { const n = D.id === v.K.cannon && own(audio, v.K, 'cannon', null), at = mine(v) ? null : from; if (n) audio.play(n, { at }); else audio.shot(D.id, at); }, near = (v) => !v.far, mine = (v) => !!hud.me && hud.me.ride === v, as = (s) => (s?.human ? G.of(s)?.f : null) || s, ours = (v, fn) => { for (const s of v.crew) if (s?.human) { const p = G.of(s); if (p) fn(p, s); } }, quake = (p, k) => { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); if (!Number.isFinite(d) || !Number.isFinite(k)) return; fx.shake = Math.min(1.3, fx.shake + (k * 9) / (d + 8)); };
+  const { match, world, fx, audio, hud, me } = G, shot = (v, D, from) => { const n = (D.id === v.K.cannon || D.id === 'chin30') && own(audio, v.K, 'cannon', null), at = mine(v) ? null : from; if (n) audio.play(n, { at }); else audio.shot(D.id, at); if (D.id === 'navy380') audio.play('explosion_low', { at, vol: 0.8, rate: 0.8 }); }, near = (v) => !v.far, mine = (v) => !!hud.me && hud.me.ride === v, as = (s) => (s?.human ? G.of(s)?.f : null) || s, ours = (v, fn) => { for (const s of v.crew) if (s?.human) { const p = G.of(s); if (p) fn(p, s); } }, quake = (p, k) => { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); if (!Number.isFinite(d) || !Number.isFinite(k)) return; fx.shake = Math.min(1.3, fx.shake + (k * 9) / (d + 8)); };
   return {
     ...sky(G, { near, mine, as, quake, ours }), ...guided(G, { mine, as, quake, ours }),
     arrive: (v) => G.garage?.of(v).clean(),
@@ -79,19 +81,27 @@ const BURST = { gau25: 'jet_cannon', gau8: 'jet_cannon', chin30: 'hornet_cannon'
 /** A vehicle's own recordings, by its model: `<name>_engine` or `_rotor` and `<name>_cannon`. Until one is there, `other` is heard. */
 const VOICE = { Vickers: 'vickers', Bradley: 'bradley', Btr82: 'btr82', Su30: 'su30', Warthog: 'a10', Ka52: 'ka52', Blackhawk: 'blackhawk', TigerVI: 'tiger', Panzer3: 'panzer3', Leichttraktor: 'leichttraktor', bismarck: 'bismarck', typexxi: 'typexxi' };
 const own = (audio, K, what, other) => { const N = VOICE[K.model]; if (!N) return other; for (const w of what === 'cannon' ? ['cannon', 'gun'] : [what]) if (audio.mine[`${N}_${w}`]?.length) return `${N}_${w}`; return other; };
-const burstOf = (audio, K) => (K.guns === 'gau8' ? own(audio, K, 'gau8', 'jet_cannon') : K.guns === 'mini' && audio.mine.m134_fire_loop?.length ? 'm134_fire_loop' : BURST[K.guns] && own(audio, K, 'cannon', BURST[K.guns]));
+const burstOf = (audio, K) => (K.guns === 'gau8' ? own(audio, K, 'gau8', 'jet_cannon') : K.guns === 'mini' && audio.mine.m134_fire_loop?.length ? 'm134_fire_loop' : K.guns === 'chin30' && own(audio, K, 'cannon', null) ? null : BURST[K.guns]);      // a gun recorded shot by shot sounds with every round instead (shot)
+/** What this map does not need to fetch: voices of vehicles that are not on it. */
+export const unheard = () => { const Ks = [...(MAP.fleet || []), ...(MAP.squadron || [])].flat().map((k) => KINDS[k]).filter(Boolean), have = new Set(Ks.map((K) => VOICE[K.model])); if (Ks.some((K) => K.guns === 'mini')) have.add('m134'); if (have.size > 1) have.add('tracks'); if (Ks.some((K) => K.jet)) have.add('landing'); return (ev) => !have.has(ev.split('_')[0]); };
 const engineOf = (K) => (K.jet ? 'jet_engine' : /hornet|ka52/.test(K.id) ? 'hornet_engine' : /wasp|blackhawk/.test(K.id) ? 'buzzard_engine' : K.job === 'bomber' ? 'bomber_engine' : 'plane_engine');
 const flybyOf = (K) => (K.jet ? 'jet_flyby' : /hornet|ka52/.test(K.id) ? 'hornet_flyby' : /wasp|blackhawk/.test(K.id) ? 'wasp_fly_by' : null);
+/** The small sounds of an aircraft: a minigun winding up and down, the afterburner, the landing gear. */
+function extras(v, audio, d, me, gas, B, now) {
+  if (B === 'm134_fire_loop' && d < 70) { const hot = now - (v.fired ?? -9) < 0.25; if (hot !== !!v.wound) { v.wound = hot; if (now - (v.wound_ ?? -9) > 0.8) audio.play(hot ? 'm134_spin_up' : 'm134_spin_down', { at: me ? null : v.pos }); v.wound_ = now; } }
+  if (gas > 0 && own(audio, v.K, 'afterburner', null)) audio.loop((v.burner ||= {}), own(audio, v.K, 'afterburner'), { at: v.pos, d: me ? 9 : d * 0.42, vol: 1, rate: 1 });
+  if (v.K.jet && !!v.gear !== !!v.gear_) { v.gear_ = !!v.gear; if (me && audio.mine.landing_gear_down) audio.play(v.gear ? 'landing_gear_down' : 'landing_gear_up'); }
+}
 export function engines(fleet, audio, at, you = null) {
   if (you?.lock && !you.s?.ride) audio.loop(you, you.f.lock ? 'locked_on' : 'looking_lock_on', { at, d: 0, vol: 0.7, rate: 1 });      // the launcher on your shoulder
   // The automatic guns of a warship are one long roar while they fire.
   for (const v of fleet.list) if (v.guards) for (const C of v.guards) if (fleet.match.now - C.hot < 0.12) { const d = Math.hypot(C.at.x - at.x, C.at.z - at.z); if (d < 320) audio.loop(C, audio.mine.ciws?.length ? 'ciws' : 'wasp_minigun', { at: C.at, d: d * 0.4, vol: 1, rate: 1 }); }
   for (const o of fleet.missiles.list) if (o.pilot && !o.dead) { const d = Math.hypot(o.p.x - at.x, o.p.z - at.z); if (d < 190) audio.loop(o, 'jet_engine', { at: o.p, d: d * 0.3, vol: 1.1, rate: 1.25 }); }      // the missile somebody flies
   const list = fleet.list.filter((v) => (v.K.air ? v.shown || v.state === 'fall' : v.live && !v.K.still) && v.driver).map((v) => [v, Math.hypot(v.pos.x - at.x, v.pos.z - at.z)]).filter((q) => q[1] < (q[0].K.air ? 190 : 95)).sort((a, b) => a[1] - b[1]).slice(0, 5);
-  for (const [v, d] of list) { const K = v.K; if (K.air) { const on = v.I.gas > 0 ? 1 : v.I.gas < 0 ? -0.4 : 0, me_ = d < 2; v.rev_ = (v.rev_ ?? 0) + (on + Math.max(0, -v.vy) * 0.03 - (v.rev_ ?? 0)) * 0.06; audio.loop(v, own(audio, K, K.heli ? 'rotor' : 'engine', engineOf(K)), { at: v.pos, d: me_ ? 9 : d * 0.42, vol: 0.85 + 0.2 * v.rev_, rate: (K.job === 'fighter' ? 1.06 : 0.95) + 0.13 * v.rev_ }); const now = v.M.now, B = burstOf(audio, K); if (B && now - (v.fired ?? -9) < 0.16) audio.loop((v.snd ||= { gun: {}, lock: {} }).gun, B, { at: v.pos, d: me_ ? 4 : d * 0.4, vol: 1, rate: 1 });
+  for (const [v, d] of list) { const K = v.K; if (K.air) { const on = v.I.gas > 0 ? 1 : v.I.gas < 0 ? -0.4 : 0, me_ = d < 2 || you?.s?.ride === v; v.rev_ = (v.rev_ ?? 0) + (on + Math.max(0, -v.vy) * 0.03 - (v.rev_ ?? 0)) * 0.06; audio.loop(v, own(audio, K, K.heli ? 'rotor' : 'engine', engineOf(K)), { at: v.pos, d: me_ ? 9 : d * 0.42, vol: 0.85 + 0.2 * v.rev_, rate: (K.job === 'fighter' ? 1.06 : 0.95) + 0.13 * v.rev_ }); const now = v.M.now, B = burstOf(audio, K); if (B && now - (v.fired ?? -9) < 0.16) audio.loop((v.snd ||= { gun: {}, lock: {} }).gun, B, { at: v.pos, d: me_ ? 4 : d * 0.4, vol: 1, rate: 1 });
       const by = flybyOf(K); if (by && !me_ && d < 46 && now > (v.byT ?? 0)) { v.byT = now + 7; audio.play(by, { at: v.pos }); }
-      if (me_ && K.load?.seek) { const T = v.find?.(); v.lookT = T ? (v.lookT || 0) + 1 / 60 : 0; if (T) audio.loop((v.snd ||= { gun: {}, lock: {} }).lock, v.lookT > 1 ? 'locked_on' : 'looking_lock_on', { at: v.pos, d: 0, vol: 0.7, rate: 1 }); }
-      if (K.siren && v.vy < -7) audio.loop(v.box, 'stuka_siren', { at: v.pos, d: d * 0.4, vol: 0.9, rate: clamp(0.75 - v.vy * 0.017, 0.8, 1.25) }); continue; } const go = clamp01(Math.abs(v.v) / K.road), push = clamp01(Math.hypot(v.I.mx, v.I.mz)), turn = Math.abs(v.spin); v.rev_ = (v.rev_ ?? 0) + ((0.25 * push + 0.75 * go + (K.tank ? 0.25 * turn : 0)) - (v.rev_ ?? 0)) * 0.12; audio.loop(v, own(audio, K, 'engine', /bastion/.test(K.id) ? 'aatank' : K.tank ? 'tank_engine' : 'jeep_engine'), { at: v.pos, d, vol: 0.4 + 0.6 * v.rev_, rate: 0.82 + 0.5 * v.rev_ }); if (K.tank) audio.loop(v.box, 'tank_tracks', { at: v.pos, d, vol: clamp01(go * 1.4 + turn * 0.6), rate: 0.7 + 0.5 * go }); }
+      extras(v, audio, d, me_, on, B, now); if (me_ && K.load?.seek) { const T = v.find?.(); v.lookT = T ? (v.lookT || 0) + 1 / 60 : 0; if (T) audio.loop((v.snd ||= { gun: {}, lock: {} }).lock, v.lookT > 1 ? 'locked_on' : 'looking_lock_on', { at: v.pos, d: 0, vol: 0.7, rate: 1 }); }
+      if (K.siren && v.vy < -7) audio.loop(v.box, 'stuka_siren', { at: v.pos, d: d * 0.4, vol: 0.9, rate: clamp(0.75 - v.vy * 0.017, 0.8, 1.25) }); continue; } const go = clamp01(Math.abs(v.v) / K.road), push = clamp01(Math.hypot(v.I.mx, v.I.mz)), turn = Math.abs(v.spin); v.rev_ = (v.rev_ ?? 0) + ((0.25 * push + 0.75 * go + (K.tank ? 0.25 * turn : 0)) - (v.rev_ ?? 0)) * 0.12; audio.loop(v, own(audio, K, 'engine', /bastion/.test(K.id) ? 'aatank' : K.tank ? 'tank_engine' : 'jeep_engine'), { at: v.pos, d, vol: 0.4 + 0.6 * v.rev_, rate: 0.82 + 0.5 * v.rev_ }); if (K.dive && v.dived && audio.mine.typexxi_sonar_ping && v.M.now > (v.ping || 0)) { v.ping = v.M.now + 8; if (d < 45) audio.play('typexxi_sonar_ping', { at: v.people.some((s) => s.human) ? null : v.pos }); } if (K.tank && !/^btr/.test(K.id)) audio.loop(v.box, own(audio, K, 'engine', null) && audio.mine.tracks_clank ? 'tracks_clank' : 'tank_tracks', { at: v.pos, d, vol: clamp01(go * 1.4 + turn * 0.6), rate: 0.7 + 0.5 * go }); }
   audio.sweep();
 }
 

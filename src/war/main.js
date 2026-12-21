@@ -37,7 +37,7 @@ import { Fleet, KINDS, armName } from './motor.js';
 import { Garage } from './garage.js';
 import { bodyOf, Sky } from './hangar.js';
 import { sky } from './plane.js';
-import { events, engines } from './ride.js';
+import { events, engines, unheard } from './ride.js';
 import { WarPlayer } from './player.js';
 import { Guest } from './people.js';
 import { WarHUD, ORDERS } from './hud.js';
@@ -70,7 +70,7 @@ const RECORDS = 'war-records';
 
 async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#2b2622'); const camera = new THREE.PerspectiveCamera(20, 1, 24, 250), loader = new GLTFLoader(), audio = new AudioBus(); await Promise.all([300, 400, 500, 600].map((w) => document.fonts.load(`${w} 40px "Barlow Condensed"`)));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#2b2622'); const camera = new THREE.PerspectiveCamera(20, 1, 24, 250), loader = new GLTFLoader(), audio = new AudioBus(); audio.skip = unheard(); await Promise.all([300, 400, 500, 600].map((w) => document.fonts.load(`${w} 40px "Barlow Condensed"`)));
   let done = 0; const tick = (p) => p.then((r) => { status.textContent = `Loading ${Math.round((++done / (GUNS.length + 10)) * 100)}%`; return r; }), glb = (n) => tick(loader.loadAsync(`models/${n}.glb`));
   const winterLoad = MAP.snow ? loader.loadAsync('models/winter.glb') : null, cityLoad = MAP.city ? glb('city') : Promise.resolve(null), desertLoad = MAP.desert ? loader.loadAsync('models/desert.glb') : null, gulfLoad = MAP.desert ? loader.loadAsync('models/gulf.glb') : null, fleetLoad = MAP.naval ? Promise.all((MAP.desert ? ['gulf'] : ['destroyer', 'submarine', 'landing_transport', ...(MAP.ship ? ['battleship'] : []), ...['bismarck', 'typexxi'].filter((n) => Object.values(KINDS).some((K) => K.model === n))]).map((n) => loader.loadAsync(`models/${/bismarck|xxi/.test(n) ? 'rigged' : 'ships'}/${n}.glb`).then((g) => [n, /bismarck|xxi/.test(n) ? adapt(g) : g]))) : Promise.resolve([]);
   const rigLoad = loadRigs(loader), kitLoad = Promise.all((MAP.kits || []).map((n) => loader.loadAsync(`models/${n}.glb`)));      // kits: extra pieces to build with

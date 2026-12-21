@@ -4,6 +4,12 @@ import { pick, rand, clamp } from './math.js';
 // and they replace the stand-ins below. A trailing _number marks variations that are picked at random.
 const CUSTOM = import.meta.glob(['/sounds/**/*.{mp3,wav,ogg,m4a,flac}', '!/sounds/**/*#*'], { query: '?url', import: 'default', eager: true });
 
+/** What a file is called in the game: no folder, no ending, no variation number. The A-10's gun keeps the 8 of its name. */
+const eventOf = (p) => { const n = p.split('/').pop().replace(/\.\w+$/, '').toLowerCase(); return n.startsWith('a10_gau8') ? 'a10_gau8' : n.replace(/[_-]?\d+$/, '').replace(/\+$/, '').replace(/^single_/, '').replace('footstep_concrete', 'footstep').replace('launch_new', 'launch'); };
+/** Recorded for things that are not in the game yet: not even fetched. Take a name out of this list when its gun or vehicle comes. */
+const LATER = /^(ac130_|akb15_|ba50_|bren_|chauchat_|dp28_|drum_|lewis_|m240b_|m60_|madsen_|mrad_|panzerfaust3_|qbz192_|rp[dk]_|sks_|smle_|t62_|troy_|ultimax_|wyvern_)/;
+/** Voices of single vehicles. Each map fetches only those it needs (`skip`, set by the war); the Depot none. */
+const MACHINES = /^(vickers|bradley|btr82|su30|a10|ka52|blackhawk|m134|panzer3|leichttraktor|bismarck|typexxi|tiger_(engine|gun)|tracks_clank|landing_gear)/;
 const K = (name, n, from = 0) => [...Array(n)].map((_, i) => `${name}_00${i + from}`);
 const FILES = {
   step: K('footstep_concrete', 5), metalL: K('impactMetal_light', 5), metalM: K('impactMetal_medium', 5), plate: K('impactPlate_light', 5), generic: K('impactGeneric_light', 5), tin: K('impactTin_medium', 5),
@@ -31,16 +37,19 @@ const STAND_IN = {
 };
 export const SHOT = { rifle_m4a1_sopmod: 'm4a1_shot', rifle_ak47_akm: 'akm_shot', smg_hk_mp5a3: 'mp5_shot', pistol_m1911a1: 'm1911_shot', pistol_desert_eagle_50: 'deagle_shot', rev_colt_python_357: 'python_shot', sg_remington_870_tact: 'remington870_shot', sg_coach_sawed_off: 'coach_shot', west_winchester_1873: 'winchester_shot', sniper_ai_awm: 'awm_shot', rifle_scar_l_mk16: 'scar_shot', smg_kriss_vector: 'vector_shot', lmg_pkm: 'pkm_shot', sniper_barrett_m82a1: 'barrett_shot', lmg_m249_saw: 'm249_shot', lnch_rpg7: 'rpg_launch', lnch_fim92_stinger: 'hornet_missle',
   ww2_thompson_m1928: 'thompson_shot', ww2_mp40: 'mp40_shot', ww2_m1_garand: 'garand_shot', ww2_gewehr_43: 'gewehr43_shot', ww2_browning_bar: 'bar_shot', lmg_mg42: 'mg42_shot', ww2_kar98k: 'kar98k_shot', ww2_lee_enfield_no4: 'enfield_shot', hist_walther_p38: 'p38_shot',
-  kwk36: 'tiger_shot', m3: 'sherman_shot', kodiak120: 'sherman_shot', kwk39: 'sherman_shot', kwk37: 'flak_shot', navy380: 'bismarck_main_gun', gau25: 'none', gau8: 'none', chin30: 'none', mini: 'none', ac30: 'flak_shot', twin35: 'aatank_projectile', coax762: 'browning30_shot', hmg50: 'browning50_shot', mg34: 'mg34_shot', browning_30: 'browning30_shot', browning_50: 'browning50_shot', lnch_panzerfaust_60: 'panzerfaust_shot', lnch_bazooka: 'bazooka_shot',
+  kwk36: 'tiger_shot', m3: 'sherman_shot', kodiak120: 'sherman_shot', kwk39: 'sherman_shot', kwk37: 'flak_shot', navy380: 'bismarck_main_gun', navy150: 'bismarck_secondary', gau25: 'none', gau8: 'none', chin30: 'none', mini: 'none', ac30: 'flak_shot', twin35: 'aatank_projectile', coax762: 'browning30_shot', hmg50: 'browning50_shot', mg34: 'mg34_shot', browning_30: 'browning30_shot', browning_50: 'browning50_shot', lnch_panzerfaust_60: 'panzerfaust_shot', lnch_bazooka: 'bazooka_shot',
   mg151: 'fighter_guns', mg17: 'fighter_guns', mg131: 'fighter_guns', m2_six: 'fighter_guns_us', m2_eight: 'fighter_guns_us', m2_nose: 'fighter_guns_us', mg81: 'mg81_shot', flak38: 'flak_shot', twin20: 'flak_shot', navy105: 'ship_gun', mortar81: 'mortar_shot', navy88: 'ship_gun', navy127: 'ship_gun', navy76: 'ship_gun', mortar120: 'mortar_shot', mirv: 'leviathan', twin30: 'aatank_projectile', ac40: 'flak_shot' };
 /** Until something in the war mode has its own recording, it borrows the closest one, a little higher or lower. */
-const BORROW = { bismarck_main_gun: ['explosion', 0.75], scar_shot: ['m4a1_shot', 0.88], vector_shot: ['mp5_shot', 1.14], pkm_shot: ['m249_shot', 0.86], barrett_shot: ['awm_shot', 0.74], leviathan: ['hornet_missle', 0.55], missile_launch: ['hornet_missle', 0.8], mortar_shot: ['rpg_launch', 0.55], torpedo_launch: ['rpg_launch', 0.7], torpedo_hit: ['explosion', 0.62], ship_gun: ['explosion', 1.25], splash: ['none', 1], glass_break: ['none', 1], sub_dive: ['none', 1], ship_horn: ['none', 1], thompson_shot: ['mp5_shot', 0.86], mp40_shot: ['mp5_shot', 0.94], garand_shot: ['winchester_shot', 1.08], gewehr43_shot: ['winchester_shot', 1.14], bar_shot: ['akm_shot', 0.9], mg42_shot: ['m249_shot', 1.1], kar98k_shot: ['awm_shot', 1.12], enfield_shot: ['awm_shot', 1.2], p38_shot: ['m1911_shot', 1.1], whistle: ['wave_start', 1], flag_ours: ['wave_clear', 1], flag_lost: ['wave_start', 0.8],
+const BORROW = { bismarck_secondary: ['ship_gun', 1.1], bismarck_main_gun: ['explosion', 0.75], scar_shot: ['m4a1_shot', 0.88], vector_shot: ['mp5_shot', 1.14], pkm_shot: ['m249_shot', 0.86], barrett_shot: ['awm_shot', 0.74], leviathan: ['hornet_missle', 0.55], missile_launch: ['hornet_missle', 0.8], mortar_shot: ['rpg_launch', 0.55], torpedo_launch: ['rpg_launch', 0.7], torpedo_hit: ['explosion', 0.62], ship_gun: ['explosion', 1.25], splash: ['none', 1], glass_break: ['none', 1], sub_dive: ['none', 1], ship_horn: ['none', 1], thompson_shot: ['mp5_shot', 0.86], mp40_shot: ['mp5_shot', 0.94], garand_shot: ['winchester_shot', 1.08], gewehr43_shot: ['winchester_shot', 1.14], bar_shot: ['akm_shot', 0.9], mg42_shot: ['m249_shot', 1.1], kar98k_shot: ['awm_shot', 1.12], enfield_shot: ['awm_shot', 1.2], p38_shot: ['m1911_shot', 1.1], whistle: ['wave_start', 1], flag_ours: ['wave_clear', 1], flag_lost: ['wave_start', 0.8],
   footstep_dirt: ['footstep', 0.88], footstep_snow: ['footstep', 0.7], rocket_flare: ['rpg_launch', 1.35],
   tiger_shot: ['explosion', 1.35], sherman_shot: ['explosion', 1.6], mg34_shot: ['m249_shot', 1], browning30_shot: ['akm_shot', 0.95], browning50_shot: ['awm_shot', 0.95], panzerfaust_shot: ['rpg_launch', 1.1], bazooka_shot: ['rpg_launch', 1.25], tank_loaded: ['bolt_slap', 0.6], ricochet: ['impact_metal', 0.7], ricochet_small: ['impact_metal', 1.3], armour_hit: ['impact_armour', 0.5], tank_crush: ['debris', 0.9], vehicle_in: ['latch', 0.6], vehicle_out: ['latch', 0.5],
   fighter_guns: ['m249_shot', 0.8], fighter_guns_us: ['akm_shot', 0.82], mg81_shot: ['m249_shot', 1.15], flak_shot: ['awm_shot', 0.8], flak_burst: ['explosion', 1.9], bk37_shot: ['explosion', 1.8], air_rocket: ['rpg_launch', 1.2], bomb_whistle: ['none', 1], plane_hit: ['impact_armour', 0.6], plane_fall: ['none', 1], plane_roll: ['none', 1] };
 /** Loops that run while something runs. Until there is a recording the engines borrow a burner, slowed down; tracks stay silent. */
 const LOOP = { ciws: ['thrust', 0.001, 1], tank_engine: ['thrust', 0.3, 0.3], jeep_engine: ['thrust', 0.16, 0.62], plane_engine: ['thrust', 0.34, 0.95], bomber_engine: ['thrust', 0.38, 0.7] };
 const MECH = { click: 'latch', magout: 'mag_out', dropmag: 'mag_out', magin: 'mag_in', rackback: 'bolt_back', rackfwd: 'bolt_forward', slap: 'bolt_slap', shellin: 'shell_insert', dry: 'dry_fire' };
+
+// Guns fed by a belt open a lid, lay the belt in and shut it again.
+const BELT = /mg42|m249|pkm/, FEED = { magout: 'belt_box_open', dropmag: 'belt_box_open', magin: 'belt_feed', slap: 'belt_box_close' };
 
 // How loud each kind of recording should end up (RMS of its loudest 50 ms, or full-clip RMS for loops), whatever level the file was made at.
 const LEVEL = {
@@ -75,18 +84,18 @@ const LEVEL = {
 Object.assign(LEVEL, {
   scar_shot: 0.3, vector_shot: 0.22, pkm_shot: 0.28, barrett_shot: 0.4, ship_gun: 0.42, mortar_shot: 0.4, aatank_projectile: 0.26,
   jet_missle: 0.34, hornet_missle: 0.34, wasp_missle: 0.32, wasp_rocket: 0.3, aatank_missle: 0.34, aatank_6missles: 0.38, aatank_reloading: 0.14, missile_launch: 0.4, leviathan: 0.54,
-  torpedo_launch: 0.3, torpedo_hit: 0.54, splash: 0.26, tower_collapse: 0.5, glass_break: 0.24, jet_flyby: 0.24, a10_gau8: 0.3, bismarck_main_gun: 0.62, m134_fire_loop: 0.2, ka52_cannon: 0.2, vickers_cannon: 0.45, bradley_cannon: 0.32, btr82_cannon: 0.32, vickers_engine: 0.14, bradley_engine: 0.14, btr82_engine: 0.13, a10_engine: 0.13, su30_engine: 0.13, ka52_rotor: 0.13, blackhawk_rotor: 0.12, hornet_flyby: 0.2, wasp_fly_by: 0.2,
+  torpedo_launch: 0.3, torpedo_hit: 0.54, splash: 0.26, tower_collapse: 0.5, glass_break: 0.24, jet_flyby: 0.24, a10_gau8: 0.3, bismarck_main_gun: 0.62, m134_fire_loop: 0.2, ka52_cannon: 0.2, vickers_cannon: 0.45, bradley_cannon: 0.32, btr82_cannon: 0.32, tiger_gun: 0.48, panzer3_gun: 0.42, leichttraktor_gun: 0.36, bismarck_secondary: 0.44, m134_spin_up: 0.12, m134_spin_down: 0.12, tiger_engine: 0.13, panzer3_engine: 0.12, leichttraktor_engine: 0.1, bismarck_engine: 0.15, typexxi_engine: 0.1, tracks_clank: 0.09, su30_afterburner: 0.13, landing_gear_down: 0.14, landing_gear_up: 0.14, typexxi_sonar_ping: 0.13, belt_box_open: 0.09, belt_feed: 0.08, belt_box_close: 0.1, vickers_engine: 0.14, bradley_engine: 0.14, btr82_engine: 0.13, a10_engine: 0.13, su30_engine: 0.13, ka52_rotor: 0.13, blackhawk_rotor: 0.12, hornet_flyby: 0.2, wasp_fly_by: 0.2,
   missle_locked_on: 0.16, locked_on: 0.11, looking_lock_on: 0.07, ciws: 0.2, jet_cannon: 0.2, hornet_cannon: 0.2, wasp_minigun: 0.19, aatank: 0.1, jet_engine: 0.13, hornet_engine: 0.13, buzzard_engine: 0.12,
 });
 /** How loud an event is meant to be, whoever recorded it. "m4a1_mag_in" counts as "mag_in". */
 const levelOf = (ev) => LEVEL[ev] ?? LEVEL[ev.replace(/^[a-z0-9]+_(?=(mag|bolt|shell_insert|latch|dry))/, '')] ?? 0.09;
 /** Big things carry further than small ones: 1 is an ordinary sound, 0.2 is heard across the city. */
-const CARRY = { tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
+const CARRY = { bismarck_main_gun: 0.2, bismarck_secondary: 0.35, tiger_gun: 0.5, panzer3_gun: 0.55, leichttraktor_gun: 0.6, vickers_cannon: 0.5, bradley_cannon: 0.6, btr82_cannon: 0.6, ka52_cannon: 0.6, tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
 /** Who wins when too much happens at once. 3: blasts, your own gun, what the game tells you. 2: weapons. 1: the rest. 0: steps, shells on the floor, dirt. */
-const rank = (ev, own) => (own || /^(explosion|tower_collapse|leviathan|torpedo_hit|stun_bang|thunder|flag_|whistle|wave_)/.test(ev) ? 3 : /_(shot|launch|projectile)$|missle|missile|rocket|_guns|flak|fly_?by|whistle|splash|plane_|glass/.test(ev) ? 2 : /^(footstep|shell_drop|shotgun_shell|mag_|prone|debris|grenade_bounce|bullet_whiz)/.test(ev) ? 0 : 1);
-const BLAST = /^(explosion_low|tower_collapse|leviathan|torpedo_hit)$/, MOST = 32;      // what presses everything else down, and how many sounds may play at once
-const HANDLING = /(mag_(out|in|drop)|bolt_\w+|shell_insert|latch|dry_fire|weapon_swap|grenade_pin|throw)$/;
-const LOOPS = /^(amb|fire_loop|stuka_siren|aatank$)|_(engine|tracks|rotor)$/, BURSTS = /^(ciws|(jet|hornet|ka52)_cannon|\w+_minigun|a10_gau8|m134_fire_loop)$/;
+const rank = (ev, own) => (own || /^(explosion|bismarck_main|tower_collapse|leviathan|torpedo_hit|stun_bang|thunder|flag_|whistle|wave_)/.test(ev) ? 3 : /_(shot|launch|projectile|gun|cannon|secondary)$|missle|missile|rocket|_guns|flak|fly_?by|whistle|splash|plane_|glass/.test(ev) ? 2 : /^(footstep|shell_drop|shotgun_shell|mag_|prone|debris|grenade_bounce|bullet_whiz)/.test(ev) ? 0 : 1);
+const BLAST = /^(explosion_low|tower_collapse|leviathan|torpedo_hit|bismarck_main_gun)$/, MOST = 32;      // what presses everything else down, and how many sounds may play at once
+const HANDLING = /(mag_(out|in|drop)|bolt_\w+|shell_insert|latch|dry_fire|weapon_swap|grenade_pin|throw)$|^belt_/;
+const LOOPS = /^(amb|fire_loop|stuka_siren|aatank$)|_(engine|tracks|rotor|afterburner|clank)$/, BURSTS = /^(ciws|(jet|hornet)_cannon|\w+_minigun|a10_gau8|m134_fire_loop)$/;
 
 function normLoop(b, ev) {
   const c = b.getChannelData(0); let sq = 0, pk = 0;
@@ -123,19 +132,19 @@ function trim(b, ev) {
     else if (at.length >= 3 && !big) { hit = full[full.length - 1] ?? hit; reach = 1; }
   }
   let from = hit; if (/fly_?by|tower_collapse/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
-  if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : 100));
+  if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : /^belt_/.test(ev) ? 190 : 100));
   let loud = 0; for (let i = from; i < end; i++) { let s = 0, k = 0; for (; k < 10 && i + k < end; k++) s += q[i + k]; loud = Math.max(loud, s / 10); }
   return { b, from: from * 0.005, dur: Math.max(0.06, (end - from) * 0.005 + 0.03), gain: Math.min(6, levelOf(ev) / Math.sqrt(loud || 1)) };
 }
 
 export class AudioBus {
-  constructor() { this.raw = {}; this.buf = {}; this.mine = {}; this.volume = 0.8; this.listener = { pos: null, right: null }; this.recent = {}; this.voices = []; this.blocked = null; }
+  constructor() { this.raw = {}; this.buf = {}; this.mine = {}; this.volume = 0.8; this.listener = { pos: null, right: null }; this.recent = {}; this.voices = []; this.blocked = null; this.skip = () => true; }
 
   async load() {
     const get = (bank, key, url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => (bank[key] = bank[key] || []).push(b)).catch(() => {});
     const jobs = []; for (const k in FILES) for (const f of FILES[k]) jobs.push(get(this.raw, k, `sfx/${f}.ogg`));
     // The wind beds are long: each is fetched when its weather comes, and only then.
-    this.rawMine = {}; this.beds = {}; for (const p in CUSTOM) { const bed = p.match(/\/amb_([a-z]+)[_-]?\d*\.\w+$/i); if (bed) { (this.beds[bed[1].toLowerCase()] ||= []).push(CUSTOM[p]); continue; } jobs.push(get(this.rawMine, p.split('/').pop().replace(/\.\w+$/, '').replace(/[_-]?\d+$/, '').replace(/\+$/, '').toLowerCase().replace(/^single_/, '').replace('footstep_concrete', 'footstep'), CUSTOM[p])); }
+    this.rawMine = {}; this.beds = {}; for (const p in CUSTOM) { const bed = p.match(/\/amb_([a-z]+)[_-]?\d*\.\w+$/i); if (bed) { (this.beds[bed[1].toLowerCase()] ||= []).push(CUSTOM[p]); continue; } const ev = eventOf(p); if (LATER.test(ev) || (MACHINES.test(ev) && this.skip(ev))) continue; jobs.push(get(this.rawMine, ev, CUSTOM[p])); }
     await Promise.all(jobs);
   }
 
@@ -225,5 +234,5 @@ export class AudioBus {
     if (ev) this.play(ev, { at }); else this.play(SHOT[id], { at, vol: 0.4, muffle: 750 });
   }
   /** Reload and action noises; "m4a1_mag_in" beats "mag_in" when you provide it. */
-  mech(ev, id, at) { const n = MECH[ev]; if (!n) return; const own = `${(SHOT[id] || '').replace(/_(shot|launch)$/, '')}_${n}`; this.play(this.mine[own]?.length ? own : n, { at, vol: at ? 0.6 : 1 }); }
+  mech(ev, id, at) { const n = (BELT.test(id) && this.mine.belt_feed?.length && FEED[ev]) || MECH[ev]; if (!n) return; const own = `${(SHOT[id] || '').replace(/_(shot|launch)$/, '')}_${n}`; this.play(this.mine[own]?.length ? own : n, { at, vol: at ? 0.6 : 1 }); }
 }

@@ -271,6 +271,7 @@ export class WarMap {
       else if (s.do === 'ring') for (let i = 0; i < s.n; i++) { const a = (i / s.n) * 6.28 + 0.2, d = s.r + (i % 3); thing(s.name, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, -a + H, { hp: s.hp, gap: s.gap, tint: s.tint }); }
       else if (s.do === 'scatter') for (let i = 0; i < s.n; i++) {
         let x, z; if (s.box) { x = p.x + s.box[0] + r(0, s.box[2]); z = p.z + s.box[1] + r(0, s.box[3]); } else { const a = r(0, 6.28), d = r(...s.ring); x = p.x + Math.cos(a) * d; z = p.z + Math.sin(a) * d; }
+        if (MAP.stage && Math.hypot(x - MAP.stage.x, z - MAP.stage.z) < 10) continue;      // nothing in front of the opening picture
         const n = of(names), yaw = s.lean ? r(-s.lean, s.lean) : r(0, 6.28), big = Object.entries(s.size || {}).find(([k]) => n.startsWith(k)); thing(n, x, z, yaw, { hp: s.tough?.[n] ?? s.hp, gap: s.gap, s: big ? r(...big[1]) : 1 });
       }
     }

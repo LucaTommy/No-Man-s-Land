@@ -101,7 +101,8 @@ const bismarck = (t) => ({
   id: `bismarck_${t}`, make: 'boat', boat: true, model: 'bismarck', size: [1, 1, 1], name: t ? 'Captured Bismarck' : 'Bismarck', about: 'Battleship at anchor', team: t, tank: false, hp: 9000, wide: 7.3, long: 48, tall: 7, road: 9, off: 9, back: 1, turn: 0.05, gain: 0.3, weight: 900, face: [0.4, 0.4, 0.4], back_in: 1e9, stand: 500, view: [150, 680],
   draft: 3.2, bob: [1.1, 1.4], lift: 0.002, lean: 0.01, yawLag: 0.3, glide: 0.1, smoke: ['Smoke_01'], anchor: true, event: 5, hands: 3,
   seats: [{ name: 'Fire control', role: 'drive', shut: true, at: V(0, 10, -8) }, ...[-1, 1].map((s) => ({ name: s < 0 ? 'Flak, port' : 'Flak, starboard', role: 'gun', shut: true, at: V(s * 5, 4, 3), mount: V(s * 5.2, 6, 3), arm: 'flak38', tilt: [-0.3, 1.3], reach: 1.5, range: 320 })),
-    ...[['A', 2.5, -25.32], ['B', 4, -18.5], ['C', 3.95, 18.88], ['D', 2.55, 25.82]].map(([n, y, z], i) => ({ name: `Turret ${n}`, role: 'gun', shut: true, at: V(0, y, z), mount: V(0, y, z), arm: 'navy380', bone: [`Bismarck_T${i}`], ...(i > 1 ? { face: Math.PI } : {}), tilt: [-0.08, 0.5], lay: 0.55, arc: 2.35, reach: 9, range: 950 }))],
+    ...[['A', 2.5, -25.32], ['B', 4, -18.5], ['C', 3.95, 18.88], ['D', 2.55, 25.82]].map(([n, y, z], i) => ({ name: `Turret ${n}`, role: 'gun', shut: true, at: V(0, y, z), mount: V(0, y, z), arm: 'navy380', bone: [`Bismarck_T${i}`], ...(i > 1 ? { face: Math.PI } : {}), tilt: [-0.08, 0.5], lay: 0.55, arc: 2.35, reach: 9, range: 950 })),
+    ...[-1, 1].map((s) => ({ name: s < 0 ? '15 cm, port' : '15 cm, starboard', role: 'gun', shut: true, at: V(s * 5, 4, -4), mount: V(s * 5.6, 4.6, -4), arm: 'navy150', face: -s * Math.PI / 2, tilt: [-0.1, 0.5], lay: 0.9, arc: 1.3, reach: 2.5, range: 700 }))],
 });
 for (const K of [xxi(), bismarck(0), bismarck(1)]) if ((MAP.fleet || []).flat().includes(K.id)) KINDS[K.id] = K;
 /** The nearest points of two segments, each a centre, a unit direction and a half-length: [s, t] along each. */

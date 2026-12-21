@@ -65,6 +65,7 @@ ARMS.sam_r = { ...ARMS.sam, id: 'sam_r', name: 'Rockets', salvo: false, seek: fa
 Object.assign(ARMS, {
   navy127: { ...ARMS.navy105, id: 'navy127', name: '127 mm gun', rpm: 24, mag: 6, carry: 600, load: 4.5, dmg: 430, blast: [7, 300], spread: 0.2, speed: 420 },
   navy380: { ...ARMS.navy105, id: 'navy380', name: '38 cm guns', rpm: 40, mag: 2, carry: 200, load: 15, speed: 330, dmg: 1100, blast: [15, 620], steel: 3, kick: 3, flash: 7, spread: 0.9 },
+  navy150: { ...ARMS.navy105, id: 'navy150', name: '15 cm guns', rpm: 24, mag: 3, load: 7, dmg: 380, blast: [6, 260], spread: 0.6 },
   navy76: { ...ARMS.navy105, id: 'navy76', name: '76 mm gun', rpm: 55, mag: 12, carry: 900, load: 4.5, speed: 430, dmg: 210, blast: [4.4, 170], kick: 0.8, flash: 3, spread: 0.3 },
   twin30: { ...ARMS.twin35, id: 'twin30', name: 'Twin 30 mm', mag: 60, carry: Infinity, load: 3.4, dmg: 44, air: 24 },
   ac40: { ...ARMS.ac30, id: 'ac40', name: '40 mm cannon', rpm: 130, mag: 12, load: 4, dmg: 130, blast: [3.2, 110], carry: 180, speed: 380 },
