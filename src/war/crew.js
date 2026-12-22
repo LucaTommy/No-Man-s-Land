@@ -59,6 +59,7 @@ export class Crew {
     const P = M.perils?.near(p), H = this.hitter; if (P && !(go && off > 20 && !this.mend)) { const k = 1 / (flat(P, p) || 1); I.mx = (p.x - P.x) * k || 1; I.mz = (p.z - P.z) * k; go = false; }
     else if (K.tank && !foe && !this.mend && H?.pos && this.now - m.hot < 2.5 && flat(H.pos, p) < 130) { I.face = H.pos; go = false; }
     else if (M.now - (m.tended ?? -9) < 0.6 && calm && !(foe?.K?.tank)) go = false;
+    else if (m.coming && calm && !foe) go = false;          // the others are still running to the door
     else if (this.mend) { if (calm && !(foe && l < 45 && this.sees(foe.chest, foe.K ? foe : foe.ride))) { go = false; I.fix = true; } else if (foe) { I.fwd = false; const k = 1 / (l || 1); I.mx = (p.x - foe.pos.x) * k; I.mz = (p.z - foe.pos.z) * k; go = false; } }
     else if (K.tank && foe?.K?.tank && l < 110) { this.pause += dt; go = this.pause > 7; if (this.pause > 10) this.pause = 0; if (!go) I.face = foe.pos; }        // tank against tank: stand, show the front, move on now and then
     else if (K.tank && foe && l < 24) { go = false; I.face = foe.pos; }

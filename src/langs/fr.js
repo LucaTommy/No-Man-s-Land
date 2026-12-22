@@ -1623,4 +1623,6 @@ export default {
   "Music in the headquarters, on the way to the battle and in the last minutes of a close round.": "De la musique au quartier général, en route vers la bataille et dans les dernières minutes d’une manche serrée.",
   "The fire crackles, soldiers talk, trucks and planes pass by.": "Le feu crépite, les soldats parlent, des camions et des avions passent.",
   "Music has its own volume in the settings.": "La musique a son propre volume dans les réglages.",
+  "Vehicles for whoever comes first": "Des véhicules au premier arrivé",
+  "Jeeps stand at the roadside on every battlefield, away from the headquarters. They belong to nobody: get in and drive. Bots with a long way to go take them too, and bring their friends. One that is left behind or wrecked comes back somewhere else.": "Sur chaque champ de bataille, des jeeps attendent au bord de la route, loin des quartiers généraux. Elles ne sont à personne : monte et conduis. Les bots qui ont une longue route les prennent aussi et emmènent leurs camarades. Une jeep abandonnée ou détruite revient ailleurs.",
 };

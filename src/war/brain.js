@@ -128,6 +128,7 @@ export class Brain {
 
   march() {
     const { f, s, war } = this, M = war.match, q = s.squad, lead = q.leader, calm = this.now - this.seen > 8; s.foe = null; this.I.crouch = false;
+    const C = s.call; if (C) { if (C.t > M.now && !s.ride && C.v.room(s) && !lead?.alive) { if (C.v.reach(f.pos) < 1.3) { this.door = C.v; s.call = null; } else this.go(C.v.pos.x, C.v.pos.z, true); return; } s.call = null; }      // a vehicle nobody owns stands close by
     const H = this.alert; if (H?.engine) { this.gaze(H.x, H.z); if (H.d < 30 && !s.rockets && !lead?.alive) this.I.crouch = true; } else if (H && H.d < 34 && !(lead?.alive && H.d > 16)) {
       // Close by: stop and turn round. The bold ones go and look, the others get down and wait for it.
       if (s.nerve > 0.6 && this.now - this.checked > 14) this.checked = this.now; const bold = this.now - this.checked < 5; this.gaze(H.x, H.z); if (bold && H.d > 4) { this.go(H.x, H.z, false); this.gaze(H.x, H.z); this.I.crouch = H.d < 12 && H.steps; return; }
