@@ -32,7 +32,7 @@ const SAY = {
 export class Operation {
   constructor(R, scene) {
     const O = MAP.op, F = R.match.flags; Object.assign(this, { R, att: O.att, def: 1 - O.att, need: O.need, heart: F.find((f) => f.id === O.heart), locks: F.filter((f) => f.lock), camps: F.filter((f) => f.camp !== undefined) }); this.load = new Map(); this.claims = new Map(); this.hurt = new Map(); this.learned = new Map(); this.next = [0, 0]; this.focus = null;
-    const M = R.map, bs = M.bridges, b = (this.span = [...bs].sort((p, q) => flat(p, this.lock('bridge')) - flat(q, this.lock('bridge')))[0]), c = Math.cos(b.yaw), s = Math.sin(b.yaw), end = (k) => ({ x: b.x + k * (b.l + 3.4) * c + b.w * 0.55 * s, z: b.z - k * (b.l + 3.4) * s + b.w * 0.55 * c }), E = [end(1), end(-1)].sort((p, q) => q.x - p.x);
+    const M = R.map, bs = M.bridges, b = (this.span = [...bs].sort((p, q) => flat(p, this.lock('bridge')) - flat(q, this.lock('bridge')))[0]), c = Math.cos(b.yaw), s = Math.sin(b.yaw), wood = (b.wood = true), end = (k) => ({ x: b.x + k * (b.l + 3.4) * c + b.w * 0.55 * s, z: b.z - k * (b.l + 3.4) * s + b.w * 0.55 * c }), E = [end(1), end(-1)].sort((p, q) => q.x - p.x);
     // Where everything stands. `at`: places to work from, the attackers' end of the bridge first.
     const P = (this.points = {}), put = (f, i, x, z, w, d, more = {}) => { const o = this.seat(x, z, w, d); return { ...POINTS[f.lock][i], id: f.id, i, x: o.x, z: o.z, at: [o], ...more }; }; this.pits = R.fleet.list.filter((v) => v.K.pit);
     for (const f of this.locks) {

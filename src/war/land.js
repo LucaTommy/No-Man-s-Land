@@ -46,6 +46,8 @@ export class Land {
 
   grid(a, x, z) { const u = clamp((x + HX) / C, 0, NX - 1.001), v = clamp((z + HZ) / C, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * NX + i; return (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + NX] * (1 - f) + a[k + NX + 1] * f) * g; }
   at(x, z) { const h = this.grid(this.h, x, z), F = this.floors; if (!F || x < F.x0 || x > F.x1 || z < F.z0 || z > F.z1) return h; const f = floorAt(F, x, z); return f > h ? f : h; }
+  /** A wooden bridge that was built during the battle, or none: something to walk and drive on, with the river still under it. */
+  plank(b) { this.still ??= this.floors?.list || []; const L = b ? [...this.still, { x: b.x, z: b.z, hw: b.l + 2, hd: b.w, c: Math.cos(b.yaw), s: Math.sin(b.yaw), y0: b.y, y1: b.y }] : this.still; this.floors = L.length ? floors(L) : null; }
   /** The ground itself, under any deck or pier. */
   ground(x, z) { return this.grid(this.h, x, z); }
   /** What a keel meets: the ground, piers and decks low on the water, but not a bridge high enough to sail under. */

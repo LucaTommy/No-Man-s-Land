@@ -6,6 +6,7 @@ import { terrain } from '../ground.js';
 import { WATER } from './land.js';
 import { post } from './motor.js';
 import { snowy } from './snow.js';
+import { LOOPS, band } from './tracks.js';
 
 // How tanks and jeeps look: hull, turret and gun, wheels that turn, tracks made of real links, the people on board, dust, exhaust,
 // marks on the ground, smoke when hurt and fire when lost. Everything here follows what motor.js says.
@@ -14,8 +15,8 @@ const UP = V(0, 1, 0), X = V(1, 0, 0), a = V(), b = V(), c = V(), q1 = new THREE
 const SMOKE = () => 5 + ((Math.random() * 3) | 0);
 /** Wheels and tracks, measured from the model: [z, y, r] of what the track runs round, how far apart the links are. */
 const RUN = {
-  tiger: { loop: [[-2.62, 0.76, 0.46], [-1.98, 0.46, 0.43], [1.94, 0.46, 0.43], [2.56, 0.7, 0.35], [0, 0.5, 0.42]], pitch: 0.13, x: 1.42, r: { WS: 0.43, WI: 0.32, W: 0.4 }, pipes: [[-0.45, 1.75, 2.95], [0.45, 1.75, 2.95]] },
-  sherman: { loop: [[-2.3, 0.82, 0.37], [-1.86, 0.32, 0.29], [1.82, 0.32, 0.29], [2.42, 0.64, 0.33], [-1.5, 0.95, 0.17], [-0.02, 0.95, 0.17], [1.46, 0.95, 0.17]], pitch: 0.14, x: 1.13, r: { WS: 0.34, WI: 0.3, WR: 0.14, W: 0.26 }, pipes: [[-0.4, 1.1, 2.85], [0.4, 1.1, 2.85]] },
+  tiger: { ...LOOPS.tiger, r: { WS: 0.43, WI: 0.32, W: 0.4 }, pipes: [[-0.45, 1.75, 2.95], [0.45, 1.75, 2.95]] },
+  sherman: { ...LOOPS.sherman, r: { WS: 0.34, WI: 0.3, WR: 0.14, W: 0.26 }, pipes: [[-0.4, 1.1, 2.85], [0.4, 1.1, 2.85]] },
   kodiak: { x: 1.59, r: { W: 0.405 }, pipes: [[-0.6, 1.2, 4.6], [0.6, 1.2, 4.6]] }, badger: { x: 1.07, r: { WF: 0.714, WB: 0.714 }, pipes: [[1.1, 1.9, 1]] }, bastion: { x: 1.6, r: {}, pipes: [[0.6, 1.1, 3.4]] }, lancer: { x: 1.37, r: { WF: 0.56, WB: 0.56 }, pipes: [[0.8, 1.5, 3.4]] }, tigervi: { x: 1.41, r: {}, pipes: [[-0.45, 1.7, 3.1], [0.45, 1.7, 3.1]] }, panzer3: { x: 1.2, r: {}, pipes: [[-0.5, 1.2, 2.7], [0.5, 1.2, 2.7]] }, leichttraktor: { x: 0.93, r: {}, pipes: [[0.4, 1.2, 1.6]] }, vickers: { x: 1.65, r: {}, pipes: [[1.2, 1.2, 3.4]] }, bradley: { x: 1.3, r: {}, pipes: [[1.2, 1.7, -0.6]] }, btr82: { x: 1.15, r: { WF: 0.56, WB: 0.56 }, pipes: [[-1.4, 1.6, 2.6], [1.4, 1.6, 2.6]] }, ranger: { r: { WF: 0.457, WB: 0.457 }, pipes: [[0.5, 0.4, 2.5]] },
   kubel: { r: { W: 0.35 }, pipes: [[0.5, 0.35, 1.8]] }, willys: { r: { W: 0.411 }, pipes: [[0.45, 0.35, 1.7]] },
 };
@@ -68,14 +69,6 @@ export function paint(U) {
       diffuseColor.rgb*=1.-grime*(smoothstep(.4,.95,sp)*.3+streak*.22); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.17,.12),grime*dust*.4); diffuseColor.rgb+=grime*chip*.05; } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02,.018,.016),scar*.88*smoothstep(1.-scar*.62,1.12-scar*.62,n2(mPos.xy*1.35+mPos.z*1.1+3.7)*.72+n2(mPos.xy*7.)*.28)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.75+.25*n)); }`);
   }; mat.customProgramCacheKey = () => 'motor'; return mat;
 }
-/** The line the track follows: the tightest band round its wheels, cut into equal steps. */
-function band({ loop, pitch }) {
-  const P = []; for (const [z, y, r] of loop) for (let i = 0; i < 24; i++) P.push([z + Math.cos((i / 24) * 6.2832) * r, y + Math.sin((i / 24) * 6.2832) * r]); P.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]), half = (L) => { const h = []; for (const p of L) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; }, H = [...half(P), ...half([...P].reverse())];
-  const len = H.map((p, i) => Math.hypot(H[(i + 1) % H.length][0] - p[0], H[(i + 1) % H.length][1] - p[1])), all = len.reduce((s, l) => s + l, 0), n = Math.round(all / pitch), at = (s) => { s = ((s % all) + all) % all; let i = 0; while (s > len[i]) s -= len[i++]; const p = H[i], q = H[(i + 1) % H.length], k = s / len[i]; return [lerp(p[0], q[0], k), lerp(p[1], q[1], k)]; };
-  const fine = 8, T = []; for (let i = 0; i < n * fine; i++) { const s = (i / (n * fine)) * all, p = at(s), u = at(s - pitch * 0.45), v = at(s + pitch * 0.45), g = Math.atan2(-(v[1] - u[1]), v[0] - u[0]); T.push([p[0], p[1], Math.cos(g), Math.sin(g)]); } return { n, fine, all, T };
-}
-
 /** Someone sitting or standing on a vehicle. The body is posed directly: no walking, only holding on and aiming. */
 class Rider {
   constructor(char) { this.char = char; char.root.visible = false; this.s = null; this.look = 0; this.bob = rand(6); }

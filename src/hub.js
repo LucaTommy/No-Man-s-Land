@@ -11,7 +11,7 @@ export const MAPS = [
   { id: 'old-town', era: 'old', name: 'Old Town', url: 'war.html', text: 'Farms, a windmill and a river town. Tanks and planes' },
   { id: 'cape-anvil', era: 'old', name: 'Cape Anvil', url: 'war.html?map=cape-anvil', text: 'Snowy islands, warships and a battleship in the ice' },
   { id: 'fjord', era: 'old', name: 'Operation Fjord', url: 'war.html?map=fjord', text: 'Norway in winter: a town, a railway and a coast battery. Lose too much and the Bismarck comes' },
-  { id: 'one-day', era: 'old', op: true, stage: 'old-town', name: 'One Day', url: 'war.html?map=one-day', text: 'An operation in Old Town. One side attacks from dawn to dusk, the other holds on' },
+  { id: 'one-day', era: 'old', op: true, name: 'One Day', url: 'war.html?map=one-day', text: 'An operation in Old Town. One side attacks from dawn to dusk, the other holds on' },
   { id: 'port-meridian', era: 'modern', name: 'Port Meridian', url: 'war.html?era=modern', text: 'A harbour city. Jets, helicopters and tanks' },
   { id: 'amber-coast', era: 'modern', name: 'Amber Coast', url: 'war.html?map=amber-coast', text: 'Desert, burning oil wells and the sea. Missile ships, bombers and tanks' },
   { id: 'dustline', era: 'modern', name: 'Dustline', url: 'war.html?map=dustline', text: 'An airbase on the dry steppe, far from any sea. Tanks, tank hunters and helicopters' },
