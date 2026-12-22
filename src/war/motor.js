@@ -306,6 +306,8 @@ export class Motor {
 Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V()); } });
 
 /** All the vehicles of both armies: where they stand, who gets in, and when the next one comes. */
+/** For testing on this computer only: ?try calls the giants (AC-130, Bismarck) at once and keeps their seats free. */
+const TRY = /^(localhost|127\.)/.test(globalThis.location?.hostname || '') && /[?&]try\b/.test(location.search);
 export class Fleet {
   constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.missiles = new Missiles(this); this.list = FLEET.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, KINDS[k], i))); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
   /** Parking places: flat and free, close to headquarters and to a road. */
@@ -320,12 +322,12 @@ export class Fleet {
   scout() { const F = this.map.field; for (const g of this.match.flags) { g.wide = {}; for (const k of ['tank', 'jeep']) { const o = F.roomy(g.px ?? g.x, g.pz ?? g.z, F.wide[k]); g.wide[k] = F.flow(o.x, o.z, 65000, F.wide[k]); } } }
   /** An army lost a flag. After so many (`event` of the kind), and behind on points, its battleship comes, once a round and for one army only. Says which ship set sail. */
   lost(t) { const v = this.list.find((o) => o.K.event && o.home === t); if (!v || this.list.some((o) => o.called)) return null; v.losses = (v.losses || 0) + 1; const P = this.match.points; if (v.losses < v.K.event || P[t] >= P[1 - t]) return null; v.called = true; v.arrive(); return v; }
-  reset() { this.missiles.clear(); for (const v of this.list) if (v.K.event) { v.called = false; v.losses = 0; } for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } this.early = this.match.now; }
+  reset() { this.missiles.clear(); for (const v of this.list) if (v.K.event) { v.called = false; v.losses = 0; } for (const c of this.chutes) { for (const s of c.people) c.drop(s); c.up = false; } for (const v of this.list) { for (const s of v.people) v.drop(s); if (v.state !== 'gone') v.go(); v.arrive(); } if (TRY) for (const v of this.list) if (v.K.event) { v.called = true; v.arrive(); } this.early = this.match.now; }
   get ready() { return this.list.filter((v) => v.live); }
   near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if ((v.K.air && !v.down) || !v.room(s)) continue; const d = v.reach(p) - (v.K.boat ? 1.6 : v.K.heli ? 0.8 : 0); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
 
   update(dt) {
-    this.torps?.update(dt); this.missiles.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt * (this.match.quick?.(v) || 1); if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
+    this.torps?.update(dt); this.missiles.update(dt); for (const v of this.list) { v.update(dt); if (TRY && v.K.event && v.state === 'gone' && v.t > 99) v.t = 12; if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt * (this.match.quick?.(v) || 1); if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
     if ((this.beat -= dt) < 0) { this.beat = 0.5; this.watch(); }
   }
   /** Twice a second: who sees whom, which vehicles need people, which were left behind. */
@@ -349,5 +351,5 @@ export class Fleet {
     v.idle += 0.5; v.quiet = 0; if (M.over) return true; if (v.home >= 0) { if (v.idle > 7) this.enlist(v); return true; } const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.squad.leader && M.now - (o.got ?? -99) > 25 && v.reach(o.pos) < (o.f ? 4 : 26) && (o.f || v.far) && plane(o.team)); if (s) v.board(s); return true;
   }
   /** Bots who are waiting to come back take a vehicle from headquarters. */
-  enlist(v, n = v.crew.length) { const M = this.match, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.steve && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + (v.K.hands || n)); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
+  enlist(v, n = v.crew.length) { if (TRY && v.K.event) return; const M = this.match, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.steve && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + (v.K.hands || n)); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
 }

@@ -14,8 +14,8 @@ import { launcherOf } from './guns.js';
 const L = 7.95, N = 6, REST = 45, ABOVE = 0.3, SNOW = 30, a = V(), b = V(), c = V(1, 1, 1), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
 /** Front to back. `hp`: what each can take. */
 export const WAGONS = [
-  { name: 'Front gun wagon', hull: 'Art', hp: 900 }, { name: 'Infantry wagon', hull: 'Inf', hp: 800 }, { name: 'Command wagon', hull: 'Com', hp: 900 },
-  { name: 'Workshop wagon', hull: 'Shop', hp: 700 }, { name: 'Flak wagon', hull: 'Flak', hp: 700 }, { name: 'Rear gun wagon', hull: 'Art', hp: 900, back: true },
+  { name: 'Front gun wagon', hull: 'Art', hp: 1700 }, { name: 'Infantry wagon', hull: 'Inf', hp: 1500 }, { name: 'Command wagon', hull: 'Com', hp: 1700 },
+  { name: 'Workshop wagon', hull: 'Shop', hp: 1400 }, { name: 'Flak wagon', hull: 'Flak', hp: 1400 }, { name: 'Rear gun wagon', hull: 'Art', hp: 1700, back: true },
 ];
 const GUN = 0, MEN = 1, HEAD = 2, SHOP = 3, mid = (i) => (i - (N - 1) / 2) * L;
 if (MAP.rails) KINDS.train = {
@@ -102,8 +102,8 @@ export class Train extends Motor {
   aim_(p) { this.at = clamp(Math.round((this.pos.x - p.x) / L + (N - 1) / 2), 0, N - 1); }
   struck(d, D, by) { if (!this.live || this.ko) return 0; const n = D.blast ? D.dmg * rand(0.92, 1.08) : D.dmg * 0.04 * (by?.human ? 1 : 0.4); this.hurt(n, by, { id: D.id }); return n; }
   hurt(n, by, cause) {
-    let i = this.at ?? Math.floor(rand(N)); this.at = null; if (!this.live || this.ko || (this.side === null && cause?.id !== 'avalanche')) return; if (by && this.crew.some((s) => s?.human)) n *= 0.75; let w = this.wagons[i]; if (w.broke) { n *= 0.5; w = this.wagons.filter((o) => !o.broke).sort((p, q) => Math.abs(p.i - i) - Math.abs(q.i - i))[0]; if (!w) return; }
-    w.hp = Math.max(0, w.hp - n); this.hot = this.M.now; if (by) this.by = by; this.fleet.on.dent?.(this, n, by); if (w.hp <= 0) { w.broke = true; if (by && by.team !== this.side) by.score += 100; this.fleet.on.broke?.(this, w, by); } this.sum(); if (this.hp < this.K.hp * 0.25) this.stop(by);
+    let i = this.at ?? Math.floor(rand(N)); this.at = null; if (!this.live || this.ko || (this.side === null && cause?.id !== 'avalanche')) return; if (by && this.crew.some((s) => s?.human)) n *= 0.65; let w = this.wagons[i]; if (w.broke) { n *= 0.5; w = this.wagons.filter((o) => !o.broke).sort((p, q) => Math.abs(p.i - i) - Math.abs(q.i - i))[0]; if (!w) return; }
+    w.hp = Math.max(0, w.hp - n); this.hot = this.M.now; if (by) this.by = by; this.fleet.on.dent?.(this, n, by); if (w.hp <= 0) { w.broke = true; if (by && by.team !== this.side) by.score += 100; this.fleet.on.broke?.(this, w, by); } this.sum(); if (this.hp < this.K.hp * 0.2) this.stop(by);
   }
   sum() { this.hp = this.wagons.reduce((s, w) => s + w.hp, 0); }
   /** Too little left: everybody out, and it stands still for a while. After that it is whole again and belongs to whoever comes first. */
@@ -114,7 +114,7 @@ export class Train extends Motor {
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.ko > 0 && (this.ko -= dt) <= 0) { this.ko = 0; for (const w of this.wagons) { w.hp = w.max; w.broke = false; } this.sum(); this.stock(); this.idle = 0; this.fleet.on.rolls?.(this); }
     this.brain.update(dt); this.drive(dt); this.settle(); this.place(); this.shoot(dt); this.carry(); this.fixing = false; if (this.side === null || this.ko) return;
-    if (Math.abs(this.v) < 1 && this.hp < this.K.hp) { const own = this.works(SHOP) && this.M.now - this.hot > 4, hand = this.I.fix && this.driver?.alive; if (own || hand) { this.mend((own ? 26 : 0) * dt + (hand ? 30 : 0) * dt); this.fixing = true; } }
+    if (this.hp < this.K.hp) { const still = Math.abs(this.v) < 1, own = this.works(SHOP) && this.M.now - this.hot > 4, hand = still && this.I.fix && this.driver?.alive; if (own || hand) { this.mend((own ? (still ? 45 : 14) : 0) * dt + (hand ? 30 : 0) * dt); this.fixing = true; } }
     if ((this.help = (this.help || 0) - dt) < 0) { this.help = 0.5; this.serve(); }
   }
   /** Twice a second: the workshop wagon mends people and vehicles beside it, the command wagon points out enemies. */
@@ -130,7 +130,7 @@ export class Train extends Motor {
   /** Twice a second, from the fleet: everybody hears and sees a train. Who gets on, and who fires rockets at it. */
   watch() {
     const M = this.M, T = this.side; this.seen[0] = this.seen[1] = M.now; if (this.ko || M.over) return; if (T !== null) {
-      this.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive || !(s.rockets > 0) || s.f || s.ride || s.human) continue; const w = pick(this.wagons), p = this.spot(w.i), d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d > 48 || d < 6 || Math.random() > 0.09) continue; s.rockets--; s.fired = M.now; if (this.far) { if (Math.random() < 0.4 + s.skill * 0.3) { this.at = w.i; this.struck(a.copy(this.pos).sub(s.pos), launcherOf(s).arm, s); } } else this.fleet.on.rocket?.(s, this); }
+      this.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive || !(s.rockets > 0) || s.f || s.ride || s.human) continue; const w = pick(this.wagons), p = this.spot(w.i), d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d > 48 || d < 6 || Math.random() > 0.06) continue; s.rockets--; s.fired = M.now; if (this.far) { if (Math.random() < 0.4 + s.skill * 0.3) { this.at = w.i; this.struck(a.copy(this.pos).sub(s.pos), launcherOf(s).arm, s); } } else this.fleet.on.rocket?.(s, this); }
     } else this.idle += 0.5;
     if (!this.crew.includes(null)) return; const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.steve && !o.squad.leader && (T === null || o.team === T) && M.now - (o.got ?? -99) > 25 && this.reach(o.pos) < (o.f ? 7 : 40)); if (s) { this.board(s); return; }
     // Nobody around: the side that holds the nearest station sends a crew, and fills empty places while the infantry wagon stands.
@@ -146,17 +146,19 @@ export class Train extends Motor {
 }
 MAKERS.train = Train;
 
+// The shadow of a wagon comes from this plain shape: the real one has 16,000 triangles, and nobody can tell from its shadow.
+const SHADE = (() => { const g = new THREE.CylinderGeometry(0.8, 1.35, 1, 4, 1).rotateY(Math.PI / 4).scale(1, 1.7, 3.45 / 0.95).translate(0, 1.45, 0); g.computeBoundingSphere(); return g; })(), DARK = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 /** What you see of it: six hulls, turning tops, smoke from what is broken. `mesh`, `riders` and the rest are the ones of any vehicle. */
 export const trainBody = (Body, paint) => class extends Body {
   constructor(garage, v) {
-    super(garage, v, true); const F = garage.parts; this.hull.visible = false; this.cars = v.wagons.map((w) => { const U = { burn: { value: 0 }, floorY: { value: 0 }, grime: { value: 0 } }, mat = paint(U), mesh = (n) => { const m = new THREE.Mesh(F[n], mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; }, S = v.K.seats.findIndex((s) => s.wagon === w.i && (s.top || s.flak)); return { w, U, hull: mesh(`Train_${w.hull}`), S, tops: S < 0 ? (w.i === HEAD ? [mesh('Train_Dome')] : []) : (v.K.seats[S].top || []).map((n) => mesh(`Train_${n}`)), flak: S >= 0 && v.K.seats[S].flak ? ['Hull', 'Turret', 'Gun'].map((n) => mesh(`Flak_${n}`)) : null }; }); this.gap = 0;
+    super(garage, v, true); const F = garage.parts; this.hull.visible = false; this.cars = v.wagons.map((w) => { const U = { burn: { value: 0 }, floorY: { value: 0 }, grime: { value: 0 } }, mat = paint(U), mesh = (n) => { const m = new THREE.Mesh(F[n], mat); m.receiveShadow = true; m.matrixAutoUpdate = false; this.root.add(m); return m; }, shade = () => { const m = new THREE.Mesh(SHADE, DARK); m.castShadow = true; m.matrixAutoUpdate = false; this.root.add(m); return m; }, S = v.K.seats.findIndex((s) => s.wagon === w.i && (s.top || s.flak)); return { w, U, shade: shade(), hull: mesh(`Train_${w.hull}`), S, tops: S < 0 ? (w.i === HEAD ? [mesh('Train_Dome')] : []) : (v.K.seats[S].top || []).map((n) => mesh(`Train_${n}`)), flak: S >= 0 && v.K.seats[S].flak ? ['Hull', 'Turret', 'Gun'].map((n) => mesh(`Flak_${n}`)) : null }; }); this.gap = 0;
   }
   blow() {}
   clean() { super.clean(); for (const o of this.cars || []) o.U.burn.value = 0; }
   update(dt) {
     const v = this.v, P = this.garage.fx.P, set = (m, M) => { m.matrix.copy(M); m.matrixWorldNeedsUpdate = true; }; this.root.visible = true;
     for (const o of this.cars) {
-      const w = o.w, S = o.S < 0 ? null : v.K.seats[o.S], g = o.S < 0 ? null : v.mounts[o.S]; o.U.floorY.value = v.pos.y; o.U.burn.value = damp(o.U.burn.value, w.broke || v.ko ? 0.75 : 0, 2, dt); if (w.back) set(o.hull, m1.makeRotationY(Math.PI).premultiply(w.m)); else set(o.hull, w.m);
+      const w = o.w, S = o.S < 0 ? null : v.K.seats[o.S], g = o.S < 0 ? null : v.mounts[o.S]; o.U.floorY.value = v.pos.y; o.U.burn.value = damp(o.U.burn.value, w.broke || v.ko ? 0.75 : 0, 2, dt); if (w.back) set(o.hull, m1.makeRotationY(Math.PI).premultiply(w.m)); else set(o.hull, w.m); set(o.shade, w.m);
       if (!S) { for (const t of o.tops) set(t, m1.makeTranslation(0, 2.37, 0).premultiply(w.m)); }
       else if (o.flak) { const up = 2.5; set(o.flak[0], m1.makeTranslation(0, up, 0).premultiply(w.m)); m1.compose(a.set(0, up + 0.5, 0), q1.setFromAxisAngle(b.set(0, 1, 0), g.yaw), c).premultiply(w.m); set(o.flak[1], m1); m1.compose(post(S, g.yaw, a), q1.setFromEuler(e1.set(g.pitch, g.yaw, 0)), c).premultiply(w.m); set(o.flak[2], m1); (v.gunQ ||= new THREE.Quaternion()).setFromRotationMatrix(m1); }
       else { m1.compose(a.set(0, 2.37, 0), q1.setFromAxisAngle(b.set(0, 1, 0), g.yaw), c).premultiply(w.m); set(o.tops[0], m1); if (o.tops[1]) set(o.tops[1], m2.compose(a.set(0, 0.36, -0.97 + (g.kick || 0) * 0.3), q1.setFromAxisAngle(b.set(1, 0, 0), g.pitch), c).premultiply(m1)); }
