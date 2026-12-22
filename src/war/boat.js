@@ -17,7 +17,7 @@ import { chart } from './sea.js';
 const a = V(), b = V(), c = V(), q = new THREE.Quaternion(), TUBE = { id: 'torpedo', name: 'Torpedo', dmg: 1500 };
 
 /** The same boat, bigger: the hull and everything that is bolted to it. The people and the small guns stay as they are. */
-const grow = (K, s) => ({ ...K, size: K.size.map((n) => n * s), wide: K.wide * s, long: K.long * s, tall: K.tall * s, draft: K.draft * s, torps: { ...K.torps, from: K.torps.from.map((p) => p.map((n) => n * s)) }, ...(K.mortar ? { mortar: { at: K.mortar.at.map((n) => n * s) } } : {}), seats: K.seats.map((S) => ({ ...S, at: S.at.clone().multiplyScalar(s), ...(S.mount ? { mount: S.mount.clone().multiplyScalar(s) } : {}), ...(S.reach ? { reach: S.reach * s } : {}) })) });
+const grow = (K, s) => ({ ...K, size: K.size.map((n) => n * s), wide: K.wide * s, long: K.long * s, tall: K.tall * s, draft: K.draft * s, ...(K.torps ? { torps: { ...K.torps, from: K.torps.from.map((p) => p.map((n) => n * s)) } } : {}), ...(K.mortar ? { mortar: { ...K.mortar, at: K.mortar.at.map((n) => n * s) } } : {}), ...(K.guards ? { guards: K.guards.map((G) => ({ ...G, at: G.at.map((n) => n * s) })) } : {}), seats: K.seats.map((S) => ({ ...S, at: S.at.clone().multiplyScalar(s), ...(S.mount ? { mount: S.mount.clone().multiplyScalar(s) } : {}), ...(S.reach ? { reach: S.reach * s } : {}) })) });
 
 /** The destroyer: seventy metres of steel. Two 10.5 cm turrets fore and aft, two flak guns amidships, two torpedoes. Slow to answer the
  *  helm, slow to stop: it carries its way like a ship and not like a car. The measures below are for
@@ -97,13 +97,14 @@ class Torps {
 // anchor off the shore: nobody steers her. Whoever sits in fire control aims all four turrets. `hands`: how many bots man her, `event`: flags lost before she comes.
 const xxi = () => ({ ...submarine(0), id: 'xxi_0', model: 'typexxi', size: [0.8, 0.8, 0.8], name: 'Type XXI', about: 'Submarine, fastest under water', hp: 2100, wide: 3, long: 22, tall: 3, road: 9, off: 9, under: 11, draft: 1.3, dive: 5.4, torps: { n: 6, load: 13, speed: 29, range: 820, from: [[-0.7, -0.4, -21.5], [0.7, -0.4, -21.5]] },
   seats: [{ name: 'Captain', role: 'drive', shut: true, at: V(0, 4, 0) }, { name: 'Tower gun', role: 'gun', shut: true, at: V(0, 4.6, -3), mount: V(0, 5.2, -3.6), arm: 'flak38', tilt: [-0.3, 1.2], reach: 1.2, range: 300, dry: true }] });
-const bismarck = (t) => ({
-  id: `bismarck_${t}`, make: 'boat', boat: true, model: 'bismarck', size: [1, 1, 1], name: t ? 'Captured Bismarck' : 'Bismarck', about: 'Battleship at anchor', team: t, tank: false, hp: 9000, wide: 7.3, long: 48, tall: 7, road: 9, off: 9, back: 1, turn: 0.05, gain: 0.3, weight: 900, face: [0.4, 0.4, 0.4], back_in: 1e9, stand: 500, view: [150, 680],
+const bismarck = (t) => grow({
+  id: `bismarck_${t}`, make: 'boat', boat: true, model: 'bismarck', size: [1, 1, 1], name: t ? 'Captured Bismarck' : 'Bismarck', about: 'Battleship at anchor', team: t, tank: false, hp: 16000, wide: 7.3, long: 48, tall: 7, road: 9, off: 9, back: 1, turn: 0.05, gain: 0.3, weight: 900, face: [0.4, 0.4, 0.4], back_in: 1e9, stand: 500, view: [190, 820],
+  mortar: { arm: 'mortar600', at: [0, 5.2, 11.5], big: true }, guards: [[-4.6, 6, -2], [4.6, 6, -2], [-4.6, 6, 8], [4.6, 6, 8]].map((at) => ({ at, range: 250, flak: true })),
   draft: 3.2, bob: [1.1, 1.4], lift: 0.002, lean: 0.01, yawLag: 0.3, glide: 0.1, smoke: ['Smoke_01'], anchor: true, event: 5, hands: 3,
   seats: [{ name: 'Fire control', role: 'drive', shut: true, at: V(0, 10, -8) }, ...[-1, 1].map((s) => ({ name: s < 0 ? 'Flak, port' : 'Flak, starboard', role: 'gun', shut: true, at: V(s * 5, 4, 3), mount: V(s * 5.2, 6, 3), arm: 'flak38', tilt: [-0.3, 1.3], reach: 1.5, range: 320 })),
-    ...[['A', 2.5, -25.32], ['B', 4, -18.5], ['C', 3.95, 18.88], ['D', 2.55, 25.82]].map(([n, y, z], i) => ({ name: `Turret ${n}`, role: 'gun', shut: true, at: V(0, y, z), mount: V(0, y, z), arm: 'navy380', bone: [`Bismarck_T${i}`], ...(i > 1 ? { face: Math.PI } : {}), tilt: [-0.08, 0.5], lay: 0.55, arc: 2.35, reach: 9, range: 950 })),
-    ...[-1, 1].map((s) => ({ name: s < 0 ? '15 cm, port' : '15 cm, starboard', role: 'gun', shut: true, at: V(s * 5, 4, -4), mount: V(s * 5.6, 4.6, -4), arm: 'navy150', face: -s * Math.PI / 2, tilt: [-0.1, 0.5], lay: 0.9, arc: 1.3, reach: 2.5, range: 700 }))],
-});
+    ...[['A', 2.5, -25.32], ['B', 4, -18.5], ['C', 3.95, 18.88], ['D', 2.55, 25.82]].map(([n, y, z], i) => ({ name: `Turret ${n}`, role: 'gun', shut: true, at: V(0, y, z), mount: V(0, y, z), arm: 'navy380', bone: [`Bismarck_T${i}`], ...(i > 1 ? { face: Math.PI } : {}), tilt: [-0.12, 0.95], lay: 0.8, arc: 2.35, reach: 9, range: 950 })),
+    ...[-1, 1].map((s) => ({ name: s < 0 ? '15 cm, port' : '15 cm, starboard', role: 'gun', shut: true, at: V(s * 5, 4, -4), mount: V(s * 5.6, 4.6, -4), arm: 'navy150', face: -s * Math.PI / 2, tilt: [-0.14, 0.95], lay: 1.1, arc: 1.45, reach: 2.5, range: 700 }))],
+}, 1.5);
 for (const K of [xxi(), bismarck(0), bismarck(1)]) if ((MAP.fleet || []).flat().includes(K.id)) KINDS[K.id] = K;
 /** The nearest points of two segments, each a centre, a unit direction and a half-length: [s, t] along each. */
 function near2(ax, az, ux, uz, A, bx, bz, vx, vz, B) {
@@ -202,15 +203,17 @@ export class Boat extends Motor {
     super.update(dt); if (!this.live) return; const P = this.pad; if (P && !this.K.event && this.hp < this.K.hp && Math.abs(this.v) < 1 && this.home_) this.mend(Math.max(40, this.K.hp * 0.03) * dt); if (this.home_ && this.vls && Math.abs(this.v) < 2 && (this.dock = (this.dock || 0) - dt) < 0) { this.dock = 8; if (this.vls.left < this.vls.D.carry) this.stock(); }
     if (this.guards) for (const G of this.guards) G.update(dt); if (this.vls) { this.vls.update(dt); const s = this.driver; if (!this.I.missile) this.held = false; else if (s?.alive && this.vls.ready && !(s.human && this.held)) { this.held = true; this.spear(s, this.I.mark); } }
   }
+  /** The belt of the battleship: a torpedo does less than half of what it does to anything else. */
+  hurt(n, by, cause) { if (this.K.anchor && cause?.id === 'torpedo') { n *= 0.42; if (this.live && this.M.now > (this.told_ || 0)) { this.told_ = this.M.now + 9; this.fleet.on.holed?.(this, by); } } super.hurt(n, by, cause); }
   /** The deck gun of a submarine is under water when it dives. */
   shoot(dt) {
     const D0 = this.driver, O = this.K.event && !D0?.human && D0?.alive && this.order; if (O) { O.t += dt; this.aim.set(O.x, O.y, O.z); this.I.guns = O.t > 2 && O.t < 14; if (O.t > 17) this.order = null; }      // her bots give all turrets one target, wait until they point there, then fire
-    const cap = (D0?.human || O) && D0.alive && Number.isFinite(this.aim.x + this.aim.y + this.aim.z) ? this.K.seats.map((S, i) => i > 0 && S.role === 'gun' && (ARMS[S.arm]?.heavy || !this.crew[i]) ? this.crew[i] || null : undefined) : [], lent = [];
+    const cap = (D0?.human || O) && D0.alive && Number.isFinite(this.aim.x + this.aim.y + this.aim.z) ? this.K.seats.map((S, i) => i > 0 && S.role === 'gun' && !(this.crew[i]?.human && this.crew[i] !== D0) && (ARMS[S.arm]?.heavy || !this.crew[i]) ? this.crew[i] || null : undefined) : [], lent = [];
     // A human captain commands the main battery: every heavy gun, and any empty one, trains on the pointer and fires on the left button.
     cap.forEach((g, i) => { if (g === undefined) return; const m = this.mounts[i]; m.at.copy(this.aim); m.fire = !!this.I.guns; lent.push([i, g]); this.crew[i] = D0; });
     if (this.K.dive && this.depth > 0.6) for (const m of this.mounts) m.fire = false; const was = this.mounts.map((m) => m.kick || 0); super.shoot(dt); for (const [i, g] of lent) this.crew[i] = g;
     // A turret firing heels the whole ship away from the guns, a little, and the water round her shivers.
-    this.mounts.forEach((m, i) => { if ((m.kick || 0) > was[i] + 0.3 && this.arms[i]?.D.heavy) { const h = c.copy(m.d).applyQuaternion(q.copy(this.q).invert()); this.heave.rv -= h.x * 0.09; this.heave.pv += h.z * 0.03; this.heave.v -= 0.12; } });
+    this.mounts.forEach((m, i) => { if ((m.kick || 0) > was[i] + 0.3 && this.arms[i]?.D.heavy) { const h = c.copy(m.d).applyQuaternion(q.copy(this.q).invert()), k = Math.min(1, 90 / this.K.weight); this.heave.rv -= h.x * 0.09 * k; this.heave.pv += h.z * 0.03 * k; this.heave.v -= 0.12 * k; } });
     // The mortar on the after deck fires only while the ship lies still: a rolling, moving deck throws the bomb anywhere.
     const R = this.mortar; if (R?.D.smart) { R.update(dt); const T = this.mortarAt; this.still = true; if (T && !D0?.alive) this.mortarAt = null; else if (T && R.ready && !this.queue.length) { this.mortarAt = null; this.smart(D0, R, T); } if (this.queue.length) { const w = this.queue[0]; if (!D0?.alive) this.queue.length = 0; else if ((w.t -= dt) <= 0 && R.ammo > 0) { this.queue.shift(); this.throw(D0, R, w); } else if (R.ammo <= 0) this.queue.length = 0; } }
     else if (R) { R.update(dt); this.still = Math.abs(this.v) < 0.8; const T = this.mortarAt; if (T && (!D0?.alive || !this.still)) this.mortarAt = null; else if (T && R.ready) { this.mortarAt = null; this.lob(D0, R, T); } }
@@ -234,7 +237,7 @@ export class Boat extends Motor {
   lob(s, R, T) {
     const D = R.D, from = a.set(...this.K.mortar.at).applyMatrix4(this.hull).clone(), g = 9.8; let hx = T.x - from.x, hz = T.z - from.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l;
     const x = clamp(l, ...D.range), v = charge(x), y = Math.max(WATER, this.map.land.at(T.x, T.z)) - from.y, disc = v ** 4 - g * (g * x * x + 2 * y * v * v), up = disc > 0 ? Math.atan((v * v + Math.sqrt(disc)) / (g * x)) : Math.PI / 4;
-    R.shot(); this.fired = s.fired = this.M.now; this.fleet.on.round?.(this, s, from, V(hx * Math.cos(up), Math.sin(up), hz * Math.cos(up)), D, V(T.x, 0, T.z)); this.bomb = { x: T.x, z: T.z, t: this.M.now, T: x / (v * Math.cos(up)) };
+    R.shot(); this.tube_ = { yaw: wrap(Math.atan2(-hx, -hz) - this.yaw), pitch: up }; this.fired = s.fired = this.M.now; this.fleet.on.round?.(this, s, from, V(hx * Math.cos(up), Math.sin(up), hz * Math.cos(up)), D, V(T.x, 0, T.z)); this.bomb = { x: T.x, z: T.z, t: this.M.now, T: x / (v * Math.cos(up)) };
   }
 }
 MAKERS.boat = Boat;

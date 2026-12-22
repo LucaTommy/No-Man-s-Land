@@ -4,6 +4,7 @@ import { terrain } from '../ground.js';
 import { HX, HZ, WATER } from './land.js';
 import { BASES } from './map.js';
 import { ARMS, RACKS } from './arms.js';
+import { Guard } from './missile.js';
 import { TRY, Motor, KINDS, Arm } from './motor.js';
 import { Pilot, Gunner, Rotor } from './pilot.js';
 import { MODERN } from './era.js';
@@ -69,7 +70,7 @@ Object.assign(KINDS, {
 });
 // The gunship: comes once a round, for the side that is losing, circles over the fight for a while and leaves. She flies herself; whoever is on board has the guns.
 const PORT = (name, arm, z) => ({ name, role: 'gun', shut: true, at: V(-1, -1.4, z), mount: V(-3.1, -2.2, z), arm, tilt: [-1.5, 0.15], reach: 3.2, range: 170 });
-for (const t of [0, 1]) KINDS[`ac130_${t}`] = { id: `ac130_${t}`, model: 'Ac130', file: 'ac130', name: 'AC-130', about: 'Gunship with three cannons', air: true, orbit: 105, event: 4, stay: 85, hands: 3, job: 'gunship', team: t, hp: 2300, wide: 2.6, long: 14, tall: 3, span: 18, face: [1, 1, 1], turn: 0.4, agile: 2, bank: 0.3, high: 58, low: 58, climb: 8, dive: 9, cruise: 33, fast: 33, slow: 33, back_in: 1e9, guns: 'ac130_25', load: RACKS.none, flares: true, weight: 60, feet: 5, muzzles: [V()],
+for (const t of [0, 1]) KINDS[`ac130_${t}`] = { id: `ac130_${t}`, model: 'Ac130', file: 'ac130', name: 'AC-130', about: 'Gunship with three cannons', air: true, orbit: 84, event: 4, stay: 110, hands: 3, guards: [{ at: [0, 2.6, 5], range: 260 }], job: 'gunship', team: t, hp: 2600, wide: 2.6, long: 14, tall: 3, span: 18, face: [1, 1, 1], turn: 0.46, agile: 2, bank: 0.3, high: 88, low: 88, climb: 8, dive: 9, cruise: 33, fast: 33, slow: 33, back_in: 1e9, guns: 'ac130_25', load: RACKS.none, flares: true, weight: 60, feet: 5, muzzles: [V()],
   hail: ['Your AC-130 is here', 'Take a seat at her guns from the map', 'Enemy AC-130', 'Get into cover. The Bastion, jets and homing launchers can bring her down'], engines: [V(-11.3, -1.73, -5.17), V(-6.1, -1.73, -5.17), V(6.1, -1.73, -5.17), V(11.3, -1.73, -5.17)], seats: [PORT('25 mm', 'ac130_25', -3), PORT('40 mm', 'ac130_40', 3), PORT('105 mm', 'ac130_105', 6)] };
 const SQUADRON = MAP.squadron || (MODERN ? [['krait', 'wraith', 'hornet_0', 'wasp_0'], ['viper', 'falcon', 'hornet_1', 'wasp_1']] : [['bf109', 'bf109', 'stuka', 'heinkel'], ['mustang', 'mustang', 'thunderbolt', 'mitchell']]);
 const a = V(), b = V(), c = V(), ONE = V(1, 1, 1), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
@@ -350,14 +351,19 @@ export class Heli extends Lander {
   }
 }
 
-/** The AC-130. `center`: what she circles; the right button of the first person on board moves it. `off`: her time is up and she flies away. */
+/** The AC-130. She moves over the thickest of the fight by herself until somebody on board says where to go. `center`: what she circles; the right button of the first person on board moves it. `off`: her time is up and she flies away. */
 export class Gunship extends Plane {
   get hidden() { return false; }
   get commander() { return this.crew.find((s) => s?.human) || null; }
+  /** Where most enemies are close together, away from their headquarters. */
+  thick() {
+    const M = this.M, T = this.home, H = M.bases[1 - T], L = M.armies[1 - T].filter((s) => s.alive && Math.hypot(s.pos.x - H.x, s.pos.z - H.z) > 90), C = this.goal_; let best = null, bs = 1.5;
+    for (let i = 0; i < L.length; i += 2) { const p = L[i].pos; let n = 0; for (const s of L) if (Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < 55) n++; for (const v of this.fleet.list) if (v.live && !v.K.air && v.side === 1 - T && v.K.tank && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) < 65) n += 2; const s = n - Math.hypot(p.x - C.x, p.z - C.z) / 130; if (s > bs) { bs = s; best = p; } } return best;
+  }
   get left() { return Math.max(0, this.K.stay - this.t); }
   arrive() {
     if (!this.called) { this.state = 'gone'; for (const b of this.boxes) b.on = false; this.t = 1e9; return; } super.arrive(); const B = BASES[this.home], M = this.M, e = Math.sign(B.x), F = M.flags.filter((f) => f.owner !== this.home).sort((p, q) => Math.abs(p.x - B.x) - Math.abs(q.x - B.x))[0] || M.flags[0];
-    this.off = false; this.center = V(F.x, terrain.base(F.x, F.z), F.z); this.goal_ = this.center.clone(); this.pos.set(e * (HX + 40), this.center.y + this.K.high + 14, clamp(F.z, 80 - HZ, HZ - 80)); this.yaw = Math.atan2(e, 0); this.up = true; this.t = 0; this.idle = 0; this.safe = this.M.now + 6; this.work = this.K.seats.map((_, i) => ({ t: i * 2 + 3, shots: 0, at: V(), foe: null })); this.place();
+    this.told = 0; this.off = false; this.guards ||= this.K.guards.map((G) => new Guard(this, G)); this.center = V(F.x, terrain.base(F.x, F.z), F.z); this.goal_ = this.center.clone(); this.pos.set(e * (HX + 40), this.center.y + this.K.high + 14, clamp(F.z, 80 - HZ, HZ - 80)); this.yaw = Math.atan2(e, 0); this.up = true; this.t = 0; this.idle = 0; this.safe = this.M.now + 6; this.work = this.K.seats.map((_, i) => ({ t: i * 2 + 3, shots: 0, at: V(), foe: null })); this.place();
   }
   launch() {}
   room(s) { return this.live && this.up && !this.off && s.team === this.home && this.crew.some((o) => !o || (s.human && !o.human)); }
@@ -371,17 +377,17 @@ export class Gunship extends Plane {
   hurt(n, by, cause) { if (!this.off) super.hurt(n, by, cause); }
   update(dt) {
     if (this.state !== 'ready') return super.update(dt); if (!this.up) return; const p = this.pos, K = this.K, C = this.center; if (this.t > 0 || Math.hypot(p.x - C.x, p.z - C.z) < K.orbit * 1.7) this.t += dt;      // the clock starts when she is over the fight
-    if (!this.off) { const c = this.commander; if (c && this.I.circle) this.goal_.copy(this.I.circle); const G = this.goal_; G.x = clamp(G.x, 60 - HX, HX - 60); G.z = clamp(G.z, 60 - HZ, HZ - 60); const dx = G.x - C.x, dz = G.z - C.z, l = Math.hypot(dx, dz), go = Math.min(l, 16 * dt); if (l > 0.1) { C.x += (dx / l) * go; C.z += (dz / l) * go; } C.y = damp(C.y, terrain.base(C.x, C.z), 1, dt); if (TRY && !this.people.length) { this.t = 0; this.idle = 4; } if (this.t > K.stay || (!this.people.length && (this.idle += dt) > 25)) { this.leave(); } }
+    if (!this.off) { const c = this.commander; if (c && this.I.circle) { this.goal_.copy(this.I.circle); this.told = 35; } if ((this.told = (this.told || 0) - dt) < 0) { this.told = 5; const q = this.thick(); if (q) this.goal_.copy(q); } const G = this.goal_; G.x = clamp(G.x, 60 - HX, HX - 60); G.z = clamp(G.z, 60 - HZ, HZ - 60); const dx = G.x - C.x, dz = G.z - C.z, l = Math.hypot(dx, dz), go = Math.min(l, 24 * dt); if (l > 0.1) { C.x += (dx / l) * go; C.z += (dz / l) * go; } C.y = damp(C.y, terrain.base(C.x, C.z), 1, dt); if (TRY && !this.people.length) { this.t = 0; this.idle = 4; } if (this.t > K.stay || (!this.people.length && (this.idle += dt) > 25)) { this.leave(); } }
     // Round and round with the guns, on the left side, towards the middle: the wanted heading is along the circle, bent in or out towards it.
     const x = p.x - C.x, z = p.z - C.z, l = Math.hypot(x, z) || 1, th = Math.atan2(z, x), bend = clamp((l - K.orbit) / 60, -1.1, 1.35), way = this.off ? Math.atan2(-Math.sign(BASES[this.home].x), 0) : -th + bend; this.spin = damp(this.spin, clamp(wrap(way - this.yaw) * 1.6, -1, 1) * K.turn, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.v = damp(this.v || K.cruise, K.cruise * (this.off ? 1.6 : l > K.orbit * 2.6 ? 2.6 : 1), 0.6, dt);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), want = Math.max(C.y, terrain.base(clamp(p.x + fx * 40, 2 - HX, HX - 2), clamp(p.z + fz * 40, 2 - HZ, HZ - 2)) - 18) + K.high + (this.off ? 20 : 0); this.vy = damp(this.vy, clamp((want - p.y) * 0.5, -K.dive, K.climb), 1.5, dt); p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y += this.vy * dt; this.vel.set(fx * this.v, this.vy, fz * this.v); this.went += this.v * dt; this.lean = damp(this.lean || 0, (this.spin / K.turn) * K.bank, 2, dt); this.roll = this.lean; this.pitch = damp(this.pitch, this.vy * 0.012, 2, dt); this.edge = false;
     this.rock.update(dt); this.sway.update(dt); this.slide.update(dt); this.place(); if (this.off) { if (Math.abs(p.x) > HX + 70 || this.t > 30) { this.up = false; this.go(); this.t = 1e9; } return; }
-    this.flare?.update(dt); if (this.flare?.ready && this.M.now - (this.threat ?? -9) < 1.5 && Math.random() < dt * 1.2) { this.flare.shot(); this.flareT = this.M.now + 2.6; this.fleet.on.flares?.(this); } this.crew.forEach((s, i) => { if (s?.alive && !s.human) this.gunner(s, i, dt); }); for (const w of this.mounts) if (w.fire) { a.copy(w.at).sub(w.p); if (a.lengthSq() > 9) w.d.copy(a).normalize(); } this.shoot(dt); this.carry();
+    for (const G of this.guards) G.update(dt); this.flare?.update(dt); if (this.flare?.ready && this.M.now - (this.threat ?? -9) < 1.5 && Math.random() < dt * 1.2) { this.flare.shot(); this.flareT = this.M.now + 2.6; this.fleet.on.flares?.(this); } this.crew.forEach((s, i) => { if (s?.alive && !s.human) this.gunner(s, i, dt); }); for (const w of this.mounts) if (w.fire) { a.copy(w.at).sub(w.p); if (a.lengthSq() > 9) w.d.copy(a).normalize(); } this.shoot(dt); this.carry();
   }
   /** A bot at one of the guns: the light one for people, the others for vehicles first. Never better than a rough hit, and with long pauses. */
   gunner(s, i, dt) {
     const g = this.work[i], w = this.mounts[i], M = this.M, C = this.center; w.fire = false; if (M.over) return; if (g.foe) { w.at.copy(g.foe.pos).add(g.at); if (g.t < 1.2 && g.shots > 0) w.fire = true; } if ((g.t -= dt) > 0) return; if (g.shots > 0) { g.shots = 0; g.foe = null; g.t = [2.5, 4.5, 8][i] * rand(0.8, 1.4); return; }
-    let best = null, bs = 150; if (i) for (const v of this.fleet.list) if (!v.K.air && v.live && v.side === 1 - s.team && !v.hidden) { const l = Math.hypot(v.pos.x - C.x, v.pos.z - C.z) + rand(40); if (l < bs) { bs = l; best = v; } } if (!best) for (const e of M.armies[1 - s.team]) if (e.alive && !e.hidden && !e.ride && !(e.human && Math.random() < 0.6)) { const l = Math.hypot(e.pos.x - C.x, e.pos.z - C.z) + rand(50); if (l < bs) { bs = l; best = e; } } if (!best) { g.t = 1; return; }
+    let best = null, bs = 150; if (i) for (const v of this.fleet.list) if (!v.K.air && v.live && v.side === 1 - s.team && !v.hidden) { const l = Math.hypot(v.pos.x - C.x, v.pos.z - C.z) + rand(40); if (l < bs) { bs = l; best = v; } } if (!best) for (const e of M.armies[1 - s.team]) if (e.alive && !e.hidden && !e.ride && !(e.human && Math.random() < 0.6)) { const l = Math.hypot(e.pos.x - C.x, e.pos.z - C.z) + rand(50); if (l < bs) { bs = l; best = e; } } if (!best || (i && M.armies[s.team].some((o) => o.alive && Math.hypot(o.pos.x - best.pos.x, o.pos.z - best.pos.z) < [0, 9, 19][i]))) { g.t = 1; return; }
     const k = (4 + 7 * (1 - s.skill)) * (best.human ? 1.4 : 1); g.foe = best; g.at.set(rand(-k, k), 0.5, rand(-k, k)); g.shots = 1; g.t = 1.2 + [1.6, 1.8, 0.9][i]; if (this.far && Math.random() < 0.3) { const id = K_(this, i); if (best.K) best.hurt(rand(60, 180), s, { id }); else M.hurt(best, rand(50, 130), s, { id, zone: 'blast' }); }
   }
 }

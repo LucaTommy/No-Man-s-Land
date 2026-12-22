@@ -64,8 +64,9 @@ ARMS.sam_r = { ...ARMS.sam, id: 'sam_r', name: 'Rockets', salvo: false, seek: fa
 // The ships and the carrier of Amber Coast. guided: the missiles of missile.js. smart: a mortar that fires under way, with shells that think.
 Object.assign(ARMS, {
   navy127: { ...ARMS.navy105, id: 'navy127', name: '127 mm gun', rpm: 24, mag: 6, carry: 600, load: 4.5, dmg: 430, blast: [7, 300], spread: 0.2, speed: 420 },
-  navy380: { ...ARMS.navy105, id: 'navy380', name: '38 cm guns', rpm: 40, mag: 2, carry: 200, load: 15, speed: 330, dmg: 1100, blast: [15, 620], steel: 3, kick: 3, flash: 7, spread: 0.9 },
-  navy150: { ...ARMS.navy105, id: 'navy150', name: '15 cm guns', rpm: 24, mag: 3, load: 7, dmg: 380, blast: [6, 260], spread: 0.6 },
+  navy380: { ...ARMS.navy105, id: 'navy380', name: '38 cm guns', rpm: 40, mag: 2, carry: 200, load: 13, speed: 330, dmg: 1300, air: 1500, near: 9, blast: [17, 760], mighty: true, steel: 3, kick: 3, flash: 7, spread: 0.9 },
+  navy150: { ...ARMS.navy105, id: 'navy150', name: '15 cm guns', rpm: 24, mag: 3, load: 7, dmg: 420, air: 420, near: 6, blast: [8, 320], spread: 0.5 },
+  mortar600: { ...ARMS.mortar81, id: 'mortar600', name: '60 cm mortar', carry: Infinity, load: 24, dmg: 3200, blast: [32, 1600], steel: 5, kick: 4, flash: 8, range: [130, 1000] },
   navy76: { ...ARMS.navy105, id: 'navy76', name: '76 mm gun', rpm: 55, mag: 12, carry: 900, load: 4.5, speed: 430, dmg: 210, blast: [4.4, 170], kick: 0.8, flash: 3, spread: 0.3 },
   twin30: { ...ARMS.twin35, id: 'twin30', name: 'Twin 30 mm', mag: 60, carry: Infinity, load: 3.4, dmg: 44, air: 24 },
   ac40: { ...ARMS.ac30, id: 'ac40', name: '40 mm cannon', rpm: 130, mag: 12, load: 4, dmg: 130, blast: [3.2, 110], carry: 180, speed: 380 },
@@ -91,7 +92,7 @@ ARMS.stinger = { id: 'lnch_fim92_stinger', name: 'Homing Launcher', rocket: true
 export const ROCKET = MODERN ? [ARMS.rpg7, ARMS.rpg7] : [ARMS.panzerfaust, ARMS.bazooka];
 // The three guns in the side of the AC-130, light, medium and heavy. They load by themselves and never run out while she is there.
 Object.assign(ARMS, {
-  ac130_25: { ...ARMS.ac30, id: 'ac130_25', name: '25 mm cannon', rpm: 420, mag: 60, carry: Infinity, load: 3.5, speed: 420, reach: 400, spread: 0.55, dmg: 60, blast: [2.2, 60], kick: 0.12, flash: 1.8 },
-  ac130_40: { ...ARMS.ac30, id: 'ac130_40', name: '40 mm cannon', rpm: 110, mag: 8, carry: Infinity, load: 4, speed: 340, reach: 400, spread: 0.3, dmg: 200, blast: [4.8, 170], steel: 1.2, kick: 0.5, flash: 2.6 },
-  ac130_105: { ...ARMS.ac30, id: 'ac130_105', name: '105 mm howitzer', mode: 'semi', rpm: 60, mag: 1, carry: Infinity, load: 6.5, speed: 260, reach: 400, spread: 0.12, dmg: 950, blast: [10.5, 420], steel: 2.6, crater: 'shell', kick: 1.4, flash: 6 },
+  ac130_25: { ...ARMS.ac30, id: 'ac130_25', name: '25 mm cannon', rpm: 420, mag: 80, carry: Infinity, load: 3, speed: 420, reach: 700, life: 2.4, spread: 0.5, dmg: 80, blast: [3.4, 95], kick: 0.12, flash: 1.8 },
+  ac130_40: { ...ARMS.ac30, id: 'ac130_40', name: '40 mm cannon', rpm: 120, mag: 10, carry: Infinity, load: 3.6, speed: 340, reach: 700, life: 3, arc: true, spread: 0.25, dmg: 320, blast: [8, 320], steel: 1.2, kick: 0.5, flash: 2.6 },
+  ac130_105: { ...ARMS.ac30, id: 'ac130_105', name: '105 mm howitzer', mode: 'semi', rpm: 60, mag: 1, carry: Infinity, load: 5.5, speed: 260, reach: 700, life: 4, arc: true, mighty: true, spread: 0.1, dmg: 1500, blast: [17, 900], steel: 2.6, crater: 'shell', kick: 1.4, flash: 6 },
 });

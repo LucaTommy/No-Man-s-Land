@@ -1,6 +1,6 @@
 # A different war on every map
 
-Plan, 22 Dec 2026. The rules of Dustline and Operation Fjord are built; everything else marked "new" is not. Agreed with the player: all six rules, and **no currency during a round**.
+Plan, 22 Dec 2026. Every rule, the smarter bots, the openings, the squad jobs and the last two minutes are built (22 Dec); all of it still needs playing. Agreed with the player: all six rules, and **no currency during a round**.
 
 ## The problem
 
@@ -16,14 +16,14 @@ Shooting, squads, controls and the points at the top stay the same everywhere, s
 
 ## The six maps
 
-| Map | Rule (new) | Event | Toy |
+| Map | Rule | Event | Toy |
 |---|---|---|---|
 | **Dustline** | **Every flag gives a power** (built) | AC-130 for the losing side (built) | Canyons and arches to fly through (built) |
 | **Operation Fjord** | **The armoured train** (built) | Avalanches and the Bismarck (built) | Six wagons, each with its own job (built) |
-| **Old Town** | **The front line** | Creeping artillery barrage (new) | Blow up and rebuild the bridge (new) |
-| **Amber Coast** | **Sabotage**: blow up their three places | Sandstorm that grounds aircraft (new) | Charges to plant and defuse (new) |
-| **Cape Anvil** | **The landing**: one side attacks, one defends | Whiteout storm (new) | Landing boats, the fort's guns (partly there) |
-| **Port Meridian** | **Hot zones** that move through the city | Blackout (new) | Falling towers (built), rooftop drops (new) |
+| **Old Town** | **The front line** | Creeping artillery barrage (built) | Blow up and rebuild the bridge (built) |
+| **Amber Coast** | **Sabotage**: blow up their three places | Sandstorm that grounds aircraft (built) | Charges to plant and defuse (built) |
+| **Cape Anvil** | **The landing**: one side attacks, one defends | Whiteout storm (built) | Landing boats, the fort's guns (built) |
+| **Port Meridian** | **Hot zones** that move through the city | Blackout (built) | Falling towers (built), rooftop drops (built) |
 
 ### Dustline: every flag gives a power (built)
 
@@ -94,12 +94,12 @@ Built. The train belongs to nobody: whoever boards it drives it, on one track ac
 |---|---|---|---|
 | 1 | Dustline: flag powers | small | built, needs playing |
 | 2 | Fjord: the train | medium to large | built, needs playing |
-| 3 | Smarter bots that notice more | medium | next: every map gets better with it |
-| 4 | Old Town: front line | medium | the rule is reused in step 6 |
-| 5 | Amber Coast: sabotage and sandstorm | medium | |
-| 6 | Cape Anvil: the landing | large | attack and defence, side swap |
-| 7 | Port Meridian: hot zones and blackout | medium | mostly bot movement |
-| 8 | Openings, squad orders, last two minutes | medium | easier once the rules exist |
+| 3 | Smarter bots that notice more | medium | built, needs playing |
+| 4 | Old Town: front line | medium | built, needs playing |
+| 5 | Amber Coast: sabotage and sandstorm | medium | built, needs playing |
+| 6 | Cape Anvil: the landing | large | built, needs playing |
+| 7 | Port Meridian: hot zones and blackout | medium | built, needs playing |
+| 8 | Openings, squad orders, last two minutes | medium | built, needs playing |
 
 Play each step before the next one starts. If flag powers do not make Dustline more fun, the rest of this plan should change.
 
