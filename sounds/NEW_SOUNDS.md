@@ -51,7 +51,7 @@ All recorded and in the game since 22 December (`src/music.js`, `src/clicks.js`,
 
 # Voices without words, for the dialogues
 
-One recording fits many lines, in every language, so **no real words may be understood**: mumbled, made-up syllables, only the feeling is clear. I connect them once they are recorded.
+One recording fits many lines, in every language, so **no real words may be understood**: mumbled, made-up syllables, only the feeling is clear. **Voice a is recorded and in the game since 22 December.** Voices b and c work as soon as their files are in the folder: every soldier then keeps one of the voices.
 
 - Dry and close: no radio crackle, room echo, music or battle in the background. The game adds distance and walls itself, and I can add the muffled sound there.
 - One person per file, starting at once, without silence at the beginning.

@@ -23,7 +23,7 @@ import { Pace } from '../fit.js';
 import { Picture, Glow, sharpen } from '../picture.js';
 import { Fighter } from '../fighter.js';
 import { tear } from '../gore.js';
-import { Talk } from './talk.js';
+import { Talk, toneOf } from './talk.js';
 import { TO_CAM } from '../player.js';
 import { AudioBus } from '../audio.js';
 import { clicks } from '../clicks.js';
@@ -214,7 +214,13 @@ async function boot() {
     match, world, map, fleet, player, input, camera, picture, brains, way: null, spotted: new Map(), voices: [], seen: new Set(), budget: 0, mercy: 1.1, wait: 0, calling: false, quiet: true, lastBy: null, lastGun: '', W: 0, H: 0,
     /** The way to a person: worked out around them, and by way of the nearest flag from further off. */
     homeward(s, p) { let h = s.home; if (!h || (match.now - h.t > 1.5 && Math.hypot(h.x - s.pos.x, h.z - s.pos.z) > 5)) { const o = map.field.open(s.pos.x, s.pos.z, 6); if (o) h = s.home = { x: o.x, z: o.z, t: match.now, flow: map.field.flow(o.x, o.z, 800) }; } if (!h) return null; if (map.field.far(h.flow, p.x, p.z) < 5000) return h.flow; let b = null, bd = 1e9; for (const f of match.flags) { const d = map.field.far(f.flow, s.pos.x, s.pos.z); if (d < bd) { bd = d; b = f; } } return b.flow; },
-    say(s, words, secs = 2.4) { for (const g of guests) if (g.s.squad === s.squad) g.hud.say(s.name, words, s.team); if (!hud.me || s.team !== hud.me.team) return; const near = Math.hypot(s.pos.x - me.pos.x, s.pos.z - me.pos.z) < 24; if (s.squad === hud.me.squad) hud.say(s.name, words, s.team); if (near) { const v = this.voices.find((q) => q.s === s); if (v) Object.assign(v, { text: words, t: secs }); else this.voices.push({ s, text: words, t: secs }); } },
+    /** The voice that goes with a line. One person says one thing at a time, and strangers are quieter than your own squad. A cry waits for the fall to be over. */
+    voice(s, tone, vol = 1) {
+      if (s.human || (s.spoke_ || -9) > match.now - 1.3) return; s.spoke_ = match.now; const id = s.id + s.team * 5, p = V(s.pos.x, s.pos.y + 1.4, s.pos.z);
+      const tell = () => { for (const g of guests) if (!g.out && Math.hypot(p.x - g.s.pos.x, p.z - g.s.pos.z) < 70 && (g.s.squad === s.squad || Math.hypot(p.x - g.s.pos.x, p.z - g.s.pos.z) < 24)) g.audio.speak(id, tone, p, g.s.squad === s.squad ? vol : vol * 0.6); if (hud.me && s.team === hud.me.team) { const mate = s.squad === hud.me.squad; if (mate || (Math.hypot(p.x - me.pos.x, p.z - me.pos.z) < 24 && match.now - (this.loud || -9) > 1.2)) { if (!mate) this.loud = match.now; audio.speak(id, tone, p, mate ? vol : vol * 0.6); } } };
+      if (tone === 'pain') setTimeout(tell, 750); else tell();
+    },
+    say(s, words, secs = 2.4, tone = null) { this.voice(s, tone || toneOf(s, words)); for (const g of guests) if (g.s.squad === s.squad) g.hud.say(s.name, words, s.team); if (!hud.me || s.team !== hud.me.team) return; const near = Math.hypot(s.pos.x - me.pos.x, s.pos.z - me.pos.z) < 24; if (s.squad === hud.me.squad) hud.say(s.name, words, s.team); if (near) { const v = this.voices.find((q) => q.s === s); if (v) Object.assign(v, { text: words, t: secs }); else this.voices.push({ s, text: words, t: secs }); } },
     give(s, kind, to) { world.put(kind, V((to.pos.x + s.pos.x) / 2, 0, (to.pos.z + s.pos.z) / 2), s.team, s); },
     known(e) { return this.spotted.get(e) > match.now || this.seen.has(e) || world.lit(e) || (match.now - e.fired < 1.4 && people().some((p) => p.s.team !== e.team && Math.hypot(e.pos.x - p.f.pos.x, e.pos.z - p.f.pos.z) < 95)); },
     /** A marker of your own, or none. */

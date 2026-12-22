@@ -97,8 +97,10 @@ Object.assign(LEVEL, {
   camp_fire: 0.05, camp_rain: 0.008, camp_talk: 0.035, camp_truck: 0.07, camp_plane: 0.06,
   music_lobby_old: 0.06, music_lobby_modern: 0.06, music_loading: 0.07, music_last_minutes: 0.055, music_victory: 0.12, music_defeat: 0.09,
 });
+// Voices without words. Quiet talk stays under the steps and the wind of a fight, a warning comes through, and nobody is louder than a rifle.
+const VOICE = { calm: 0.075, ask: 0.075, yes: 0.07, laugh: 0.075, hush: 0.07, comfort: 0.085, weak: 0.09, shock: 0.1, order: 0.12, cheer: 0.13, pain: 0.14, shout: 0.14, warn: 0.15 };
 /** How loud an event is meant to be, whoever recorded it. "m4a1_mag_in" counts as "mag_in". */
-const levelOf = (ev) => LEVEL[ev] ?? LEVEL[ev.replace(/^[a-z0-9]+_(?=(mag|bolt|shell_insert|latch|dry))/, '')] ?? 0.09;
+const levelOf = (ev) => (ev.startsWith('voice_') ? VOICE[ev.slice(8)] : LEVEL[ev]) ?? LEVEL[ev.replace(/^[a-z0-9]+_(?=(mag|bolt|shell_insert|latch|dry))/, '')] ?? 0.09;
 /** Big things carry further than small ones: 1 is an ordinary sound, 0.2 is heard across the city. */
 const CARRY = { camp_truck: 0.2, camp_plane: 0.2, avalanche: 0.14, train_whistle: 0.3, train_brakes: 0.6, ac130_25mm: 0.5, ac130_40mm: 0.4, ac130_105mm: 0.22, bismarck_main_gun: 0.2, bismarck_secondary: 0.35, tiger_gun: 0.5, panzer3_gun: 0.55, leichttraktor_gun: 0.6, vickers_cannon: 0.5, bradley_cannon: 0.6, btr82_cannon: 0.6, ka52_cannon: 0.6, tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, ba50_shot: 0.55, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
 /** Who wins when too much happens at once. 3: blasts, your own gun, what the game tells you. 2: weapons. 1: the rest. 0: steps, shells on the floor, dirt. */
@@ -144,7 +146,7 @@ function trim(b, ev) {
     if (at.length > 1 && at[1] - at[0] > 34) { if (!big) end = Math.min(end, at[1] - 3); }                // the second bang comes long after the first: stop before it
     else if (at.length >= 3 && !big) { hit = full[full.length - 1] ?? hit; reach = 1; }
   }
-  let from = hit; if (/fly_?by|tower_collapse|avalanche|^revive$|^(camp_|lobby_|crate_|rank_up|ui_(page|deploy))/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
+  let from = hit; if (/fly_?by|tower_collapse|avalanche|^revive$|^voice_|^(camp_|lobby_|crate_|rank_up|ui_(page|deploy))/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
   if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : /^belt_/.test(ev) ? 190 : 100));
   let loud = 0; for (let i = from; i < end; i++) { let s = 0, k = 0; for (; k < 10 && i + k < end; k++) s += q[i + k]; loud = Math.max(loud, s / 10); }
   return { b, from: from * 0.005, dur: Math.max(0.06, (end - from) * 0.005 + 0.03), gain: Math.min(6, levelOf(ev) / Math.sqrt(loud || 1)) };
@@ -246,6 +248,11 @@ export class AudioBus {
       const last = (this.last ||= {}), rest = mine.length > 1 ? mine.filter((c) => c !== last[ev]) : mine, c = (last[ev] = pick(rest)), w = mine.length > 2 ? 0.035 : 0.07; if (far > 24) muffle = Math.min(muffle || 2e4, 9000 * Math.exp(-(far - 24) / (42 / Math.sqrt(near))) + 700);
       vol *= rand(0.86, 1.06); this.emit(c.b, { vol: vol * c.gain, at, rate: rate * rand(1 - w, 1 + w), from: c.from, dur: c.dur || 0, muffle, near, delay: delay0, ...way }); return; }
     for (const [set, v, r, delay] of STAND_IN[ev] || []) this.emit(this.buf[set] && pick(this.buf[set]), { vol: v * vol, rate: r * rate * rand(0.95, 1.05), at, delay: (delay || 0) + delay0, muffle, near, ...way });
+  }
+  /** A soldier says something: `tone` is one of VOICE. Everybody keeps their own voice and pitch. Recordings of more people ("voice_b_calm") are used as soon as they are there. */
+  speak(id, tone, at, vol = 1) {
+    const who = ['a', 'b', 'c', 'd'].filter((v) => this.mine[`voice_${v}_${tone}`]?.length); if (!who.length) return;
+    this.play(`voice_${who[id % who.length]}_${tone}`, { at, vol, rate: 0.9 + ((id * 7) % 11) * 0.022, near: /shout|warn|order|cheer|pain/.test(tone) ? 0.7 : 1 });
   }
   /** With a suppressor: your "silenced_shot" recording if there is one ("m4a1_silenced_shot" beats it), else the gun's own shot, muffled. */
   shot(id, at, quiet = false) {

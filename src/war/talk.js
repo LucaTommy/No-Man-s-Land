@@ -59,6 +59,11 @@ const PLACE = {
 };
 /** How urgent it is, and how long the squad says nothing of the same kind afterwards. */
 const RANK = { point: [1, 28], watch: [1, 28], look: [1, 28], hush: [5, 5], yours: [4, 12], lost: [4, 16], wounded: [4, 10], up: [4, 8], thanks: [4, 5], saved: [4, 5], few: [3, 70], rocket: [3, 45], tank: [3, 45], pinned: [3, 40], many: [3, 45], last: [3, 200], took: [3, 25], gone: [3, 40], bravo: [2, 40], start: [2, 200], again: [1, 30], calm: [0, 0], ahead: [0, 0], behind: [0, 0] };
+/** How it sounds: the first and the second speaker. In a quiet talk a question sounds like one, and a very short answer is only a grunt. */
+const TONE = { point: ['calm', 'yes'], watch: ['calm', 'yes'], look: ['calm', 'yes'], flank: ['order', 'shout'], raid: ['order', 'yes'], done: ['cheer', 'calm'], push: ['shout', 'shout'], many: ['warn', 'order'], rocket: ['warn', 'order'], tank: ['warn', 'order'], pinned: ['shout', 'shout'], lost: ['shock', 'comfort'], few: ['shock', 'calm'], wounded: ['weak', 'comfort'], up: ['calm', 'laugh'], thanks: ['calm'], saved: ['comfort'], yours: ['shout', 'shout'], again: ['laugh', 'laugh'], took: ['cheer', 'order'], gone: ['shock', 'order'], last: ['order', 'shout'], bravo: ['laugh', 'laugh'], hush: ['hush'] };
+const QUIET = /^(point|watch|look|few|up|start|calm|ahead|behind)$/, sound = (kind, w, text) => (QUIET.test(kind) && text.endsWith('?') ? 'ask' : QUIET.test(kind) && text.length < 12 ? 'yes' : TONE[kind]?.[w] || 'calm');
+/** The same for a single line that belongs to no talk. */
+export const toneOf = (s, text) => (s.state === 'down' ? 'pain' : /grenade|shells|incoming|sniper|long shot|tank|artillery|aircraft|man down|they got|engine/i.test(text) ? 'warn' : text.endsWith('!') ? 'shout' : text.endsWith('?') ? 'ask' : text.length < 22 ? 'yes' : 'calm');
 const far = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z), here = (s) => s.alive || s.state === 'down';
 
 export class Talk {
@@ -78,7 +83,7 @@ export class Talk {
   step(Q, dt) {
     const T = Q.on; if (!T || (T.t -= dt) > 0) return; if (T.i >= T.L.length) { Q.on = null; Q.any = this.now; return; }
     const [w, text] = T.L[T.i], s = T.who[w]; if (!s || !(s.alive || (T.kind === 'wounded' && w === 0 && here(s))) || (T.i && far(T.who[0], s) > 45)) { Q.on = null; return; }
-    const words = T.fill(text), secs = clamp(1.1 + words.length * 0.045, 1.7, 4.2); T.i++; T.t = secs + (T.rank ? 0.1 : 0.7); this.war.say(s, words, secs + 0.5);
+    const words = T.fill(text), secs = clamp(1.1 + words.length * 0.045, 1.7, 4.2); T.i++; T.t = secs + (T.rank ? 0.1 : 0.7); this.war.say(s, words, secs + 0.5, sound(T.kind, w, text));
   }
   /** What Tactics has decided, said by the one who does it. */
   plan(s, kind, f) { const Q = this.of(s.squad); if (Q.on && (Q.on.rank > 2 || /point|watch|look/.test(kind))) return; if (Q.on) Q.on = null; const b = this.men(s.squad).filter((o) => o !== s).sort((x, y) => far(x, s) - far(y, s))[0]; this.begin(s.squad, kind, s, b, { f }); }
@@ -98,6 +103,7 @@ export class Talk {
       const a = pick(men), b = pick(men.filter((s) => s !== a && far(s, a) < 22)), foes = M.armies[1 - q.team].filter((e) => e.alive && far(e, L) < 60 && war.known(e)).length, hot = foes || men.some((s) => this.now - s.hot < 4) || this.now - L.hot < 4; if (hot) Q.heat = this.now;
       if (hot && Q.on?.rank === 0) { const s = Q.on.who[Q.on.i % 2] || a; Q.on = null; Q.calm = this.now + rand(30, 50); this.begin(q, 'hush', s.alive ? s : a); continue; }
       const hurt = q.men.find((s) => s.state === 'down' && !s.human && s.helper && !s.helper.human && s.helper.alive && far(s, s.helper) < 4 && far(s, L) < 40 && Q.told !== s); if (hurt && this.begin(q, 'wounded', hurt, hurt.helper)) { Q.told = hurt; continue; } if (Q.told && Q.told.state !== 'down') Q.told = null;
+      const lies = !Q.on && q.men.find((s) => s.state === 'down' && !s.human && far(s, L) < 20); if (lies && Math.random() < 0.06) war.voice(lies, 'weak', 0.8);      // somebody lies there and waits
       if (Q.on || !b) continue;
       if (!Q.kept.has('start') && this.now - L.born > 6) { Q.kept.add('start'); if (!hot && this.now - L.born < 40 && this.begin(q, 'start', a, b)) continue; }
       if (!Q.kept.has('last') && M.time < 120 && M.time > 60) { Q.kept.add('last'); if (this.begin(q, 'last', a, b)) continue; }
