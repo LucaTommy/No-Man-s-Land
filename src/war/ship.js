@@ -8,6 +8,7 @@ import { swell, calm } from './waves.js';
 import { capped } from './winter.js';
 import { hulks } from './desert.js';
 import DECK from './ship_deck.json';
+import { coat, shape } from './pieces.js';
 
 // What floats: the anchored battleship (flag F of Cape Anvil, a deck to fight on), the piers, and how every boat looks: the WW2 naval
 // pack by winyunq (CC BY 4.0, see public/models/ships/ATTRIBUTION.txt), repainted in our two armies' greys, with turrets that follow
@@ -64,11 +65,17 @@ export function decks(map) {
   return list;
 }
 
+/** A flat pier: the same four metres of planks and posts again and again. */
+let TILE = null; const PIER = 0.12;                                  // how high its boards lie
+function jetty(scene, P, yaw, y0) {
+  if (!TILE) { const g = shape('Pier').clone(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) - PIER; p.setY(i, y < -1 ? y * 1.5 : y); } const m = coat().clone(); TILE = { g, m: capped(m, 0.85) }; }
+  const n = Math.max(1, Math.round(P.len / 4)), l = P.len / n, M = new THREE.InstancedMesh(TILE.g, TILE.m, n), at = m2(P.x, P.z, yaw); for (let i = 0; i < n; i++) M.setMatrixAt(i, m1.compose(a.set(-P.len / 2 + (i + 0.5) * l, y0 - 0.02, 0), q1.identity(), b.set(l / 4, 1, P.w / 4)).premultiply(at)); M.castShadow = M.receiveShadow = true; M.computeBoundingSphere(); scene.add(M);
+}
 /** Wooden piers on posts, and the gangway up the battleship's side. Drawn once, as one mesh. */
 export function piers(scene) {
   const parts = [], plank = new THREE.BoxGeometry(1, 1, 1);
   for (const P of MAP.piers || []) {
-    const yaw = P.yaw || 0, y0 = P.y0 ?? 0.45, y1 = P.y1 ?? y0, n = Math.ceil(P.len / 0.6), slope = Math.atan2(y1 - y0, P.len);
+    const yaw = P.yaw || 0, y0 = P.y0 ?? 0.45, y1 = P.y1 ?? y0; if (y0 === y1 && !P.rail && !P.span) { jetty(scene, P, yaw, y0); continue; } const n = Math.ceil(P.len / 0.6), slope = Math.atan2(y1 - y0, P.len);
     for (let i = 0; i < n; i++) { const u = -P.len / 2 + (i + 0.5) * (P.len / n), y = y0 + (y1 - y0) * (u / P.len + 0.5); m1.compose(a.set(u, y - 0.08, 0), q1.setFromEuler(e1.set(0, 0, slope)), b.set(P.len / n - 0.06, 0.12, P.w * (0.96 + 0.08 * Math.sin(i * 7.1)))); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
     if (P.span) for (const s of [-1, 1]) { const y = (y0 + y1) / 2; m1.compose(a.set(0, y - 0.75, s * (P.w / 2 - 0.25)), q1.identity(), b.set(P.len, 1.3, 0.35)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }
     if (!P.span) for (let u = -P.len / 2 + 0.3; u <= P.len / 2; u += 3.2) for (const s of [-1, 1]) { const y = y0 + (y1 - y0) * (u / P.len + 0.5); m1.compose(a.set(u, (y - 4.4) / 2, s * (P.w / 2 - 0.15)), q1.identity(), b.set(0.28, y + 4.4, 0.28)); parts.push(m1.clone().premultiply(m2(P.x, P.z, yaw))); }

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { clamp, rand } from '../math.js';
 import { MAP } from './maps/index.js';
+import { MODERN } from './era.js';
+import { place } from './pieces.js';
 
 // What you have to do, said and shown the same way everywhere: the card under the clock, the marks in the world, the signs on the map and
 // the things that stand at a place. `act` is the one word for a place, seen from your side:
@@ -75,11 +77,11 @@ export function word(C, R, f, T, r) {
 export class Stage {
   constructor(scene, R, ground) {
     this.R = R; this.t = 0; this.puff = 0; this.sites = []; if (R.kind !== 'sabotage') return;
-    const M = (color, roughness = 0.7, metalness = 0.1) => new THREE.MeshStandardMaterial({ color, roughness, metalness }), red = M('#a3301c', 0.5, 0.4), band = M('#e0a526', 0.6), wood = M('#6f5a3c', 0.9), dark = M('#23262a', 0.6, 0.3), can = new THREE.CylinderGeometry(0.62, 0.62, 1.7, 14), hoop = new THREE.CylinderGeometry(0.645, 0.645, 0.24, 14), crate = new THREE.BoxGeometry(1.25, 0.8, 0.9), strap = new THREE.BoxGeometry(0.2, 0.83, 0.93), pack = new THREE.BoxGeometry(0.7, 0.35, 0.5), bulb = new THREE.SphereGeometry(0.13, 10, 8);
+    const bulb = new THREE.SphereGeometry(0.07, 10, 8);
     for (const f of R.match.flags) {
       let best = null, bs = 1e9; const y0 = ground(f.px, f.pz); for (let i = 0; i < 8; i++) { const a = i * 0.785, x = f.px + Math.cos(a) * 3.1, z = f.pz + Math.sin(a) * 3.1, s = Math.max(...[[0, 0], [1.4, 0], [-1.4, 0], [0, 1.2], [0, -1.2]].map(([u, v]) => Math.abs(ground(x + u, z + v) - y0))); if (s < bs - 0.02) { bs = s; best = { x, z }; } }
-      const g = new THREE.Group(), put = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; }; for (const [x, z] of [[-0.75, -0.55], [0.6, -0.6]]) { put(can, red, x, 0.85, z); put(hoop, band, x, 1.15, z); } put(crate, wood, -0.5, 0.4, 0.75); put(strap, band, -0.5, 0.4, 0.75); put(crate, wood, 0.95, 0.4, 0.7); put(crate, wood, 0.2, 1.2, 0.72); put(strap, band, 0.2, 1.2, 0.72);
-      const c = new THREE.Group(), p = new THREE.Mesh(pack, dark), lamp = new THREE.Mesh(bulb, new THREE.MeshBasicMaterial({ color: '#ff2a12' })); lamp.position.set(0, 0.28, 0); c.add(p, lamp); c.position.set(0.2, 1.78, 0.72); g.add(c); g.position.set(best.x, ground(best.x, best.z) - 0.05, best.z); scene.add(g); const box = R.world.solids.add(best.x, best.z, 2.7, 2.2, 1.6, 0); this.sites.push({ f, g, c, lamp, box, y: g.position.y + 2.1 });
+      const g = new THREE.Group(); for (const [x, z, a] of [[-0.75, -0.6, 0.4], [0.6, -0.65, 2.1]]) place(g, 'Drum', x, 0, z, 1.4, a); place(g, 'Ammo_Stack', -0.6, 0, 0.72, 0.93, 0.04); place(g, 'Ammo_Stack', 0.66, 0, 0.7, 0.93, Math.PI - 0.05); place(g, 'Ammo_Stack', 0.1, 0.87, 0.7, 0.75, 0.15);
+      const c = new THREE.Group(), lamp = new THREE.Mesh(bulb, new THREE.MeshBasicMaterial({ color: '#ff2a12' })), p = place(c, MODERN ? 'Clock_Bomb' : 'Dynamite', 0, MODERN ? -0.2 : 0.02, 0, 1.6); if (!MODERN) { p.rotation.set(0, 0.3, Math.PI / 2); p.position.x = 0.4; } lamp.position.set(0, 0.24, 0); c.add(p, lamp); c.position.set(0.2, 1.78, 0.72); g.add(c); g.position.set(best.x, ground(best.x, best.z) - 0.05, best.z); scene.add(g); const box = R.world.solids.add(best.x, best.z, 2.7, 2.2, 1.6, 0); this.sites.push({ f, g, c, lamp, box, y: g.position.y + 2.1 });
     }
   }
   update(dt) {

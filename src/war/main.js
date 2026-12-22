@@ -68,6 +68,7 @@ import { RIGS, loadRigs } from './rigged.js';
 import { ships, adapt, Moored, piers, boatModel } from './ship.js';
 import { Perils } from './peril.js';
 import { Rules } from './rules.js';
+import { pieces as smallPieces } from './pieces.js';
 import { Letter } from './letter.js';
 import { tally, earn } from '../rank.js';
 import { settle } from '../honours.js';
@@ -95,7 +96,7 @@ async function boot() {
   const winterLoad = MAP.snow ? loader.loadAsync('models/winter.glb') : null, cityLoad = MAP.city ? glb('city') : Promise.resolve(null), desertLoad = MAP.desert ? loader.loadAsync('models/desert.glb') : null, gulfLoad = MAP.desert ? loader.loadAsync('models/gulf.glb') : null, fleetLoad = MAP.naval ? Promise.all((MAP.desert ? ['gulf'] : ['destroyer', 'submarine', 'landing_transport', ...(MAP.ship ? ['battleship'] : []), ...['bismarck', 'typexxi'].filter((n) => Object.values(KINDS).some((K) => K.model === n))]).map((n) => loader.loadAsync(`models/${/bismarck|xxi/.test(n) ? 'rigged' : 'ships'}/${n}.glb`).then((g) => [n, /bismarck|xxi/.test(n) ? adapt(g) : g]))) : Promise.resolve([]);
   const rigLoad = loadRigs(loader), kitLoad = Promise.all((MAP.kits || []).map((n) => loader.loadAsync(`models/${n}.glb`)));      // kits: extra pieces to build with
   const [men, pieces, shells, itemFile, knifeFile, cars, today, air, atlas, , ...gunFiles] = await Promise.all([glb(MODERN ? 'soldiers_modern' : 'soldiers'), glb('war'), glb('props'), glb('items'), glb('knives'), glb('vehicles'), MODERN ? glb('modern') : glb('planes'), glb('planes'), tick(new THREE.TextureLoader().loadAsync('fx/atlas.png')), tick(Promise.all([audio.load(), loadMoves()])), ...ALL.filter((g) => g.id !== 'lnch_bazooka').map((g) => glb(`guns/${g.id}`))]);
-  await begins('land');
+  await smallPieces(); await begins('land');
 
   // Two uniforms nobody can mix up: field grey and khaki.
   const CLOTH = { Soldier: { MI_35_GreenMedium: '#66737c', MI_34_GreenDark: '#3c464e', MI_09_BrownDarkest: '#4a5157' }, Infantry: { MI_35_GreenMedium: '#5d4a2c', MI_37_GreenLight: '#97794c', MI_10_BrownDark: '#73603f' } };

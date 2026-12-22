@@ -12,6 +12,7 @@ export const LOOKS = {
 // Where the stations stand. s: a flat surface the page is laid over { middle, normal, width, height }.
 const TABLE = { x: 3.95, z: 0.3, yaw: -0.32 }, BOARD = { x: -3.95, z: -0.5, yaw: 0.36 }, SCREEN = { x: -2.35, z: -8.8, yaw: 0.1 }, DESK = { x: 0.95, z: 0.35, yaw: -0.08 }, PAD = { x: 2.9, z: -10.2 }, SET = { x: -2.25, z: 1.75, yaw: 0.3 }, BOX = { x: 2.35, z: 2.15, yaw: -0.22 }, PHONE = { x: -0.82, z: 2.3, yaw: 0.16 };
 const face = (o, tilt = 0) => V(Math.sin(o.yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(o.yaw) * Math.cos(tilt)), out = (o, u, y, n) => V(o.x + Math.cos(o.yaw) * u + Math.sin(o.yaw) * n, y, o.z - Math.sin(o.yaw) * u + Math.cos(o.yaw) * n);
+const REELS = [['Reel_A', [-0.216, 0.383, 0.093]], ['Reel_B', [0.262, 0.512, 0.105]]];      // where the reels sit on the projector
 const TOP = 0.72;                                                     // how far the plotting table leans back: 0 stands up, 1.57 lies flat
 export const STATIONS = {
   map: { s: { c: V(TABLE.x, 1.32, TABLE.z), n: face(TABLE, TOP), w: 2.9, h: 1.62 }, tip: V(TABLE.x - 0.1, 2.12, TABLE.z) },
@@ -84,7 +85,7 @@ export class Camp {
 
     // --- the news: a cloth between two poles and a projector ------------------------------------------------------------------------------
     const S = SCREEN; station('news', (h) => { for (const s of [-1, 1]) { const p = out(S, s * 2.2, 0, 0); h.box(0.12, 4.0, 0.12, p.x, 1.95, p.z, '#3a2c20', { dark: 0.4 }); const q = out(S, s * 2.75, 0, -1.5); h.wire(V(p.x, 3.8, p.z), V(q.x, 0, q.z), 0.02, '#8d8064', 0.016); } for (const y of [1.14, 3.7]) { const p = out(S, 0, y, 0); h.box(4.5, 0.07, 0.07, p.x, y, p.z, '#33261b', { yaw: S.yaw }); } }, [V(S.x, 2.2, S.z), 4.5, 3.2, 0.4, S.yaw]);
-    { const [x, z] = near(S, 0.35, 5.0), y = ground(x, z); put('Crate_Army_B', x, z, 0.3, { s: 1.0 }); put('Crate_Army_A', x, z, 0.2, { s: 1.0, y: 0.24 }); yard.box(0.2, 0.26, 0.4, x, y + 0.62, z, '#26282a', { yaw: S.yaw }); yard.box(0.09, 0.09, 0.16, x, y + 0.64, z - 0.26, '#111', { yaw: S.yaw }); for (const [a, b] of [[0.12, -0.08], [0.2, 0.18]]) yard.box(0.045, 0.32, 0.32, x + 0.06, y + 0.86 + a * 0.3, z + b, '#1b1c1d', { yaw: S.yaw, pitch: 0.78 }); }
+    { const [x, z] = near(S, 0.35, 5.0), y = ground(x, z); put('Crate_Army_B', x, z, 0.3, { s: 1.0 }); put('Crate_Army_A', x, z, 0.2, { s: 1.0, y: 0.24 }); const p = new THREE.Group(), film = solid(); p.position.set(x, y + 0.49, z); p.rotation.y = S.yaw + Math.PI / 2; R.add(p); const body = single(lib, 'Projector', film); body.scale.setScalar(1.15); p.add(body); this.reels = REELS.map(([n, at]) => { const r = single(lib, n, film); r.scale.setScalar(1.15); r.position.set(...at).multiplyScalar(1.15); p.add(r); return r; }); }
     put('Log_Bench_Long', -3.3, -5.4, 0.12, { s: 1.0 }); put('Log_Bench_Long', -1.7, -6.0, -0.1, { s: 0.9 }); put('Crate_Army_B', -4.6, -6.0, 0.5, { s: 1.1 });
 
     // --- records: a clerk's desk ----------------------------------------------------------------------------------------------------------
@@ -93,12 +94,12 @@ export class Camp {
 
     // --- settings: the field radio ----------------------------------------------------------------------------------------------------------
     // --- friends: a field telephone on a box, its case open, the wire running off towards the trench -------------------------------------------
-    { const G = PHONE, dark = '#5b554c', skin = NEW ? '#a3a883' : '#b98553', at = (u, n) => near(G, u, n); station('friends', (h) => {
-      const y0 = ground(G.x, G.z), y = y0 + 0.53, b = (w, hh, d, u, up, n, c, yaw = 0) => { const [x, z] = at(u, n); h.box(w, hh, d, x, y + up + hh / 2, z, c, { yaw: G.yaw + yaw }); }; h.put('Crate_Army_A', G.x, G.z, G.yaw - 0.05, { s: 1.05 }); h.put('Crate_Army_A', G.x, G.z, G.yaw + 0.04, { s: 1.02, y: 0.25 });
-      b(0.4, 0.17, 0.24, 0, 0, 0, skin); b(0.42, 0.025, 0.26, 0, 0.17, 0, dark); b(0.4, 0.2, 0.025, 0, 0.16, -0.14, skin); b(0.05, 0.05, 0.1, 0.235, 0.09, 0.02, dark); b(0.022, 0.12, 0.022, 0.29, 0.06, 0.05, '#8d877a'); for (const u of [-0.09, 0.09]) b(0.035, 0.05, 0.05, u, 0.195, 0.02, dark); b(0.3, 0.04, 0.05, 0, 0.245, 0.02, dark, 0.05); for (const u of [-0.14, 0.14]) b(0.075, 0.055, 0.08, u, 0.215, 0.02, dark, 0.05); b(0.13, 0.004, 0.09, -0.02, 0.05, 0.123, '#d9ccab');
+    { const G = PHONE, dark = '#3a352e', at = (u, n) => near(G, u, n); station('friends', (h) => {
+      h.put('Crate_Army_A', G.x, G.z, G.yaw - 0.05, { s: 1.05 }); h.put('Crate_Army_A', G.x, G.z, G.yaw + 0.04, { s: 1.02, y: 0.25 });
+      h.put('Telephone', ...at(0.02, 0.02), G.yaw, { s: 0.78, y: 0.52, foot: 0 }); h.put('Crate_Army_B', ...at(-0.98, -0.22), G.yaw + 0.16, { s: 1.05 }); h.put('Crate_Army_B', ...at(-0.98, -0.22), G.yaw + 0.1, { s: 1.02, y: 0.25 }); h.put('Switchboard', ...at(-0.98, -0.22), G.yaw + 0.14, { s: 0.72, y: 0.5, foot: 0 });
       for (let i = 0; i < 9; i++) { const u = -0.3 - i * 0.17, n = -0.06 - i * 0.1, [x, z] = at(u, n); h.box(0.21, 0.02, 0.02, x, ground(x, z) + 0.02, z, dark, { yaw: G.yaw - 0.53 }); }
     }, [V(G.x, 0.45, G.z), 0.95, 1.0, 0.75, G.yaw]); }
-    const G = SET; station('set', (h) => { h.put('Crate_Army_B', G.x, G.z, G.yaw, { s: 1.05 }); h.put('Crate_Army_B', G.x + 0.02, G.z, G.yaw - 0.06, { s: 1.02, y: 0.25 }); h.put('Crate_Army_A', G.x, G.z, G.yaw + 0.05, { s: 1.0, y: 0.5 }); h.put('Radio_Medium', ...near(G, -0.1, 0), G.yaw, { s: 2.6, y: 0.73, foot: 0 }); h.put('Cup_Small_Coffee', ...near(G, 0.42, 0.05), 1, { s: 1.2, y: 0.73, foot: 0 }); }, [V(G.x, 0.6, G.z), 1.35, 1.35, 0.7, G.yaw]);
+    const G = SET; station('set', (h) => { h.put('Crate_Army_B', G.x, G.z, G.yaw, { s: 1.05 }); h.put('Crate_Army_B', G.x + 0.02, G.z, G.yaw - 0.06, { s: 1.02, y: 0.25 }); h.put('Crate_Army_A', G.x, G.z, G.yaw + 0.05, { s: 1.0, y: 0.5 }); h.put('Radio_Set', ...near(G, -0.1, 0), G.yaw, { s: 0.78, y: 0.73, foot: 0 }); h.put('Cup_Small_Coffee', ...near(G, 0.42, 0.05), 1, { s: 1.2, y: 0.73, foot: 0 }); }, [V(G.x, 0.6, G.z), 1.35, 1.35, 0.7, G.yaw]);
 
     // --- crates: one stands ready, its lid on hinges at the back ------------------------------------------------------------------------------
     { const X = BOX, y = ground(X.x, X.z), at = (g) => { g.position.set(X.x, y, X.z); g.rotation.y = X.yaw; R.add(g); return g; }, plank = ['#6f5a34', '#665230', '#75603a'], wide = 1.2, deep = 0.72, high = 0.46, iron = '#2c2a26';
@@ -168,6 +169,7 @@ export class Camp {
   park(o) { if (this.guest) this.pad.remove(this.guest); this.guest = o; this.parked.visible = !o; if (o) this.pad.add(o); this.key.shadow.needsUpdate = true; }
   update(t, dt) {
     if (this.lid) { const to = this.opened ? 1 : 0, was = this.lift; this.lift += (to - was) * Math.min(1, dt * (to ? 3.2 : 5)); if (Math.abs(this.lift - was) > 0.0004) { this.lid.rotation.x = -this.lift * 1.95; this.key.shadow.needsUpdate = true; } }
+    if (this.reels) for (const r of this.reels) r.rotation.z -= dt * 2.6;
     this.t = t; AIR.time.value = t; const L = this.look; let f = 0; for (const [every, at] of this.lightning) { const k = ((t / every + at) % 1) * every; if (k < 0.5) f += Math.exp(-k * 9) + 0.6 * Math.exp(-Math.abs(k - 0.22) * 26); } AIR.flash.value = f; this.fill.intensity = L.fill[2] * (1 + f * 0.3);
     this.fire.intensity = 19 + Math.sin(t * 11) * 2.4 + Math.sin(t * 7.3 + 1) * 2.8; for (const { b, a, w, i } of this.beams) b.rotation.z = a + Math.sin(t * w + i * 2) * 0.55;
     for (const q of this.flyers) { const every = 46, k = ((t + 34) % every) / every, n = q.i; if (q.r) { q.g.position.set(mix(-70, 90, k) - n * 13, 13 + n * 2.4 + Math.sin(t * 0.7 + n) * 0.4, -46 - n * 9); q.g.rotation.set(-0.1, -Math.PI / 2, 0, 'YXZ'); q.r.rotation.y = t * 26; } else { const row = [[0, 0], [-15, -9], [-17, 10], [10, 14], [-34, 4]][n]; q.g.position.set(mix(120, -130, k) - row[0], 33 + n * 0.8, -98 + row[1]); q.g.rotation.set(0, Math.PI / 2, Math.sin(t * 0.5 + n) * 0.05, 'YXZ'); } }

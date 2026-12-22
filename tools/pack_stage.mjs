@@ -34,8 +34,11 @@ function pack(out, list) {
   }
   let H = JSON.stringify({ pal, pieces: head }); while (Buffer.byteLength(H) % 4) H += ' '; const n = Buffer.alloc(4); n.writeUInt32LE(Buffer.byteLength(H)); fs.mkdirSync(`${DIR}stage`, { recursive: true }); fs.writeFileSync(`${DIR}stage/${out}.bin`, Buffer.concat([n, Buffer.from(H), ...parts])); console.log(out, `${Math.round((off + H.length) / 1000)} kB`, `${head.reduce((s, p) => s + p.i / 3, 0)} triangles`, `${pal.length} colours`);
 }
+const raw = (...names) => Object.fromEntries(names.map((n) => [n, ['../../tools/works', n]]));      // tools/export_works.py
 const from = (file, ...names) => Object.fromEntries(names.map((n) => [n, [file, `P_${n}`]])), only = new Set(process.argv.slice(2)), PACKS = {
+  works: raw('Gun_Base', 'Gun_Barrel', 'Mast', 'Bridge_Posts', 'Bridge_Beam', 'Bridge_Rail', 'Bridge_Deck0', 'Bridge_Deck1', 'Bridge_Deck2', 'Bridge_Deck3', 'Planks', 'Planks_Open', 'Power', 'Drum', 'Dynamite', 'Clock_Bomb', 'Ammo_Stack', 'Rocket_Crate', 'Pier', 'Radio_Set'),
   lobby: {
+    ...raw('Radio_Set', 'Telephone', 'Switchboard', 'Projector', 'Reel_A', 'Reel_B'),
     ...from('camp', 'Ammo_Box_Explosives', 'Ammo_Box_Bullets_Open', 'Books_Pile', 'Camp_Jeep', 'Camp_Truck', 'Campfire_Cooker', 'Chair_Folding', 'Crate_Army_A', 'Crate_Army_B', 'Crate_Army_AK47_Open', 'Cup_Small_Coffee', 'Dog', 'Helmet_Us', 'Log_Bench_Long', 'Pot_Coffee_Full', 'Radio_Medium', 'Sandbag', 'Shovel', 'Axe', 'Spotlight_Base', 'Table_Wood', 'Bag'),
     ...from('scenery', 'Barrel_Empty', 'Cell_Tower_Basic', 'Grass_Clumb', 'Grass_Long', 'Lantern_Camp', 'Military_Tent', 'Military_Tower', 'Military_Truck_Apocalypse_Base', 'Rubble_Big_Apocalypse', 'Rubble_Concrete_Apocalypse_F', 'Tire_Pile', 'Tree_Bare', 'Tree_Dead', 'Tree_Dead_Broken', 'Tree_Dead_Torn_A', 'Stump_Torn', 'Trenches_Wire', 'Rocks_Small', 'Water_Tower_Western', 'Chimney_Big_Demaged', 'Lamp_Road'),
     ...from('arena', 'Generator', 'Barrier_Concrete', 'Sandbags_Straight', 'Planks_Stack', 'Military_Wall', 'Cargo_Simple'),
