@@ -10,7 +10,7 @@ import { onSea } from '../war/ride.js';
 import { THROWABLES } from '../combat.js';
 import { WarWorld } from '../war/world.js';
 import { Read, unpack, vec, clean } from './wire.js';
-import { GRAIN, HIGH, STUNTS, ACTS, STATES, LIFE, CLS } from './host.js';
+import { GRAIN, HIGH, TALK, STUNTS, ACTS, STATES, LIFE, CLS } from './host.js';
 
 // A window that joined somebody else's war. Nothing is decided here: the other computer says what happens, this one shows it a tenth of a
 // second later, so that everything between two messages can be drawn smoothly. Only your own soldier moves and shoots at once.
@@ -40,7 +40,7 @@ export class Visitor {
   /** `G`: { war, match, fleet, world, map, garage, hud, audio, fx, take, strip, buried, risen, mount, wear, ... } and what to show when: { begin, round, ready, lost }. */
   constructor(G, pipe) {
     Object.assign(this, G); this.pipe = pipe; this.W = { men: G.match.all, cars: [...G.fleet.list, ...G.fleet.chutes] }; this.buf = []; this.late = []; this.clock = null; this.life = -1; this.alive = false; this.n = 0; this.beat = 0; this.next = 0; this.kits = new Map(); this.bytes = 0; this.hush(); pipe.onclose = () => this.lost();
-    const take = (m) => { try { this.hear(m); } catch (e) { console.error('from the host', e); } }; if (pipe.listen) pipe.listen(take); else pipe.onmessage = take; pipe.send({ k: 'hi', name: G.name, wear: G.wears, map: `${ERA}/${MAP.id}`, ...(G.came?.squad >= 0 ? { t: G.came.team, q: G.came.squad } : {}) });
+    const take = (m) => { try { this.hear(m); } catch (e) { console.error('from the host', e); } }; if (pipe.listen) pipe.listen(take); else pipe.onmessage = take; pipe.send({ k: 'hi', ver: TALK, name: G.name, wear: G.wears, map: `${ERA}/${MAP.id}`, ...(G.came?.squad >= 0 ? { t: G.came.team, q: G.came.squad } : {}) });
   }
   /** Everything in here that would decide something does nothing from now on. */
   hush() {
@@ -63,7 +63,7 @@ export class Visitor {
     }
     if (m.k === 'life') { this.life = m.life; this.alive = true; const s = this.me; s.cls = m.cls; s.state = 'alive'; s.hp = 100; s.revived = false; s.ride = null; s.pos.set(...m.at); s.yaw = m.yaw; s.born = M.now; s.net = null; this.begin(m.name); return; }
     if (m.k === 'c') { for (const s of men) s.wear = null; for (const [i, w] of m.list) if (men[i]) men[i].wear = this.made(w); for (const s of men) this.dressed(s); return; } if (m.k === 'mis') { if (this.flown) Object.assign(this.flown, { net: m.id, life: m.life, boost: m.boost }); return; }
-    if (m.k === 'next') { this.pipe.onclose = null; if (CHOICES.some((c) => c.q === m.q)) this.follow(m.q); return; } if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'full') { this.pipe.onclose = null; this.lost('That war is full: eight people are in it already.'); }
+    if (m.k === 'next') { this.pipe.onclose = null; if (CHOICES.some((c) => c.q === m.q)) this.follow(m.q); return; } if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'old') { this.pipe.onclose = null; this.lost('One of you has an older version of the game. Reload the page on both computers.'); } if (m.k === 'full') { this.pipe.onclose = null; this.lost('That war is full: eight people are in it already.'); }
   }
   /** Messages for your screen and speakers. */
   post([kind, name, ...a]) {

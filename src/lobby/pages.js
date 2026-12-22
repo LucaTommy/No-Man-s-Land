@@ -3,6 +3,8 @@ import { levelOf, rankOf, total } from '../rank.js';
 import { GRADES, PAY, face, mine, orders as today } from '../honours.js';
 import { duty } from '../war/honour.js';
 import * as box from '../crates.js';
+import { code, online, place, show as spell, typed } from '../net/room.js';
+import { clean } from '../net/wire.js';
 import { BATTLES, PAYS, PLANNED, SLIDES } from './data.js';
 
 // What you read at each station. It lies exactly over the thing it belongs to (the camera moves so that it fits, see main.js), and it is ordinary
@@ -74,6 +76,16 @@ export const PAGES = {
     const tabs = pick('Era', [['old', '1944'], ['modern', 'Today'], ['all', 'All']], show, (k) => { show = k; draw(); }); root.append(h('div.garage', null, h('p', 'Climb in with E. Drag to turn it around.'), tabs, list), card); let was = null;
     return { root, sheet: null, open: () => { const e = chosen().era; if (was !== e) { was = show = e; [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', String(['old', 'modern', 'all'][i] === e))); id = null; } draw(); }, first: () => list.querySelector('[aria-pressed=true]') };
   },
+  // The field telephone: open your battle to friends, or go to theirs. The next page (war/main.js) finds the note left here and opens the door.
+  friends: (app) => {
+    const root = h('div.radio.call'), NAME = 'nml.name', name = Object.assign(h('input'), { id: 'call-name', maxLength: 16, autocomplete: 'off', spellcheck: false, placeholder: 'Player 1' }), ask = Object.assign(h('input.code'), { id: 'call-code', autocomplete: 'off', spellcheck: false, placeholder: 'ABCD EFGH' }), said = h('p.said'), big = h('b.code'), where = h('p'), link = Object.assign(h('input'), { id: 'call-link', readOnly: true }), copy = press(h('button.soft', 'Copy link'), async () => { try { await navigator.clipboard.writeText(link.value); copy.textContent = 'Copied'; } catch { link.focus(); link.select(); copy.textContent = 'Press Ctrl and C'; } setTimeout(() => { copy.textContent = 'Copy link'; }, 2500); }); let own = null;
+    try { name.value = clean(localStorage.getItem(NAME)); } catch { /* private window */ } name.oninput = () => { try { localStorage.setItem(NAME, clean(name.value)); } catch { /* private window */ } }; big.translate = false; link.onfocus = () => link.select(); said.setAttribute('role', 'status');
+    const pass = (what) => { try { sessionStorage.setItem('nml.next', JSON.stringify({ ...what, at: Date.now() })); return true; } catch { return false; } }, label = (of, t) => Object.assign(h('label', t), { htmlFor: of.id });
+    const mine = press(h('button.go', 'Open the battle'), () => { pass({ host: { code: own.c, key: own.key } }); app.deploy(); }), form = h('form', null, label(ask, 'The code your friend gave you'), h('div.line', null, ask, h('button.go', 'Join')), said);
+    form.onsubmit = (e) => { e.preventDefault(); const c = typed(ask.value); if (!c) { said.textContent = 'A code has eight letters and numbers. Please check it.'; ask.focus(); return; } pass({ guest: true, name: clean(name.value) }); app.leave(MAPS.find((m) => m.id === place(c)), `#${c}`); };
+    const open = () => { const m = chosen(); if (own?.id !== m.id) { const c = code(m.id); own = { id: m.id, c, key: code() + code() }; } big.textContent = spell(own.c); link.value = `${new URL(m.url, location.href).href}#${own.c}`; where.replaceChildren(h('span', `${m.name}, ${NAMES[m.era]}`), ' ', press(h('button.text', 'Change the map'), () => app.go('map'))); };
+    if (online) root.append(h('div.who', null, label(name, 'Your name'), name), h('section', null, h('h3', 'Invite friends'), h('p', 'Send them this code or the link. They can join as soon as you are in the battle.'), big, h('div.line', null, link, copy), where, h('div.do', null, mine)), h('section', null, h('h3', 'Join a friend'), form), h('p.small', 'Up to eight people in one war. The battle runs on the computer of whoever opened it, so that window has to stay open.')); else root.append(h('p', 'This browser cannot connect to other computers.')); open(); return { root, sheet: null, open, first: () => ask };
+  },
   set: (app) => { const root = h('div.radio'), box = h('div.dial'); const a = h('a', 'Credits'); a.href = 'credits.html'; root.append(box, h('p.credits', null, a)); let made = false; return { root, sheet: null, open: () => { if (!made) { made = true; box.append(app.settings()); } }, first: () => box.querySelector('[aria-selected=true]') }; },
 };
-export const STOPS = [['map', 'War room'], ['guns', 'Vehicles'], ['board', 'Missions'], ['crates', 'Crates'], ['records', 'Records'], ['news', 'News'], ['set', 'Settings']];
+export const STOPS = [['map', 'War room'], ['guns', 'Vehicles'], ['board', 'Missions'], ['friends', 'Friends'], ['crates', 'Crates'], ['records', 'Records'], ['news', 'News'], ['set', 'Settings']];

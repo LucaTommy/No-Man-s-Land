@@ -10,7 +10,7 @@ export const LOOKS = {
   modern: { sun: [-0.22, 0.05, -1], low: ['#7f97ab', 0.5], mid: ['#40566f', 0.48], high: ['#14202f', 0.55], glow: ['#b9cde0', 0.34], dense: 0.0155, fall: 0.04, near: 8, cloud: 0.8, soul: 0.72, key: ['#a9c4e4', 1.5], fill: ['#7d97b8', '#2f3238', 1.05], lamp: '#ffd9a6', rain: true },
 };
 // Where the stations stand. s: a flat surface the page is laid over { middle, normal, width, height }.
-const TABLE = { x: 3.95, z: 0.3, yaw: -0.32 }, BOARD = { x: -3.95, z: -0.5, yaw: 0.36 }, SCREEN = { x: -2.35, z: -8.8, yaw: 0.1 }, DESK = { x: 0.95, z: 0.35, yaw: -0.08 }, PAD = { x: 2.9, z: -10.2 }, SET = { x: -2.25, z: 1.75, yaw: 0.3 }, BOX = { x: 2.35, z: 2.15, yaw: -0.22 };
+const TABLE = { x: 3.95, z: 0.3, yaw: -0.32 }, BOARD = { x: -3.95, z: -0.5, yaw: 0.36 }, SCREEN = { x: -2.35, z: -8.8, yaw: 0.1 }, DESK = { x: 0.95, z: 0.35, yaw: -0.08 }, PAD = { x: 2.9, z: -10.2 }, SET = { x: -2.25, z: 1.75, yaw: 0.3 }, BOX = { x: 2.35, z: 2.15, yaw: -0.22 }, PHONE = { x: -0.82, z: 2.3, yaw: 0.16 };
 const face = (o, tilt = 0) => V(Math.sin(o.yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(o.yaw) * Math.cos(tilt)), out = (o, u, y, n) => V(o.x + Math.cos(o.yaw) * u + Math.sin(o.yaw) * n, y, o.z - Math.sin(o.yaw) * u + Math.cos(o.yaw) * n);
 const TOP = 0.72;                                                     // how far the plotting table leans back: 0 stands up, 1.57 lies flat
 export const STATIONS = {
@@ -20,6 +20,7 @@ export const STATIONS = {
   records: { s: { c: V(DESK.x, 0.9, DESK.z), n: face(DESK, 1.18), w: 1.28, h: 0.78 }, tip: V(DESK.x, 1.45, DESK.z) },
   guns: { eye: V(0.5, 2.05, -1.9), to: V(PAD.x, 1.25, PAD.z), tip: V(PAD.x, 3.3, PAD.z), pad: V(PAD.x, 0, PAD.z) },
   crates: { eye: V(BOX.x - 0.42, 2.0, BOX.z + 2.15), to: V(BOX.x + 0.02, 0.42, BOX.z), tip: V(BOX.x, 1.0, BOX.z) },
+  friends: { eye: V(PHONE.x + 0.36, 1.26, PHONE.z + 1.12), to: V(PHONE.x + 0.02, 0.68, PHONE.z), tip: V(PHONE.x, 1.12, PHONE.z) },
   set: { eye: V(SET.x + 0.67, 1.42, SET.z + 1.9), to: V(SET.x + 0.02, 0.86, SET.z), tip: V(SET.x, 1.45, SET.z) },
 };
 export const HOME = { eye: V(0, 2.3, 8.4), to: V(0.05, 2.12, -6) };
@@ -88,6 +89,12 @@ export class Camp {
     put('Chair_Folding', ...near(D, 0.25, -0.95), D.yaw, {}); put('Bag', ...near(D, 1.25, 0.1), 0.5, { s: 0.9 });
 
     // --- settings: the field radio ----------------------------------------------------------------------------------------------------------
+    // --- friends: a field telephone on a box, its case open, the wire running off towards the trench -------------------------------------------
+    { const G = PHONE, dark = '#5b554c', skin = NEW ? '#a3a883' : '#b98553', at = (u, n) => near(G, u, n); station('friends', (h) => {
+      const y0 = ground(G.x, G.z), y = y0 + 0.53, b = (w, hh, d, u, up, n, c, yaw = 0) => { const [x, z] = at(u, n); h.box(w, hh, d, x, y + up + hh / 2, z, c, { yaw: G.yaw + yaw }); }; h.put('Crate_Army_A', G.x, G.z, G.yaw - 0.05, { s: 1.05 }); h.put('Crate_Army_A', G.x, G.z, G.yaw + 0.04, { s: 1.02, y: 0.25 });
+      b(0.4, 0.17, 0.24, 0, 0, 0, skin); b(0.42, 0.025, 0.26, 0, 0.17, 0, dark); b(0.4, 0.2, 0.025, 0, 0.16, -0.14, skin); b(0.05, 0.05, 0.1, 0.235, 0.09, 0.02, dark); b(0.022, 0.12, 0.022, 0.29, 0.06, 0.05, '#8d877a'); for (const u of [-0.09, 0.09]) b(0.035, 0.05, 0.05, u, 0.195, 0.02, dark); b(0.3, 0.04, 0.05, 0, 0.245, 0.02, dark, 0.05); for (const u of [-0.14, 0.14]) b(0.075, 0.055, 0.08, u, 0.215, 0.02, dark, 0.05); b(0.13, 0.004, 0.09, -0.02, 0.05, 0.123, '#d9ccab');
+      for (let i = 0; i < 9; i++) { const u = -0.3 - i * 0.17, n = -0.06 - i * 0.1, [x, z] = at(u, n); h.box(0.21, 0.02, 0.02, x, ground(x, z) + 0.02, z, dark, { yaw: G.yaw - 0.53 }); }
+    }, [V(G.x, 0.45, G.z), 0.95, 1.0, 0.75, G.yaw]); }
     const G = SET; station('set', (h) => { h.put('Crate_Army_B', G.x, G.z, G.yaw, { s: 1.05 }); h.put('Crate_Army_B', G.x + 0.02, G.z, G.yaw - 0.06, { s: 1.02, y: 0.25 }); h.put('Crate_Army_A', G.x, G.z, G.yaw + 0.05, { s: 1.0, y: 0.5 }); h.put('Radio_Medium', ...near(G, -0.1, 0), G.yaw, { s: 2.6, y: 0.73, foot: 0 }); h.put('Cup_Small_Coffee', ...near(G, 0.42, 0.05), 1, { s: 1.2, y: 0.73, foot: 0 }); }, [V(G.x, 0.6, G.z), 1.35, 1.35, 0.7, G.yaw]);
 
     // --- crates: one stands ready, its lid on hinges at the back ------------------------------------------------------------------------------

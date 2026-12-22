@@ -46,6 +46,7 @@ export const V = [
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
 export const NEWS = [
+  ['22 Dec', 'Playing with friends', 'There is a telephone in the headquarters now, under Friends. Open a battle and send your code, or type the code of a friend. Up to eight people fight in one war, and everybody sees what the others wear from their crates.'],
   ['22 Dec', 'Crates', 'Every new level can bring a crate, and so do three days of finished orders. It holds three things and you choose one: paint for guns, tanks, planes and ships, signs, uniforms, parachutes and coloured smoke. There are 80, they only change how things look, and nothing is for sale.'],
   ['22 Dec', 'A mortar on a tank', 'One tank on each side carries a mortar: stand still, press H and click where the bomb should land. Tanks throw flares with V, rockets no longer fly over a tank, and a tank that repairs itself cannot shoot.'],
   ['22 Dec', 'Orders of the day and medals', 'Three orders wait on the notice board every day, one of them for a certain battle. And there are 18 medals to earn, in bronze, silver and gold. The letter brings them in a case, and your service record keeps them.'],

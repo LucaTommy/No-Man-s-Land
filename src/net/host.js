@@ -10,6 +10,7 @@ import { Write, pack, xyz, dir, clean } from './wire.js';
 // The computer where the war really happens. It plays everybody who joined through `Guest` (war/people.js) with the keys they send, and
 // tells each of them what is going on: a snapshot of the whole war twenty times a second, and everything that happens once, in order.
 
+export const TALK = 2;                                          // goes up when messages change: two different versions of the game cannot play together
 export const HIGH = 60;                                         // how finely the height of a missile travels: up to 540 m
 export const RATE = 1 / 20, SHELLS = 40, GRAIN = 32000 / HX, STUNTS = ['', 'roll', 'slide', 'rise', 'drop', 'vault', 'revive'], ACTS = ['', 'reload', 'throw', 'melee'], STATES = ['gone', 'ready', 'wreck', 'fall'], LIFE = ['dead', 'down', 'alive'], CLS = ['assault', 'medic', 'support', 'scout'];
 export const SEATS = 8;                                         // people in one war, you included
@@ -55,7 +56,7 @@ export class Host {
   /** Everybody goes to another map: the same address as ours, and they find us there again. */
   move(to) { for (const q of this.all) { q.pipe.onclose = null; q.pipe.send({ k: 'next', q: to }); } }
   hear(q, m) {
-    if (m.k === 'hi') { if (q.g) return; if (m.map && m.map !== `${ERA}/${MAP.id}` && HERE >= 0) { q.pipe.send({ k: 'next', q: CHOICES[HERE].q }); return; } if (this.all.length >= SEATS - 1) { q.pipe.send({ k: 'full' }); return; } const me = this.war.s, { match } = this; q.name = this.free(clean(m.name)); q.wear = this.made(m.wear); const back = [0, 1].includes(m.t) && match.squads[m.t][m.q]; this.enlist(q, back ? m.t : me ? me.team : Math.random() < 0.5 ? 0 : 1, back ? m.q : me ? me.squad.i : 0, true); this.war.hud.note(`${q.name} has joined`, g_in(me, q), 4); this.changed?.(); return; }
+    if (m.k === 'hi') { if (q.g) return; if (m.ver !== TALK) { q.pipe.send({ k: 'old' }); return; } if (m.map && m.map !== `${ERA}/${MAP.id}` && HERE >= 0) { q.pipe.send({ k: 'next', q: CHOICES[HERE].q }); return; } if (this.all.length >= SEATS - 1) { q.pipe.send({ k: 'full' }); return; } const me = this.war.s, { match } = this; q.name = this.free(clean(m.name)); q.wear = this.made(m.wear); const back = [0, 1].includes(m.t) && match.squads[m.t][m.q]; this.enlist(q, back ? m.t : me ? me.team : Math.random() < 0.5 ? 0 : 1, back ? m.q : me ? me.squad.i : 0, true); this.war.hud.note(`${q.name} has joined`, g_in(me, q), 4); this.changed?.(); return; }
     const g = q.g; if (!g) return; const { war, match } = this, s = g.s;
     if (m.k === 'i') { if (m.n <= q.seq) return; q.seq = m.n; q.net = m; const I = g.input; I.keys = new Set(m.keys); I.fire = !!m.fire; I.aim = !!m.aim; I.pulse = !!m.auto; g.aspect = m.asp; return; }
     if (m.k === 'p') { const I = g.input; for (const c of m.keys) I.press(c); if (m.tap) { I.tap = true; I.button = m.button; } if (m.slot >= 0) I.slot = m.slot; return; }

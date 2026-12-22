@@ -7,7 +7,12 @@ const DOOR = import.meta.env?.VITE_DOOR || 'wss://no-mans-land-door.tommi-ink.wo
 /** Is there a meeting point? Without one the game does not offer to invite anybody. */
 export const online = !!DOOR && !!globalThis.RTCPeerConnection;
 const draw = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((v) => LETTERS[v % LETTERS.length]).join('');
-export const code = () => draw(8);
+/** Eight letters. The last one also says on which battlefield it began, so that whoever types it goes to the right place at once. */
+const PLACES = ['old-town', 'cape-anvil', 'fjord', 'port-meridian', 'amber-coast', 'dustline'];
+export const code = (id) => { const i = PLACES.indexOf(id); return i < 0 ? draw(8) : draw(7) + LETTERS[i * 5 + Math.floor(Math.random() * 5)]; };
+export const place = (c) => PLACES[Math.floor(LETTERS.indexOf(c[7]) / 5)] || PLACES[0];
+/** How people read it, and what they type or paste: the code or the whole link. */
+export const show = (c) => `${c.slice(0, 4)} ${c.slice(4)}`, typed = (t) => legal(String(t).split('#').pop().toUpperCase().replace(/[^A-Z0-9]/g, ''));
 export const legal = (c) => (/^[A-Z2-9]{8}$/.test(c || '') ? c : '');
 
 /** Resolves when we are in the room. `mine`: you are the host, and come back by yourself when the connection is lost. `key` says it is you who comes back. */

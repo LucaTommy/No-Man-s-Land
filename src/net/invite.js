@@ -1,5 +1,6 @@
 import { host, join } from './rtc.js';
-import { room, online, code, legal } from './room.js';
+import { room, online, code, legal, show } from './room.js';
+import { MAP } from '../war/maps/index.js';
 import { clean } from './wire.js';
 
 // What you see of playing together: the box with the link, and the question for a name.
@@ -21,7 +22,7 @@ export class Invite {
   show() { this.box.hidden = false; this.who(); this.open(); }
   async open() {
     if (this.door || this.busy) return; this.busy = true; const say = (t) => ($('#invite-say').textContent = t); say('Making a link'); $('#copy').disabled = true;
-    try { const c = (this.code ||= code()); this.key ||= code() + code(); this.door = await room(c, true, this.key); host(this.door, this.come); $('#link').value = `${location.origin}${location.pathname}${location.search}#${c}`; $('#copy').disabled = false; say(/^(localhost|127\.)/.test(location.hostname) ? 'This copy of the game runs on your laptop, so the link only works here.' : 'Send it to your friends. Keep this window open: the war runs on your computer.'); } catch (e) { this.code = null; say(`${e.message}. Check your internet connection and try again.`); } this.busy = false;
+    try { const c = (this.code ||= code(MAP.id)); this.key ||= code() + code(); this.door = await room(c, true, this.key); host(this.door, this.come); $('#link').value = `${location.origin}${location.pathname}${location.search}#${c}`; $('#invite-code').textContent = show(c); $('#copy').disabled = false; say(/^(localhost|127\.)/.test(location.hostname) ? 'This copy of the game runs on your laptop, so the link only works here.' : 'Send it to your friends. Keep this window open: the war runs on your computer.'); } catch (e) { this.code = null; say(`${e.message}. Check your internet connection and try again.`); } this.busy = false;
   }
   hide() { this.box.hidden = true; }
   async copy() { const l = $('#link'), b = $('#copy'); try { await navigator.clipboard.writeText(l.value); b.textContent = 'Copied'; } catch { l.focus(); l.select(); b.textContent = 'Press Ctrl and C'; } setTimeout(() => (b.textContent = 'Copy link'), 2500); }
@@ -30,7 +31,7 @@ export class Invite {
 
 /** Somebody opened a link: asks for a name, then knocks until there is an answer. `name`: they were in this war already and follow it to another map. */
 export async function enter(c, status, name = null) {
-  if (name !== null && online) { status.textContent = 'Waiting for your friend to open the next map'; const pipe = await join(() => room(c), 'host', 45); if (pipe) { status.textContent = 'Joining'; return { pipe, name }; } }
+  if (name !== null && online) { status.textContent = 'Waiting for your friend to open the battle'; const pipe = await join(() => room(c), 'host', 45); if (pipe) { status.textContent = 'Joining'; return { pipe, name }; } }
   const form = $('#hello'), field = $('#your-name'), go = $('#enter'); field.value = load(); form.hidden = false; status.textContent = 'You are invited to a war.'; field.focus();
   for (;;) {
     await new Promise((r) => { form.onsubmit = (e) => { e.preventDefault(); r(); }; }); const name = clean(field.value); save(name); go.disabled = true; status.textContent = 'Looking for your friend';
