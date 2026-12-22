@@ -86,20 +86,24 @@ for s in (-1, 1):
     P = 'B' if s < 0 else 'D'; X = s * 640
     house(P, X + s * 34, 24, 'Military_Headquarters', 0, solid=[20, 10, 12]); house(P, X + s * 38, 96, 'Military_Barracks', 0, solid=[10.5, 4.6, 13.6]); piece(P, X + s * 64, 60, 'Scifi_Helipad', 0, hp=40); house(P, X - s * 40, 26, 'Military_Tower', 0, solid=[5, 9, 5]); house(P, X - s * 40, 98, 'Military_Tower', 0, solid=[5, 9, 5]); house(P, X + s * 78, 22, 'Cell_Tower_Triangle', 0, solid=[4, 26, 4])
     for i in range(7): piece(P, X + (i - 3) * 2.9, 112, ('Cargo_Shipping_Blue', 'Cargo_Shipping_orange', 'Cargo_Shipping_white', 'Cargo_Shipping_red')[i % 4], 0, solid=[2.4, 2.5, 6], hp=4)
-# Rock ridges between the places, the same on both sides, and mesas in the corners.
+# The canyons: massifs of red rock, [x, z, x, z, radius, height]. Every road that meets one cuts a canyon through it. The two halves of the map match.
+mesas = []
 for s in (-1, 1):
-    for x, z, k, y in ((180, -230, 1.2, .3), (214, -262, .9, 1.7), (232, -20, .8, 2.2), (450, 160, 1.15, .9), (478, 196, .8, 2.6), (180, 400, 1.1, 1.4), (560, -330, 1.6, .4), (690, -420, 1.8, 2), (640, 430, 1.7, 1.2), (520, 500, 1.2, 2.6), (420, -440, 1.1, 3)):
-        house('C', s * x, z, 'Mountain_Desert', y * s, s=k, y=-1.2, solid=[34 * k, 27 * k, 34 * k])
+    mesas += [[s * a, b, s * c, d, r, h] for a, b, c, d, r, h in (
+        (450, -215, 180, -250, 88, 32), (400, -20, 440, 10, 44, 26), (150, -10, 200, -20, 38, 24), (480, 170, 390, 205, 82, 32), (258, 190, 236, 250, 48, 28),
+        (560, -430, 250, -470, 84, 42), (200, 400, 60, 392, 58, 30), (560, 420, 470, 500, 100, 42), (120, 236, 80, 246, 34, 24), (590, -190, 620, -260, 66, 34), (560, 250, 600, 300, 44, 30), (470, 300, 440, 390, 40, 28))]
+mesas.append([-14, -185, 0, -240, 64, 30])
+arches = 9      # natural bridges, where the walls of a canyon stand closest
 
 M = {
     'id': 'dustline', 'name': 'Dustline', 'size': [1536, 1152], 'modern': True,
     'desert': {
-        'inland': True, 'runway': RUN, 'pads': [[0, 100, 150, 14], [42, 46, 14, 14], [330, -120, 50, 44], [-640, 60, 44, 40], [640, 60, 44, 40], [-40, -362, 30, 24]], 'plaza': [[-330, -130, 16]],
+        'inland': True, 'canyon': {'mesas': mesas, 'rim': [52, 46], 'arches': arches}, 'runway': RUN, 'pads': [[0, 100, 150, 14], [42, 46, 14, 14], [330, -120, 50, 44], [-640, 60, 44, 40], [640, 60, 44, 40], [-40, -362, 30, 24]], 'plaza': [[-330, -130, 16]],
         'oil': [[360, -158, 30], [288, -154, 20], [304, -84, 18], [440, -190, 22], [330, 330, 40]], 'oasis': [], 'pumps': pumps, 'wells': [[446, -240]], 'flares': flares,
         'flats': [[-210, 20, 210, 172], [270, -190, 400, -60]], 'dunes': [[-520, 330, 150, 130, 5], [520, 330, 150, 130, 5], [0, 420, 240, 70, 4], [-230, -260, 130, 80, 3], [230, -260, 130, 80, 3], [0, 230, 180, 40, 3]],
     },
     'hulks': [],
-    'mood': {'label': 'Steppe noon', 'az': 200, 'el': 58, 'sun': ['#fff1d4', 6.2], 'sky': ['#8dbcf0', 1.9], 'ground': '#a88d62', 'env': ['#78aee4', '#f4e2c0', 0.75], 'fog': ['#cfc4a8', 0.01, 2.6, 0.75], 'dust': 0.6, 'dustCol': '#f4dfb8', 'cloud': 0.18, 'wind': [1.8, 0.7], 'sat': 1.04, 'con': 1.08, 'vig': 0.3, 'lift': '#dbe6fa', 'gain': '#fff6e4', 'smoke': 0.9, 'rim': 0.4, 'sky2': ['#3a7ccc', '#e6dcc0', 0, 0.4], 'lamps': 0},
+    'mood': {'label': 'Red noon', 'az': 200, 'el': 58, 'sun': ['#fff1d4', 6.2], 'sky': ['#8dbcf0', 1.9], 'ground': '#a8683f', 'env': ['#6ea6e4', '#f0b98c', 0.75], 'fog': ['#d9b698', 0.01, 2.6, 0.75], 'dust': 0.6, 'dustCol': '#f4dfb8', 'cloud': 0.18, 'wind': [1.8, 0.7], 'sat': 1.04, 'con': 1.08, 'vig': 0.3, 'lift': '#dbe6fa', 'gain': '#fff6e4', 'smoke': 0.9, 'rim': 0.4, 'sky2': ['#3a7ccc', '#e6dcc0', 0, 0.4], 'lamps': 0},
     'moods': {
         'shamal': {'label': 'Dust storm', 'az': 240, 'el': 48, 'sun': ['#f0c08a', 2.6], 'sky': ['#cda87a', 2.0], 'ground': '#97744c', 'env': ['#ab8a60', '#dcb888', 0.5], 'fog': ['#b8946a', 0.075, 4.2, 1.35], 'dust': 1, 'dustCol': '#f0c898', 'cloud': 0.35, 'wind': [4.2, 1.1], 'sat': 0.88, 'con': 1.0, 'vig': 0.46, 'lift': '#e4caa8', 'gain': '#fbe8cc', 'smoke': 0.85, 'rim': 0.7, 'sky2': ['#806040', '#d0a470', 0, 1.6], 'lamps': 0.6, 'sand': 1},
         'amber': {'label': 'Red evening', 'az': 286, 'el': 17, 'sun': ['#ff8848', 6.2], 'sky': ['#7f88c4', 1.5], 'ground': '#94614a', 'env': ['#5f70aa', '#ff9464', 0.7], 'fog': ['#d88460', 0.018, 2.0, 0.9], 'dust': 0.8, 'dustCol': '#ffa87a', 'cloud': 0.3, 'wind': [0.9, 0.3], 'sat': 1.1, 'con': 1.08, 'vig': 0.42, 'lift': '#cfd4f6', 'gain': '#ffe6d0', 'smoke': 0.85, 'rim': 0.7, 'sky2': ['#30386e', '#ff7c4a', 0.1, 0.8], 'lamps': 0.7},
@@ -113,7 +117,7 @@ M = {
     'rise': [[-40, -390, 170, 120, 7], [-200, -245, 70, 50, 5], [200, -245, 70, 50, 5], [-465, 180, 60, 60, 5], [465, 180, 60, 60, 5]],
     'stage': {'x': 0, 'z': 60, 'a': 0}, 'places': places, 'bases': bases,
     'fleet': [['vickers_0', 'vickers_0', 'btr82', 'btr82', 'bastion_0', 'ranger_0', 'ranger_0'], ['vickers_1', 'vickers_1', 'bradley', 'bradley', 'bastion_1', 'ranger_1', 'ranger_1']],
-    'squadron': [['su30', 'wraith', 'ka52'], ['viper', 'warthog', 'blackhawk']], 'harbours': [[], []],
+    'squadron': [['su30', 'wraith', 'ka52', 'ac130_0'], ['viper', 'warthog', 'blackhawk', 'ac130_1']], 'harbours': [[], []],
     'roads': roads, 'cobbles': [], 'squares': [], 'river': [[-1700, 1400, 3], [-1720, 1420, 3]],
     'trenches': [[[-96, -312], [-70, -304], [-40, -310], [-10, -304], [16, -312]], [[-60, 186], [-30, 180], [0, 186], [34, 180], [64, 186]], [[-262, 296], [-256, 320], [-262, 346], [-256, 368]], [[262, 296], [256, 320], [262, 346], [256, 368]], [[-250, -170], [-244, -146], [-250, -124]], [[250, -170], [244, -146], [250, -124]]],
     'waste': [[0, 130, 130, 30, 26], [330, -120, 56, 46, 16], [330, 330, 56, 46, 26], [-330, 330, 50, 44, 16], [-40, -330, 60, 40, 22], [-150, -20, 60, 40, 14], [150, -20, 60, 40, 14]],

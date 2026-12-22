@@ -6,6 +6,7 @@ import { U, HEAD, share, worldPos } from '../look.js';
 import { SWELL_GLSL, calm } from './waves.js';
 import { FLOES, GROUND } from './winter.js';
 import { SAND, SHALLOW } from './desert.js';
+import { CANYON, SLICE, cut, rock } from './canyon.js';
 
 // The ground of the war map: hills, a river, trenches and craters. Heights are kept every half metre. A block
 // of ground that nothing ever dug into is drawn with one point every two metres; blocks with a trench or a crater get them all.
@@ -69,6 +70,7 @@ export class Land {
   }
   /** Blows a bowl into the ground, deeper where there already is one. Nothing solid that stands on it loses its footing. */
   dig(x, z, r, depth, solids) {
+    if (depth < 0) { this.each(x, z, r, (k, px, pz, d) => { const top = Math.max(this.h[k], this.h0[k] + 1.5 * (0.85 + 0.3 * hash(px, pz))), q = 1 - (d / r) ** 2; this.h[k] = Math.min(top, this.h[k] - depth * q * q); }); return null; }      // the other way round: snow heaped on top
     const L = r * 1.75, near = solids?.near(x, z, L + 0.6).filter((b) => !b.soft) || [], turn = hash(x, z) * 6.28, touched = [], h = this.h; let low = 0;
     const firm = (px, pz) => { let d = 9; for (const b of near) { const rx = px - b.x, rz = pz - b.z; d = Math.min(d, Math.hypot(Math.max(0, Math.abs(rx * b.c - rz * b.s) - b.hw), Math.max(0, Math.abs(rx * b.s + rz * b.c) - b.hd)) - 0.1); } return smooth(d / 0.8); };
     this.each(x, z, L, (k, px, pz, d) => {
@@ -100,7 +102,7 @@ export class Land {
   build(k) {
     const bi = k % BX, bj = (k / BX) | 0, fine = !!this.fine[k], st = fine ? 1 : G, n = T / st + 1, i0 = bi * T, j0 = bj * T; let b = this.blocks.get(k); if (b && b.fine !== fine) { this.drop(k); b = null; }
     if (b) b.touched = true; else {
-      const g = new THREE.BufferGeometry(), at = (s) => new THREE.BufferAttribute(new Float32Array(n * n * s), s); g.setAttribute('position', at(3)); g.setAttribute('normal', at(3)); g.setAttribute('dug', at(2)); g.setIndex(this.index[fine ? 1 : 0]);
+      const g = new THREE.BufferGeometry(), at = (s) => new THREE.BufferAttribute(new Float32Array(n * n * s), s); g.setAttribute('position', at(3)); g.setAttribute('normal', at(3)); g.setAttribute('dug', at(2)); if (CANYON) g.setAttribute('rise', at(1)); g.setIndex(this.index[fine ? 1 : 0]);
       const m = new THREE.Mesh(g, this.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; this.scene.add(m); this.blocks.set(k, (b = { m, g, fine, touched: fine && !this.fine0?.[k] }));
     }
     const P = b.g.attributes.position, N = b.g.attributes.normal, D = b.g.attributes.dug, h = this.h; let lo = 1e9, hi = -1e9;
@@ -108,9 +110,9 @@ export class Land {
       const I = i0 + i * st, J = j0 + j * st, q = J * NX + I, o = j * n + i, y = h[q]; lo = Math.min(lo, y); hi = Math.max(hi, y); P.array[o * 3] = I * C - HX; P.array[o * 3 + 1] = y; P.array[o * 3 + 2] = J * C - HZ;
       // Gentle slopes are shaded from far apart points, so both kinds of block look the same; edges of holes from close ones.
       const e = this.cut[q] || this.dirt[q] > 8 ? 1 : G, l = Math.max(0, I - e), r = Math.min(NX - 1, I + e), u = Math.max(0, J - e), d = Math.min(NZ - 1, J + e), x = (h[J * NX + l] - h[J * NX + r]) / ((r - l) * C), z = (h[u * NX + I] - h[d * NX + I]) / ((d - u) * C), s = 1 / Math.hypot(x, 1, z);
-      N.array[o * 3] = x * s; N.array[o * 3 + 1] = s; N.array[o * 3 + 2] = z * s; D.array[o * 2] = Math.max(this.dirt[q], this.cut[q]) / 255; D.array[o * 2 + 1] = this.soot[q] / 255;
+      N.array[o * 3] = x * s; N.array[o * 3 + 1] = s; N.array[o * 3 + 2] = z * s; D.array[o * 2] = Math.max(this.dirt[q], this.cut[q]) / 255; D.array[o * 2 + 1] = this.soot[q] / 255; if (MAP.slides && this.h0) { const up = y - this.h0[q]; if (up > 0.35) D.array[o * 2 + 1] = -Math.min(1, up); } if (CANYON) { const up = rock(I * C - HX, J * C - HZ); b.g.attributes.rise.array[o] = up; if (up > 6) b.m.castShadow = true; }
     }
-    P.needsUpdate = N.needsUpdate = D.needsUpdate = true; b.g.boundingSphere = new THREE.Sphere(V((bi + 0.5) * BLOCK - HX, (lo + hi) / 2, (bj + 0.5) * BLOCK - HZ), Math.hypot(BLOCK * 0.7072, (hi - lo) / 2) + 0.5); b.m.material = hi < WATER - 2 ? this.deep : this.mat; return b;
+    if (CANYON) b.g.attributes.rise.needsUpdate = true; P.needsUpdate = N.needsUpdate = D.needsUpdate = true; b.g.boundingSphere = new THREE.Sphere(V((bi + 0.5) * BLOCK - HX, (lo + hi) / 2, (bj + 0.5) * BLOCK - HZ), Math.hypot(BLOCK * 0.7072, (hi - lo) / 2) + 0.5); b.m.material = hi < WATER - 2 ? this.deep : this.mat; return b;
   }
   drop(k) { const b = this.blocks.get(k); if (!b) return; this.scene.remove(b.m); b.g.setIndex(null); b.g.dispose(); this.blocks.delete(k); }
   /** All of the ground is always there: a block is small, and the graphics card skips what is off the screen. What is missing after a dig is made again, what is close to `p` first. */
@@ -128,7 +130,7 @@ export class Land {
 /** Grass, roads, cobbles, ploughed fields, mud and blown-up earth, all from one small picture of the map and the shared noise. */
 function warGround(mat, splat) {
   mat.onBeforeCompile = (s) => {
-    share(s, { splatT: { value: splat }, glow: U.glow, ...(MAP.snow ? { snowT: U.snowT, falling: U.snow } : {}) }); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dug; varying vec2 vDug; varying vec3 vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDug=dug; vUp=normal;');
+    share(s, { splatT: { value: splat }, glow: U.glow, ...(MAP.snow ? { snowT: U.snowT, falling: U.snow } : {}) }); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dug; varying vec2 vDug; varying vec3 vUp;' + (CANYON ? SLICE : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvDug=dug; vUp=normal;' + (CANYON ? ' transformed.y-=slice(position);' : '')); if (CANYON) s.uniforms.cutA = cut;;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 wPos, vUp; varying vec2 vDug; ${HEAD} uniform float glow; uniform sampler2D splatT${MAP.snow ? ', snowT; uniform float falling' : ''}; float pud, damp, open, snowy=0., tread=0., ripple=0., slick=0.; vec2 groove=vec2(0.);`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -150,6 +152,7 @@ ${MAP.city ? `{ float lot=smoothstep(.25,.55,sp.g), walk=smoothstep(.8,.95,sp.g)
           cc=mix(cc,vec3(.16,.14,.12)*(.5+.6*n3.r+.4*n2.b),mud*.85); c=cc; rut=0.; }` : ''}
         c=mix(c,dirt*.9,smoothstep(.45,.95,wl.g+(n2.r-.5)*.5)*.7);
 ${MAP.snow ? GROUND : SAND}
+${MAP.slides ? '        c=mix(c,vec3(.6,.65,.73)*(.8+.3*n2.r),smoothstep(.02,.4,-vDug.y));' : ''}
         open=0.; if(vDug.x+vDug.y>.004){                                                                           // dug out or blown open: raw earth and soot
           float rag=(n3.r-.5)*.5+(n2.b-.5)*.35; open=smoothstep(.36,.5,vDug.x+rag*vDug.x); float lip=smoothstep(.16,.4,vDug.x+rag*vDug.x)*(1.-open); vec4 n4=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*1.1)*.5+texture2D(noiseT,vec2(gp.x*.6-gp.y*.8,gp.x*.8+gp.y*.6)*.43)*.5;
           vec3 earth=mix(vec3(.205,.14,.085),vec3(.12,.084,.056),smoothstep(.25,.75,n2.g))*(.55+.5*n3.g+.5*n4.r); earth=mix(earth,vec3(.3,.27,.235)*(.7+.5*n4.g),smoothstep(.64,.72,n4.b)*.6); ${MAP.snow ? 'float fresh=smoothstep(.6,.95,tread); open*=mix(.22+.5*smoothstep(.5,.7,n2.b),1.,fresh);' : MAP.desert ? 'earth=earth*1.55+vec3(.05,.025,.005);' : ''} c=mix(c,earth,open); c*=1.-.35*lip;

@@ -80,9 +80,18 @@ Object.assign(ARMS, {
 Object.assign(RACKS, {
   gbu: { id: 'bomb', name: 'Bombs', bomb: true, big: true, us: true, n: 2, gap: 0.7, load: 18, fall: 15, r: 10.5, power: 340, steel: 4.4 },
   carpet: { id: 'bomb', name: 'Bunker busters', bomb: true, big: 2.6, steer: 26, us: true, n: 6, gap: 0.34, load: 20, fall: 19, r: 15, power: 540, steel: 4.4 },
+  none: { id: 'none', n: 0, gap: 1, load: 999 },
+  // The Ka-52's: they ride a beam to wherever you point, all the way, so they go round corners and no flare fools them.
+  vikhr: { id: 'vikhr', name: 'Beam missiles', beam: true, n: 6, gap: 1.1, load: 20, speed: 78, range: 620, rocket: true, seek: true, agile: 4, dmg: 520, air: 420, blast: [4.6, 180], steel: 1.2, crater: 'rocket', heavy: true, flash: 1.5 },
   pike: { id: 'pike', name: 'Guided missiles', n: 6, gap: 1, load: 22, speed: 95, rocket: true, seek: true, agile: 2.8, dmg: 480, air: 420, blast: [4.4, 170], crater: 'rocket', heavy: true, flash: 1.4 },
 });
 ARMS.rpg7 = { id: 'lnch_rpg7', name: 'Rocket Tube R7', rocket: true, cls: 'Rocket', speed: 82, dmg: 460, near: 3, blast: [4, 160], crater: 'rocket', heavy: true, flash: 1.7 };
 /** The homing launcher. lock: seconds it has to look at a vehicle before it follows it; range: from how far. Flares and smoke fool it. */
 ARMS.stinger = { id: 'lnch_fim92_stinger', name: 'Homing Launcher', rocket: true, seek: true, lock: 0.9, range: 260, agile: 2.5, cls: 'Rocket', speed: 92, dmg: 340, air: 420, blast: [3.6, 140], crater: 'rocket', heavy: true, flash: 1.7 };
 export const ROCKET = MODERN ? [ARMS.rpg7, ARMS.rpg7] : [ARMS.panzerfaust, ARMS.bazooka];
+// The three guns in the side of the AC-130, light, medium and heavy. They load by themselves and never run out while she is there.
+Object.assign(ARMS, {
+  ac130_25: { ...ARMS.ac30, id: 'ac130_25', name: '25 mm cannon', rpm: 420, mag: 60, carry: Infinity, load: 3.5, speed: 420, reach: 400, spread: 0.55, dmg: 60, blast: [2.2, 60], kick: 0.12, flash: 1.8 },
+  ac130_40: { ...ARMS.ac30, id: 'ac130_40', name: '40 mm cannon', rpm: 110, mag: 8, carry: Infinity, load: 4, speed: 340, reach: 400, spread: 0.3, dmg: 200, blast: [4.8, 170], steel: 1.2, kick: 0.5, flash: 2.6 },
+  ac130_105: { ...ARMS.ac30, id: 'ac130_105', name: '105 mm howitzer', mode: 'semi', rpm: 60, mag: 1, carry: Infinity, load: 6.5, speed: 260, reach: 400, spread: 0.12, dmg: 950, blast: [10.5, 420], steel: 2.6, crater: 'shell', kick: 1.4, flash: 6 },
+});

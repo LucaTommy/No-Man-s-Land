@@ -13,6 +13,7 @@ import { Beacon, coat, topping, twin } from './winter.js';
 import { Desert, bodies, cover as sandCover, dressDesert, dunes, grounded } from './desert.js';
 import { Land, floors, river, sea, noise, hash, seeded, HX, HZ, WATER, GRID } from './land.js';
 import { WarSolids, Field } from './field.js';
+import { CANYON, arches, core, heap } from './canyon.js';
 
 // Builds a battlefield from its map file. Everything is worked out from those lists with fixed random numbers, so the map is the
 // same for everybody, every time. x runs east, z runs south, in metres from the middle.
@@ -176,6 +177,7 @@ export class WarMap {
       for (let k = 0; k < best.length; k++) if (best[k] < 99 && D[k] > 4) M[k] = lerp(to[k], M[k], smooth((best[k] - r.w) / 8));
       for (let i = 1; i < r.c.length; i++) for (let j = 1; j < this.course.length; j++) { const [ax, az] = r.c[i - 1], [bx, bz] = r.c[i], [cx, cz] = this.course[j - 1], [dx, dz] = this.course[j], q = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx); if (Math.abs(q) < 1e-6) continue; const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / q, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / q; if (t >= 0 && t < 1 && u >= 0 && u < 1) this.bridges.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(-(bz - az), bx - ax), w: r.w + 0.9, l: this.course[j][2] + 5 }); }
     }
+    if (CANYON) { const near_ = new Float32Array(MX * MZ).fill(99); for (const r of this.roads) near(r.c, r.w + 60, (k, d) => { near_[k] = Math.min(near_[k], d - r.w); }); heap(M, near_); }
     this.land.raise(M); this.land.flat = this.land.h; this.wild = wild;
   }
   /** Distance to the river bank; below 0 is in the water. */
@@ -252,7 +254,7 @@ export class WarMap {
       const c = Math.cos(b.yaw), s = Math.sin(b.yaw), box = (u, v, w, h, d, y, col, solid) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const n = g.attributes.position.count, a = new Uint8Array(n * 3), f = new Float32Array(n).fill(1.4), x = b.x + u * c + v * s, z = b.z - u * s + v * c; for (let i = 0; i < n; i++) a.set(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); g.setAttribute('foot', new THREE.BufferAttribute(f, 1)); g.applyMatrix4(new THREE.Matrix4().compose(V(x, y + h / 2, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), b.yaw), V(1, 1, 1))); this.geo.push(g); if (solid) this.solids.put(x, z, w, d, y + h - b.y, b.yaw, b.y, 'house'); };
       const L = b.l + 2; box(0, 0, L * 2, 0.12, b.w * 2 + 0.5, b.y - 0.07, [78, 70, 60]); for (const e of [-1, 1]) { box(0, e * (b.w + 0.4), L * 2 + 0.5, 3.4, 0.5, b.y - 3.4, [80, 73, 64]); for (let i = -3; i <= 3; i++) box((i * L) / 3.2, e * (b.w + 0.4), L / 3.6, 0.95, 0.46, b.y - 0.05, i % 2 ? [100, 92, 80] : [88, 80, 70], true); for (const i of [-1, 0, 1]) box(i * L * 0.42, e * (b.w + 0.66), L * 0.27, 1.5, 0.06, WATER - 0.9, [24, 24, 24]); }
     }
-    if (MAP.city) { buildCity(this, MAP); return; } if (MAP.hulks) { grounded(this); bodies(this, hulkModel); } if (MAP.desert) Desert.solids(this);
+    if (MAP.city) { buildCity(this, MAP); return; } if (MAP.hulks) { grounded(this); bodies(this, hulkModel); } core(this); arches(this); if (MAP.desert) Desert.solids(this);
     // The places, in the order the map file lists them.
     const street = (p, names, { reach, gap, skip, clear }) => {
       for (const road of this.roads) for (const side of [-1, 1]) for (let i = 1, wait = 0; i < road.c.length; i++) {
@@ -336,7 +338,7 @@ export class WarMap {
   }
   build() {
     const W = HX * 2, H = HZ * 2, shade = new Uint8Array(W * H * 4).fill(255); for (let i = 1; i < shade.length; i += 4) shade[i] = 0; this.across(shade);
-    for (const b of this.solids.list) { const tall = Math.min(1, b.h / 1.4), thin = b.tag === 'tree', R = thin ? 2 : 3.2, e = b.r + R; for (let j = Math.max(0, Math.floor(b.z - e + HZ)); j <= Math.min(H - 1, b.z + e + HZ); j++) for (let i = Math.max(0, Math.floor(b.x - e + HX)); i <= Math.min(W - 1, b.x + e + HX); i++) { const x = i + 0.5 - HX - b.x, z = j + 0.5 - HZ - b.z, q = Math.hypot(Math.max(0, Math.abs(x * b.c - z * b.s) - b.hw), Math.max(0, Math.abs(x * b.s + z * b.c) - b.hd)), o = (j * W + i) * 4; shade[o] *= 1 - (thin ? 0.3 : 0.5) * tall * Math.exp(-q / (0.4 + 0.12 * Math.min(8, b.h))); shade[o + 1] = Math.max(shade[o + 1], 255 * (thin ? 0.6 : 0.95) * Math.exp(-q / 1.1)); } }
+    for (const b of this.solids.list) { if (b.tag === 'rock') continue; const tall = Math.min(1, b.h / 1.4), thin = b.tag === 'tree', R = thin ? 2 : 3.2, e = b.r + R; for (let j = Math.max(0, Math.floor(b.z - e + HZ)); j <= Math.min(H - 1, b.z + e + HZ); j++) for (let i = Math.max(0, Math.floor(b.x - e + HX)); i <= Math.min(W - 1, b.x + e + HX); i++) { const x = i + 0.5 - HX - b.x, z = j + 0.5 - HZ - b.z, q = Math.hypot(Math.max(0, Math.abs(x * b.c - z * b.s) - b.hw), Math.max(0, Math.abs(x * b.s + z * b.c) - b.hd)), o = (j * W + i) * 4; shade[o] *= 1 - (thin ? 0.3 : 0.5) * tall * Math.exp(-q / (0.4 + 0.12 * Math.min(8, b.h))); shade[o + 1] = Math.max(shade[o + 1], 255 * (thin ? 0.6 : 0.95) * Math.exp(-q / 1.1)); } }
     if (MAP.city) { const S = this.splat, shine = (x0, z0, r, f) => { for (let j = Math.max(0, Math.floor(z0 - r + HZ)); j <= Math.min(H - 1, z0 + r + HZ); j++) for (let i = Math.max(0, Math.floor(x0 - r + HX)); i <= Math.min(W - 1, x0 + r + HX); i++) { const o = (j * W + i) * 4 + 2; S[o] = Math.min(220, Math.max(S[o], 220 * f(i + 0.5 - HX - x0, j + 0.5 - HZ - z0))); } };      // pools of light under the lamps and in front of the windows
       for (const p of this.lamps) if (p.kind === 'street') shine(p.x, p.z, 11, (x, z) => Math.max(0, 1 - Math.hypot(x, z) / 11) ** 1.5); for (const b of this.houses) shine(b.x, b.z, b.r + 6, (x, z) => { const q = Math.hypot(Math.max(0, Math.abs(x * b.c - z * b.s) - b.hw), Math.max(0, Math.abs(x * b.s + z * b.c) - b.hd)); return 0.75 * Math.max(0, 1 - q / 6) ** 2; }); }
     const tex = (d) => { const t = new THREE.DataTexture(d, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }; this.land.start(this.scene, tex(this.splat), tex(shade));

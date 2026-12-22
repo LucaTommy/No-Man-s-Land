@@ -24,7 +24,7 @@ export class WarSolids extends Solids {
   q(v, H, N) { return clamp(Math.floor((v + H) / Q), 0, N - 1); }
   near(x, z, r) {
     const out = [], m = ++this.mark;
-    for (let j = this.q(z - r, HZ, QZ); j <= this.q(z + r, HZ, QZ); j++) for (let i = this.q(x - r, HX, QX); i <= this.q(x + r, HX, QX); i++) { const c = this.cells[j * QX + i]; if (c) for (const b of c) if (b.m !== m) { b.m = m; if (b.on) out.push(b); } }
+    for (let j = this.q(z - r, HZ, QZ); j <= this.q(z + r, HZ, QZ); j++) for (let i = this.q(x - r, HX, QX); i <= this.q(x + r, HX, QX); i++) { const c = this.cells[j * QX + i]; if (c) for (const b of c) if (b.m !== m) { b.m = m; if (b.on && !b.high) out.push(b); } }
     for (const b of this.movers) if (b.on && b.vehicle !== this.skip && b.vehicle !== this.skip2 && Math.abs(b.x - x) < r + b.r && Math.abs(b.z - z) < r + b.r) out.push(b); return out;
   }
   /** Where a ray enters a box: writes the distance, the axis and the side of it into `H`. */

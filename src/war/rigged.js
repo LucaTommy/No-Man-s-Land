@@ -19,8 +19,8 @@ export async function loadRigs(loader) {
   if (!RIGS.length) return null; const scene = new THREE.Group(), kinds = [...new Map(RIGS.map((K) => [K.file, K])).values()], files = await Promise.all(kinds.map((K) => loader.loadAsync(`models/rigged/${K.file}.glb`)));
   files.forEach((f, i) => {
     const K = kinds[i], n = K.model, at = (k) => f.scene.getObjectByName(`${n}_${k}`), has = (...a) => a.map(at).filter(Boolean), add = (o) => o && scene.add(o);
-    add(join(`${n}_Hull`, K.air ? has('Hull', 'Stores', 'Gun', ...(K.jet && K.legs ? [] : ['Gear'])) : has('Hull')));
-    if (K.air) { for (const o of has('Rotor', 'Rotor2', 'TailRotor', 'Decals')) add(o); if (K.jet && K.legs) add(join(`${n}_Legs`, has('Gear'))); return; }
+    add(join(`${n}_Hull`, K.air ? has('Hull', 'Stores', 'Gun', ...((K.jet && K.legs) || K.orbit ? [] : ['Gear'])) : has('Hull')));
+    if (K.air) { const P = at('Prop0'); if (P) { const o = P.clone(); o.name = `${n}_Prop`; o.position.set(0, 0, 0); add(o); } for (const o of has('Rotor', 'Rotor2', 'TailRotor', 'Decals')) add(o); if (K.jet && K.legs) add(join(`${n}_Legs`, has('Gear'))); return; }
     for (const o of has('Turret', 'Gun')) add(o); const T = has('TrackL', 'TrackR'); if (T.length) add(join(`${n}_Bogies`, T));
     // Wheels: all of them share the shape of the first, so they are drawn in one go.
     const W = [...f.scene.children].filter((o) => o.name.startsWith(`${n}_W`)), one = W.find((o) => o.position.x > 0); for (const o of W) { const c = one.clone(); c.name = o.name; c.position.copy(o.position); if (o.position.x < 0) c.rotation.y = Math.PI; add(c); }

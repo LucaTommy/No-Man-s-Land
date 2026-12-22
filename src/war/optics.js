@@ -65,7 +65,7 @@ export class Thermal {
   toggle() { if (!this.on && this.charge < 2) return 'empty'; this.on = !this.on; return this.on ? 'on' : 'off'; }
   off() { this.on = false; }
   update(dt) {
-    if (this.on) { this.charge -= dt; if (this.charge <= 0) { this.charge = 0; this.on = false; this.died = true; } } else this.charge = Math.min(BATTERY, this.charge + dt * REFILL);
+    if (this.U.heatFar) this.U.heatFar.value = this.free ? 4 : 1; if (this.on && this.free) this.charge = Math.max(this.charge, 3); else if (this.on) { this.charge -= dt; if (this.charge <= 0) { this.charge = 0; this.on = false; this.died = true; } } else this.charge = Math.min(BATTERY, this.charge + dt * REFILL);
     this.k = clamp01(this.k + (this.on ? 6 : -4) * dt); this.pass.enabled = this.k > 0.001; this.U.heat.value = this.k * this.k * (3 - 2 * this.k);
   }
   get left() { return clamp(this.charge / BATTERY, 0, 1); }

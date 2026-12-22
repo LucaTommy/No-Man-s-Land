@@ -100,7 +100,9 @@ M = {
     'seeds': {'craters': 31, 'fields': 9, 'places': 52, 'country': 1944}, 'hills': {'base': 3.4, 'waves': [[160, 3.6, 7, 3, 4], [66, 1.9, 0, 0, 5], [28, .7, 0, 0, 6]]},
     'coast': COAST, 'islands': [], 'shoals': [],
     # The walls of the fjord, the headland, mountains in the north.
-    'rise': [[-150, 30, 52, 60, 13], [150, 30, 52, 60, 13], [-390, 130, 60, 44, 8], [390, 130, 60, 44, 8], [-400, -350, 120, 80, 17], [400, -350, 120, 80, 17], [-150, -400, 80, 46, 14], [150, -400, 80, 46, 14], [-120, -285, 60, 30, 8], [120, -285, 60, 30, 8], [-390, -80, 50, 44, 7], [390, -80, 50, 44, 7]],
+    'rise': [[-150, 30, 52, 62, 21], [150, 30, 52, 62, 21], [-390, 130, 60, 44, 8], [390, 130, 60, 44, 8], [-400, -350, 120, 84, 28], [400, -350, 120, 84, 28], [-150, -404, 84, 52, 25], [150, -404, 84, 52, 25], [-120, -285, 60, 30, 8], [120, -285, 60, 30, 8], [-390, -80, 50, 44, 7], [390, -80, 50, 44, 7]],
+    # Loose snow above the roads: where it breaks off, which way it runs, how wide, how far.
+    'slides': [{'x': s * a, 'z': b, 'dx': 0, 'dz': 1, 'w': w, 'len': l} for s in (-1, 1) for a, b, w, l in ((150, -398, 84, 66), (400, -335, 96, 116), (152, 34, 62, 96))],
     'stage': {'x': 0, 'z': -96, 'a': 0}, 'places': places, 'bases': bases,
     'fleet': [['tigervi', 'panzer3', 'panzer3', 'leichttraktor', 'kubel', 'torpedo_0', 'xxi_0', 'lander_0', 'lander_0', 'bismarck_0'], ['sherman', 'sherman', 'sherman', 'willys', 'willys', 'torpedo_1', 'sub_1', 'lander_1', 'lander_1', 'bismarck_1']],
     'squadron': [['bf109', 'stuka'], ['mustang', 'thunderbolt']], 'harbours': [harbour(-1), harbour(1)], 'piers': piers,

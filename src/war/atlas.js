@@ -2,6 +2,7 @@ import { clamp, clamp01, lerp, smooth } from '../math.js';
 import { PITCH } from '../player.js';
 import { HX, HZ, WATER, hash, noise } from './land.js';
 import { MAP } from './maps/index.js';
+import { rock } from './canyon.js';
 
 // The battle map as a staff officer would have it: one sheet of paper, inked from the real ground. Hills, woods, fields, roads, every
 // house and every trench stand where they really are. It lies the way you look at the world, so up on the paper is up on the screen.
@@ -37,6 +38,7 @@ export function atlas(map, s = 2, flat = false) {
     let r = lerp(192, 232, u), g = lerp(194, 214, u), b = lerp(142, 168, u); const a = map.splat[q + 2], mud = map.splat[q + 3] / 255, wood = a ? 0 : map.grove(px, pz) * (1 - mud); if (a === 255) { r = 226; g = 190; b = 106; } else if (a === 253) { r = 178; g = 180; b = 102; } else if (a === 252) { r = 222; g = 186; b = 74; } else if (a === 251) { r = 168; g = 184; b = 122; } else if (a) { r = 201; g = 170; b = 126; } r = lerp(r, 148, wood * 0.75); g = lerp(g, 164, wood * 0.75); b = lerp(b, 108, wood * 0.75); r = lerp(r, 186, mud * 0.75); g = lerp(g, 162, mud * 0.75); b = lerp(b, 124, mud * 0.75);
     if (MAP.snow) { r = lerp(218, 240, u); g = lerp(226, 244, u); b = lerp(234, 248, u); if (a) { r = 214; g = 214; b = 212; } r = lerp(r, 176, wood * 0.7); g = lerp(g, 194, wood * 0.7); b = lerp(b, 196, wood * 0.7); r = lerp(r, 190, mud * 0.6); g = lerp(g, 188, mud * 0.6); b = lerp(b, 188, mud * 0.6); }
     if (MAP.desert) { const tar = map.splat[q + 1] / 255; r = lerp(229, 243, u); g = lerp(203, 218, u); b = lerp(152, 172, u); if (a > 170) { r = 208; g = 198; b = 180; } else if (a > 60) { r = 224; g = 196; b = 150; } r = lerp(r, 122, tar * 0.8); g = lerp(g, 114, tar * 0.8); b = lerp(b, 106, tar * 0.8); r = lerp(r, 104, mud * 0.6); g = lerp(g, 84, mud * 0.6); b = lerp(b, 66, mud * 0.6); }
+    if (MAP.desert?.canyon) { const up = clamp01(rock(px, pz) / 16); r = lerp(r, 226, 0.5); g = lerp(g, 160, 0.5); b = lerp(b, 108, 0.5); r = lerp(r, 172, up); g = lerp(g, 98, up); b = lerp(b, 62, up); }
     if (MAP.naval && y > WATER && y < WATER + 2.2) { const k = clamp01((WATER + 2.2 - y) / 1.4); const S = MAP.snow ? [150, 160, 170] : MAP.desert ? [244, 228, 184] : [226, 214, 176]; r = lerp(r, S[0], k); g = lerp(g, S[1], k); b = lerp(b, S[2], k); }      // pale sand along the shore
     if (y < WATER + 0.1) { const d = clamp01((WATER - y) / 3.6), e = clamp01((WATER + 0.1 - y) / 0.5); r = lerp(r, lerp(150, 92, d), e); g = lerp(g, lerp(184, 136, d), e); b = lerp(b, lerp(178, 150, d), e); if (MAP.desert) { r = lerp(r, lerp(128, 52, d), e); g = lerp(g, lerp(190, 124, d), e); b = lerp(b, lerp(178, 142, d), e); } if (MAP.snow) { r = lerp(r, lerp(128, 58, d), e); g = lerp(g, lerp(164, 96, d), e); b = lerp(b, lerp(182, 122, d), e); } }      // the sea, darker where deep
     const m = 1 - (y < WATER ? lit * 0.2 : lit); D[q] = r * m + soft + grain; D[q + 1] = g * m + soft + grain; D[q + 2] = b * m + soft * 0.6 + grain; D[q + 3] = 255;

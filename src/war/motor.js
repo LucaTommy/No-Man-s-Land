@@ -336,7 +336,7 @@ export class Fleet {
   }
   /** Who flies next. Never the whole air force at once, and people find a plane when they want one. */
   squadron(v, T) {
-    const M = this.match; if (T !== null) { v.idle = 0; if (v.shown && M.armies[1 - T].some((s) => s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 140)) v.seen[1 - T] = M.now; return; } v.idle += 0.5; if (M.over || M.owned(1 - v.home).length === M.flags.length) return;
+    const M = this.match; if (T !== null) { v.idle = 0; if (v.shown && M.armies[1 - T].some((s) => s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 140)) v.seen[1 - T] = M.now; return; } v.idle += 0.5; if (v.K.event) { if (v.up && !v.off && !M.over) this.enlist(v); return; } if (M.over || M.owned(1 - v.home).length === M.flags.length) return;
     const up = this.list.filter((o) => o.K.air && o.home === v.home && o.shown), foe = this.list.filter((o) => o.K.air && o.home !== v.home && o.shown), job = v.K.job; if (up.length >= 3 || up.some((o) => o.K === v.K)) return; if (v.idle > { fighter: foe.length > up.length ? 6 : 14, attack: 24, bomber: 42 }[job] + v.i * 4) this.enlist(v);
   }
   /** Anti-aircraft guns: the ones at headquarters always have somebody, the others when planes come. */

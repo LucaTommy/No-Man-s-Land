@@ -24,6 +24,7 @@ export class Host {
     const after = (o, name, fn) => { const old = o[name]; o[name] = function (...a) { const r = old.apply(this, a); fn(a, r); return r; }; }, num = (s) => this.W.men.indexOf(s?.s || s), car = (v) => this.W.cars.indexOf(v), on = G.fleet.on, w = G.world;
     // The ground remembers: whoever comes later gets every crater so far.
     after(terrain, 'dig', (a) => { if (this.digs.length < 4000) this.digs.push(a.slice(0, 4).map((v) => Math.round(v * 1000) / 1000)); });
+    if (G.slides) after(G.slides, 'go', ([i]) => { for (const q of this.all) q.out.push(['a', i]); });
     after(w, 'clear', () => { this.digs = []; this.told = 0; });
     after(w, 'fly', ([by, muzzle, from, , D, , skip]) => { if (!this.all.length || skip) return; const b = w.bullets.at(-1), d = b.v.clone().normalize(); this.near(muzzle, ['f', num(by), D.id, xyz(from), dir(d), b.seek ? car(b.seek) : -1], by.s || by); });
     after(w, 'explode', ([p, o]) => this.near(p, ['x', xyz(p), o.r, o.id || 'frag', o.steel || 0], null, 1e9));

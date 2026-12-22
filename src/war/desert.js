@@ -5,6 +5,7 @@ import { U } from '../look.js';
 import { HX, HZ, WATER, hash, noise, seeded } from './land.js';
 import { MAP } from './maps/index.js';
 import HULKS from './hulks.json';
+import { rock } from './canyon.js';
 
 // Everything the desert coast has that the green maps do not: dunes, oil pumps that nod, wells on fire with smoke you see from across the
 // map, gas flares, tanks that blow up one after the other, the airliner on the beach, the oil rig at sea, and sand in the wind.
@@ -69,6 +70,8 @@ export function dressDesert(map) {
     const x = (R() - 0.5) * (HX * 2 - 24), z = D.inland ? (R() - 0.5) * (HZ * 2 - 24) : -30 + R() * (HZ + 20), k = R(), far = noise(x / 80, z / 80, 82); if (!ok(x, z, 1.4, 1) || place(x, z, 0.5)) continue;
     if (k < 0.4 + far * 0.2) A('Rocks_Small_orange', x, z, r(0, TAU), { s: r(0.4, 1.1), hp: 2, tint: [1.02, 0.9, 0.76] }); else if (k < 0.62) bush(x, z, 0.62); else if (k < 0.72) A('Tree_Dry', x, z, r(0, TAU), { s: r(0.6, 1), solid: [0.4, 3, 0.4], tree: true, tag: 'tree', hp: 0.7 }); else if (k < 0.78 && far > -0.1 && map.free(x, z, 5)) A('Rock_Large', x, z, r(0, TAU), { s: r(1, 1.7), y: -0.2, solid: true, hp: 50 }); else if (k < 0.83) A('Rock_Large', x, z, r(0, TAU), { s: r(0.6, 1.3), solid: true, hp: 4, tint: [1.15, 0.8, 0.5] }); else if (k < 0.845) A('Barrel_Old', x, z, r(0, TAU), { solid: true, hp: 0.6 });
   }
+  // Boulders on top of the canyon walls and at their foot. They only show: nobody gets up there.
+  if (D.canyon) for (let i = 0; i < 2600; i++) { const x = (R() - 0.5) * (HX * 2 - 24), z = (R() - 0.5) * (HZ * 2 - 24), h = rock(x, z); if (h < 0.5 || map.road(x, z) < 6 || (h > 3 && h < 13)) continue; A(R() < 0.6 ? 'Rock_Large' : 'Rocks_Small_orange', x, z, r(0, TAU), { s: h > 3 ? r(0.7, 2.4) : r(0.5, 1.3), y: -0.35, hp: 60, tint: [1.05, 0.56, 0.34] }); }
   // Needles of rock in the surf off the headland, and the islets' palms.
   for (const [x, z, s] of D.stacks || []) map.house('Rock_Pillar', x, z, r(0, TAU), { s, solid: true, y: -1 });
   for (const I of MAP.islands || []) { const cx = I.reduce((t, p) => t + p[0], 0) / I.length, cz = I.reduce((t, p) => t + p[1], 0) / I.length; for (let i = 0; i < 16; i++) { const x = cx + r(-18, 18), z = cz + r(-18, 18); if (map.wetness(x, z) > 2.5 && map.free(x, z, 1.4)) (R() < 0.6 ? palm : bush)(x, z); } }
@@ -119,9 +122,9 @@ const f = (v) => v.toFixed(2), R = D?.runway;
 /** Sand with ripples, hard tracks, asphalt with sand blown over it, concrete, old paving, oil. Takes the colour `c` worked out so far and replaces it. */
 export const SAND = !D ? '' : `
         { float oas=0.; ${D.oasis.map(([x, z, r]) => `oas=max(oas,smoothstep(1.35,.55,distance(gp,vec2(${f(x)},${f(z)}))/${f(r)}));`).join(' ')}
-          vec3 sand=mix(vec3(.47,.315,.165),vec3(.585,.425,.245),smoothstep(.25,.75,n0.r*.6+n1.g*.4))*(.8+.32*n3.g); sand=mix(sand,vec3(.43,.25,.125)*(.75+.5*n3.r),smoothstep(.62,.8,n1.r+(n2.g-.5)*.3)*.5);
+          vec3 sand=mix(${D.canyon ? 'vec3(.42,.155,.055),vec3(.56,.25,.105)' : 'vec3(.47,.315,.165),vec3(.585,.425,.245)'},smoothstep(.25,.75,n0.r*.6+n1.g*.4))*(.8+.32*n3.g); sand=mix(sand,vec3(.43,.25,.125)*(.75+.5*n3.r),smoothstep(.62,.8,n1.r+(n2.g-.5)*.3)*.5);
           float rip=sin(dot(gp,vec2(2.5,.9))*2.1+n2.r*5.+n1.b*9.); ripple=(1.-smoothstep(.2,.5,max(max(sp.r,sp.g),sp.b)))*(1.-steep)*smoothstep(.35,.6,n1.g+n0.b*.3)*(1.-oas); sand*=1.+.075*rip*ripple; groove=vec2(.94,.34)*cos(dot(gp,vec2(2.5,.9))*2.1+n2.r*5.+n1.b*9.)*.11*ripple;
-          vec3 rock=mix(vec3(.4,.2,.095),vec3(.55,.33,.175),smoothstep(.3,.7,sin(wPos.y*2.6+n1.r*3.)*.5+.5))*(.6+.7*n3.b); ${D.inland ? 'sand=mix(sand,vec3(.4,.355,.25)*(.75+.4*n3.g),.45); sand=mix(sand,mix(vec3(.31,.285,.13),vec3(.4,.35,.18),n3.r)*(.6+.6*n2.b),smoothstep(.46,.66,n1.g*.55+n0.r*.45+(n2.r-.5)*.3)*.75);' : ''} c=mix(sand,rock,smoothstep(.35,.9,steep));
+          vec3 rock=mix(${D.canyon ? 'vec3(.2,.066,.036),vec3(.42,.165,.078)' : 'vec3(.4,.2,.095),vec3(.55,.33,.175)'},smoothstep(.3,.7,sin(wPos.y*${D.canyon ? '1.25+n1.r*5.+n2.g*2.' : '2.6+n1.r*3.'})*.5+.5))*(.6+.7*n3.b); ${D.canyon ? 'rock*=1.-.5*smoothstep(.8,.9,sin(wPos.y*2.9+n1.g*7.+n0.b*9.)*.5+.5)*smoothstep(.3,.6,n2.b); rock*=.62+.6*n2.r; float cap=smoothstep(12.,20.,wPos.y); sand=mix(sand,rock*1.12,cap*smoothstep(.36,.6,n1.b*.6+n2.r*.4)*.85); sand=mix(sand,vec3(.3,.25,.1)*(.6+.6*n2.b),smoothstep(.6,.75,n1.g*.55+n0.r*.45+(n2.r-.5)*.3)*.4);' : D.inland ? 'sand=mix(sand,vec3(.4,.355,.25)*(.75+.4*n3.g),.45); sand=mix(sand,mix(vec3(.31,.285,.13),vec3(.4,.35,.18),n3.r)*(.6+.6*n2.b),smoothstep(.46,.66,n1.g*.55+n0.r*.45+(n2.r-.5)*.3)*.75);' : ''} c=mix(sand,rock,smoothstep(.35,.9,steep));
           c=mix(c,mix(vec3(.13,.17,.05),vec3(.24,.24,.09),n1.g)*(.6+.75*n3.g),oas*smoothstep(.2,.6,n2.r+oas*.5-.2)*.85);
           vec3 track=mix(vec3(.4,.27,.15),vec3(.33,.215,.115),n1.r)*(.75+.45*n3.r); float rt=exp(-pow((off-.95+(n2.r-.5)*.2)/.26,2.)); track*=1.-.3*rt; c=mix(c,track,rd*.9);
           float conc=smoothstep(.6,.8,sp.b+(n2.b-.5)*.18), slab=smoothstep(.28,.42,sp.b+(n2.b-.5)*.2)*(1.-conc);

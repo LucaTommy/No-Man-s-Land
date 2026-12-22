@@ -48,7 +48,7 @@ Two catches:
 | 8 | Vehicle damage states: tracks, turret, engine, fixed by holding R | medium to hard | |
 | 9 | New vehicles in groups: ground (Vickers, T-62, BTR-82, Bradley, Gepard), then air (Black Hawk, Ka-52, Warthog, jets), then ships | hard, about a day each | |
 | 10 | Missions, XP, levels and skins (skins need art) | large | |
-| 11 | AC-130 | hard | |
+| 11 | AC-130 | hard | done (Dustline, 22 Dec) |
 | 12 | Operations | hardest | |
 
 Multiplayer is not ranked, because we don't know yet what is broken. It should come before Operations and the AC-130, since both are shared between players. Start with a two-browser test, then the gaming PC. A short room code and an invite link would make joining easy.
@@ -84,7 +84,7 @@ Open questions: guns for both eras, map sizes, contents, season, lighting, setti
 
 ### Dustline (modern map): inland airbase, hot, midday
 
-**Built 22 Dec** (`tools/make_dustline.py`). Still missing: the AC-130, and the new modern guns.
+**Built 22 Dec** (`tools/make_dustline.py`). Canyons and the AC-130 came the same day. Still missing: the new modern guns. What makes each map its own: `unique-maps.md`.
 
 - **Setting:** dry inland plateau with an airbase, a radar hill and a highway. Hard overhead sun and haze; dry steppe with rock ridges, so it does not look like Amber Coast. No water.
 - **Size:** large, about 1.5 times Port Meridian, because aircraft need room.
