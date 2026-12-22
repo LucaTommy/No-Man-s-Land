@@ -23,6 +23,7 @@ Object.assign(ARMS, {
   mg151: { ...WING, id: 'mg151', name: 'Cannon and machine guns', rpm: 860, mag: 110, load: 3.2, dmg: 34, air: 17 }, mg17: { ...WING, id: 'mg17', name: 'MG 17', rpm: 800, mag: 130, load: 3.4, dmg: 26, air: 11 }, mg131: { ...WING, id: 'mg131', name: 'MG 131', rpm: 560, mag: 90, load: 3.6, dmg: 30, air: 13 }, mg81: { ...WING, id: 'mg81', name: 'MG 81', rpm: 900, mag: 100, load: 3.4, dmg: 22, air: 8, spread: 0.9 },
   m2_six: { ...WING, id: 'm2_six', name: 'Six machine guns', rpm: 960, mag: 120, load: 3.2, dmg: 32, air: 15.5 }, m2_eight: { ...WING, id: 'm2_eight', name: 'Eight machine guns', rpm: 1100, mag: 150, load: 3.6, dmg: 32, air: 14 }, m2_nose: { ...WING, id: 'm2_nose', name: 'Nose guns', rpm: 760, mag: 120, load: 3.6, dmg: 32, air: 14 },
   mortar81: { id: 'mortar81', name: '21 cm mortar', cls: 'Cannon', mode: 'semi', rpm: 20, mag: 1, carry: 40, load: 14, speed: 60, dmg: 1100, blast: [18, 760], steel: 4, crater: 'shell', kick: 2.4, heavy: true, flash: 4, spread: 0.3, life: 24, lob: true, range: [45, 640] },      // lobbed high from a ship's deck onto a spot picked from above (mortar.js), only while she lies still
+  mortar12: { id: 'mortar12', name: '12 cm mortar', cls: 'Cannon', mode: 'semi', rpm: 20, mag: 1, carry: 18, load: 9, speed: 60, dmg: 560, blast: [9.5, 360], steel: 2, crater: 'shell', kick: 0.9, heavy: true, flash: 2.6, spread: 0.35, life: 24, lob: true, small: true, range: [35, 320] },      // on the back of one tank of each army
   navy105: { id: 'navy105', name: '10.5 cm naval gun', cls: 'Cannon', mode: 'auto', rpm: 14, mag: 2, carry: 400, load: 3.2, speed: 320, dmg: 520, blast: [8, 340], crater: 'shell', kick: 1.8, heavy: true, flash: 4.4, spread: 0.35, life: 4, arc: true },
   navy88: { id: 'navy88', name: '8.8 cm deck gun', cls: 'Cannon', mode: 'auto', rpm: 12, mag: 1, carry: 300, load: 4.5, speed: 300, dmg: 430, blast: [6.6, 270], crater: 'shell', kick: 1.4, heavy: true, flash: 3.6, spread: 0.4, life: 4, arc: true },
   flak38: { ...MG, id: 'flak38', name: 'Flak 38', rpm: 300, mag: 20, carry: Infinity, load: 2.2, dmg: 60, air: 24, speed: 330, falloff: 220, spread: 0.35, flash: 1.8, puff: true }, twin20: { ...MG, id: 'twin20', name: 'Twin 20 mm', rpm: 400, mag: 30, carry: Infinity, load: 2.8, dmg: 55, air: 18, speed: 330, falloff: 220, spread: 0.45, flash: 1.8, puff: true },
@@ -48,6 +49,8 @@ Object.assign(RACKS, {
   pods: { id: 'pods', name: 'Rockets', n: 6, pair: 2, gap: 0.3, load: 20, speed: 110, rocket: true, dmg: 160, blast: [3, 90], crater: 'rocket', heavy: true, flash: 1 },
   flares: { id: 'flares', name: 'Flares', n: 3, gap: 1.5, load: 16 },
 });
+/** What a tank throws with V. Today: burning flares that a missile follows instead. In 1944: a signal flare over the place it points at. */
+export const TOSS = MODERN ? { id: 'tossed', name: 'Flares', mag: 3, carry: Infinity, rpm: 40, load: 18 } : { id: 'tossed', name: 'Signal flare', mag: 1, carry: Infinity, rpm: 40, load: 40 };
 export const rackName = (id) => Object.values(RACKS).find((r) => r.id === id)?.name.replace(/s$/, '');
 // Today's guns on vehicles.
 Object.assign(ARMS, {

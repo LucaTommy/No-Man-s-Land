@@ -210,6 +210,7 @@ export class Boat extends Motor {
     const D0 = this.driver, O = this.K.event && !D0?.human && D0?.alive && this.order; if (O) { O.t += dt; this.aim.set(O.x, O.y, O.z); this.I.guns = O.t > 2 && O.t < 14; if (O.t > 17) this.order = null; }      // her bots give all turrets one target, wait until they point there, then fire
     const cap = (D0?.human || O) && D0.alive && Number.isFinite(this.aim.x + this.aim.y + this.aim.z) ? this.K.seats.map((S, i) => i > 0 && S.role === 'gun' && !(this.crew[i]?.human && this.crew[i] !== D0) && (ARMS[S.arm]?.heavy || !this.crew[i]) ? this.crew[i] || null : undefined) : [], lent = [];
     // A human captain commands the main battery: every heavy gun, and any empty one, trains on the pointer and fires on the left button.
+    if (this.mending) { this.I.guns = this.I.fire = this.I.missile = false; } else if (this.I.guns) this.gunT = this.M.now;
     cap.forEach((g, i) => { if (g === undefined) return; const m = this.mounts[i]; m.at.copy(this.aim); m.fire = !!this.I.guns; lent.push([i, g]); this.crew[i] = D0; });
     if (this.K.dive && this.depth > 0.6) for (const m of this.mounts) m.fire = false; const was = this.mounts.map((m) => m.kick || 0); super.shoot(dt); for (const [i, g] of lent) this.crew[i] = g;
     // A turret firing heels the whole ship away from the guns, a little, and the water round her shivers.
@@ -232,12 +233,6 @@ export class Boat extends Motor {
   /** One guided missile out of the next tube: straight up from a cell, aslant out of a box. */
   spear(s, mark, pilot = false) {
     const S = this.K.vls, f = S.from[(this.vls.mag - this.vls.ammo) % S.from.length], side = Math.sign(f[0]) || 1, from = V(...f).applyMatrix4(this.hull), d = V(S.tilt ? side * 0.8 : 0, 1, S.tilt ? -0.3 : 0).normalize().transformDirection(this.hull); if (from.y < WATER) from.y = WATER + 0.5; this.vls.shot(); if (mark && !locks(mark, s.team, this.pos)) mark = null; this.heave.v -= 0.08; return this.fleet.missiles.launch(this, s, from, d, pilot ? ARMS.cruise : this.vls.D, mark, this.aim, pilot ? 0.7 : S.tilt ? 0.6 : 0.95, pilot);
-  }
-  /** One bomb, high: just enough powder for the distance, and the steep one of the two arcs that land on the pointer. */
-  lob(s, R, T) {
-    const D = R.D, from = a.set(...this.K.mortar.at).applyMatrix4(this.hull).clone(), g = 9.8; let hx = T.x - from.x, hz = T.z - from.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l;
-    const x = clamp(l, ...D.range), v = charge(x), y = Math.max(WATER, this.map.land.at(T.x, T.z)) - from.y, disc = v ** 4 - g * (g * x * x + 2 * y * v * v), up = disc > 0 ? Math.atan((v * v + Math.sqrt(disc)) / (g * x)) : Math.PI / 4;
-    R.shot(); this.tube_ = { yaw: wrap(Math.atan2(-hx, -hz) - this.yaw), pitch: up }; this.fired = s.fired = this.M.now; this.fleet.on.round?.(this, s, from, V(hx * Math.cos(up), Math.sin(up), hz * Math.cos(up)), D, V(T.x, 0, T.z)); this.bomb = { x: T.x, z: T.z, t: this.M.now, T: x / (v * Math.cos(up)) };
   }
 }
 MAKERS.boat = Boat;

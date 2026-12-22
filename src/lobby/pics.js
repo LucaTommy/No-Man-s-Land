@@ -10,7 +10,7 @@ const PAPER = '#cdbf9f', INK = '#2b2723', RED = '#8f2f22', TYPE = '"Courier New"
 const spot = (i) => { const s = Math.sin(i * 91.7) * 43758.5; return s - Math.floor(s); };
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 let ribbons = null;
-export async function pictures() { ribbons = await load('medals.webp'); const L = await Promise.all(MAPS.map((m) => load(`maps/${m.id}.jpg`))); return Object.fromEntries(MAPS.map((m, i) => [m.id, L[i]])); }
+export async function pictures() { ribbons = await load('medals.webp'); const L = await Promise.all([...MAPS.map((m) => load(`maps/${m.id}.jpg`)), load(SLIDES[0])]), O = Object.fromEntries(MAPS.map((m, i) => [m.id, L[i]])); O[SLIDES[0].slice(5, -4)] = L[MAPS.length]; return O; }
 
 const make = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.redo = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); paint(g, w, h); t.needsUpdate = true; }; t.redo(); return t; };
 /** Writes a text into a width and tells where it ended. */
@@ -34,7 +34,7 @@ export const photos = (P) => make(1536, 876, (g, w, h) => {
 export const papers = (P) => make(1340, 800, (g) => {
   g.textAlign = 'left'; const sheet = (x, y, w, h, t, title, n, tone) => paper(g, x, y, w, h, t, tone, () => { g.fillStyle = RED; fit(g, title, 18, 50, w - 36, 30, SANS, '600'); g.fillStyle = 'rgba(43,39,35,.62)'; for (let i = 0; i < n; i++) g.fillRect(18, 70 + i * 22, (w - 40) * (0.5 + spot(i + x) * 0.5), 4); });
   sheet(30, 34, 290, 440, -0.02, 'What pays', 15); paper(g, 44, 500, 260, 250, 0.03, '#e6dcc6', () => cover(g, P.fjord, 12, 20, 236, 180)); MAPS.forEach((m, i) => sheet(352 + (i % 3) * 216, 40 + ((i / 3) | 0) * 372, 200, 342, (spot(i + 5) - 0.5) * 0.06, m.name, 11, i % 2 ? '#ddd2b6' : '#d3c6a6')); paper(g, 1010, 30, 300, 380, -0.012, '#ece2ca', (w) => { g.fillStyle = RED; g.textAlign = 'left'; fit(g, say('Orders of the day'), 20, 56, w - 40, 34, SANS, '600'); orders().forEach((q, i) => { const y = 88 + i * 92; g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(22, y, 24, 24); if (q.done) { g.strokeStyle = RED; g.lineWidth = 6; g.beginPath(); g.moveTo(24, y + 10); g.lineTo(34, y + 22); g.lineTo(54, y - 8); g.stroke(); } g.fillStyle = INK; g.font = `500 23px ${SANS}`; text(g, q.text, 64, y + 20, w - 86, 25, 3); }); });
-  [0, 1].forEach((i) => sheet(1016, 440 + i * 176, 290, 156, (spot(i + 21) - 0.5) * 0.06, ['Crates', 'Mastery'][i], 3, '#cbbd9b'));
+  sheet(1016, 440, 290, 156, 0.02, 'Mastery', 3, '#cbbd9b');
 });
 export const newsreel = (P) => make(1060, 625, (g, w, h) => {
   g.fillStyle = '#e8dfca'; g.fillRect(0, 0, w, h); const [d, t] = NEWS[0], img = P[SLIDES[0].slice(5, -4)]; g.filter = 'grayscale(1) sepia(.4) contrast(1.1)'; cover(g, img, 0, 0, w, h); g.filter = 'none'; const s = g.createLinearGradient(0, h * 0.35, 0, h); s.addColorStop(0, 'rgba(24,20,16,0)'); s.addColorStop(1, 'rgba(24,20,16,.86)'); g.fillStyle = s; g.fillRect(0, 0, w, h); g.fillStyle = '#f3ead4'; g.textAlign = 'center'; g.font = `500 30px ${SANS}`; g.fillText(d, w / 2, h - 118); fit(g, t, w / 2, h - 58, w - 120, 62, SANS, '600');

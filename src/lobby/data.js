@@ -27,7 +27,7 @@ export const TIPS = [
   'A flag nobody defends is a flag you can take',
 ];
 /** The picture that goes with each piece of news, in the order of NEWS. */
-export const SLIDES = ['load/lobby-old.jpg', 'maps/old-town.jpg', 'maps/dustline.jpg', 'maps/port-meridian.jpg', 'maps/fjord.jpg', 'maps/cape-anvil.jpg', 'maps/amber-coast.jpg', 'maps/amber-coast.jpg', 'maps/cape-anvil.jpg'];
+export const SLIDES = ['load/lobby-crates.jpg', 'maps/dustline.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'maps/dustline.jpg', 'maps/port-meridian.jpg', 'maps/fjord.jpg', 'maps/cape-anvil.jpg', 'maps/amber-coast.jpg', 'maps/amber-coast.jpg', 'maps/cape-anvil.jpg'];
 /** Planned, and marked as such: none of this is in the game yet. */
-export const PLANNED = [['Crates', 'Three things inside, you choose one. Earned by playing, not bought.'], ['Mastery', 'For every gun and vehicle, by what you do with it for your side.']];
+export const PLANNED = [['Mastery', 'For every gun and vehicle, by what you do with it for your side.']];
 export const PAYS = [['The battle fought', 200], ['The battle won', 150], ['Squad jobs done', 75], ['Places taken', 50], ['Vehicles destroyed', 40], ['Soldiers revived', 25], ['Enemies taken out', 10]];

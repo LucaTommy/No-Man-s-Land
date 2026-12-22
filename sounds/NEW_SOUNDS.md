@@ -31,6 +31,9 @@ For the orders of the day and the medals. The game already asks for these, so th
 
 For the lobby. I connect them once they are recorded:
 
+- `crate_open`: the wooden lid of an army crate levered up on two iron hinges, a creak and a knock at the end, about 1.5 seconds
+- `crate_take`: something heavy lifted out of dry straw, short
+- `crate_wear`: a brush of paint over metal, two strokes, about 1 second
 - `lobby_projector`: a loop of an old film projector rattling, 10 to 15 seconds
 - `lobby_paper`: a sheet of paper pinned to a wooden board, short
 - `lobby_teleprinter`: a loop of a teleprinter in a tent next door, 8 to 12 seconds

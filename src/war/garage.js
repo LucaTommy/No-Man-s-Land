@@ -1,3 +1,4 @@
+import { COAT, bare, dress } from './coat.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V, clamp, clamp01, lerp, damp, rand, pick, wrap, frameQuat } from '../math.js';
@@ -41,18 +42,21 @@ function bake(node) {
 }
 /** Paint with mud on the lower half. `burn` 1 is a burnt-out wreck. */
 export function paint(U) {
+  for (const [k, u] of Object.entries(bare())) U[k] ||= u;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, flatShading: true, envMapIntensity: 0.75, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 mPos; uniform float floorY;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 mPos, kPos; uniform float floorY;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    kPos=position;
     { vec4 w=vec4(position,1.);
     #ifdef USE_INSTANCING
       w=instanceMatrix*w;
     #endif
     mPos=vec3(position.xz,(modelMatrix*w).y-floorY); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 mPos; uniform float burn, grime; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
+    varying vec3 mPos, kPos; ${COAT}
+    uniform float burn, grime; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-    { float n=n2(mPos.xy*3.1+mPos.z*2.3)*.6+n2(mPos.xy*9.+mPos.z*7.)*.4, mud=smoothstep(1.15,.1,mPos.z+n*.5)*.75+smoothstep(.62,.95,n)*.16; diffuseColor.rgb=mix(diffuseColor.rgb*1.35,vec3(.17,.125,.075),clamp(mud,0.,.82));
+    { diffuseColor.rgb=coated(diffuseColor.rgb,kPos); float n=n2(mPos.xy*3.1+mPos.z*2.3)*.6+n2(mPos.xy*9.+mPos.z*7.)*.4, mud=smoothstep(1.15,.1,mPos.z+n*.5)*.75+smoothstep(.62,.95,n)*.16; diffuseColor.rgb=mix(diffuseColor.rgb*1.35,vec3(.17,.125,.075),clamp(mud,0.,.82));
     if(grime>0.){ float sp=n2(mPos.xy*23.+mPos.z*17.)*.55+n2(mPos.xy*57.+mPos.z*41.)*.45, streak=n2(vec2((mPos.x+mPos.y)*8.,mPos.z*1.1)), dust=smoothstep(.45,.85,n2(mPos.xy*2.6+mPos.z*1.9+7.)), chip=smoothstep(.83,.9,n2(mPos.xy*44.+mPos.z*37.+3.));
       diffuseColor.rgb*=1.-grime*(smoothstep(.4,.95,sp)*.3+streak*.22); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.17,.12),grime*dust*.4); diffuseColor.rgb+=grime*chip*.05; } diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.01)+vec3(.045,.022,.01)*n,burn*(.75+.25*n)); }`);
   }; mat.customProgramCacheKey = () => 'motor'; return mat;
@@ -105,7 +109,7 @@ class Marks {
 export class Body {
   constructor(garage, v, still = false) {
     Object.assign(this, { garage, v }); const K = v.K, name = K.model; let F = garage.parts; this.U = { burn: { value: 0 }, floorY: { value: 0 }, grime: { value: K.base ? 1 : 0 } }; const mat = (this.mat = paint(this.U)), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
-    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); if (K.dye) F = dyed(garage, K.dye); if (K.wash) F = washed(garage, K); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); if (v.coax?.D.salvo) this.pods(); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
+    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); if (K.dye) F = dyed(garage, K.dye); if (K.wash) F = washed(garage, K); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); if (v.coax?.D.salvo) this.pods(); if (v.mortar) this.tube(); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
     this.riders = K.seats.map(() => null); this.fly = null; if (still) return; this.run = RUN[K.base || K.id]; this.wheels = []; const by = new Map(); for (const [n, p] of Object.entries(garage.spots)) { if (!n.startsWith(`${name}_W`)) continue; const kind = n.split('_')[1].replace(/[\d-]+$/, ''), w = { x: p.x, y: p.y, z: p.z, r: this.run.r[kind] ?? this.run.r[kind[0]], front: kind === 'WF', side: Math.sign(p.x) }, g = F[n]; if (!by.has(g)) by.set(g, []); by.get(g).push(w); }
     for (const [g, list] of by) { const m = new THREE.InstancedMesh(g, mat, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); this.wheels.push({ m, list }); }
     if (K.tank && K.links !== false) { this.band = garage.bands[K.id] ||= band(this.run); const n = this.band.n * 2, m = (this.links = new THREE.InstancedMesh(F[`${name}_Link`], mat, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); }
@@ -117,6 +121,12 @@ export class Body {
     const { x, y, z } = (this.v.pod = this.v.K.pod.clone());
     const box = new THREE.MeshStandardMaterial({ color: '#4a4c3c', roughness: 0.85 }), hole = new THREE.MeshStandardMaterial({ color: '#141412', roughness: 1 });
     for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.62, 1.4), box); p.position.set(sx * x, y, z); p.castShadow = true; this.turret.add(p); for (let r = 0; r < 3; r++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10), hole); t.rotation.x = Math.PI / 2; t.position.set(sx * x + (r === 1 ? 0 : 0.09 * (r - 1)), y + (r === 1 ? 0.13 : -0.13), z - 0.71); this.turret.add(t); } }
+  }
+  /** The mortar on the back: a turning plate, two struts and a short thick barrel. */
+  tube() {
+    const [x, y, z] = this.v.K.mortar.at, mat = new THREE.MeshStandardMaterial({ color: this.v.K.base ? '#55584a' : '#4c4d45', roughness: 0.6, metalness: 0.35 }), dark = new THREE.MeshStandardMaterial({ color: '#121211', roughness: 1 }), t = (this.turn_ = new THREE.Group()), b = (this.tip_ = new THREE.Group()), put = (g, m, X, Y, Z, to) => { const o = new THREE.Mesh(g, m); o.position.set(X, Y, Z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+    t.position.set(x, y, z); b.position.y = 0.1; b.rotation.x = 1; t.add(b); this.hull.add(t); put(new THREE.CylinderGeometry(0.52, 0.58, 0.14, 14), mat, 0, -0.3, 0, t); for (const s of [-1, 1]) put(new THREE.BoxGeometry(0.09, 0.62, 0.42), mat, s * 0.27, 0, 0, t);
+    const pipe = (r0, r1, l, Z, m) => { put(new THREE.CylinderGeometry(r0, r1, l, 12), m, 0, 0, Z, b).rotation.x = -Math.PI / 2; }; pipe(0.17, 0.2, 0.5, 0.05, mat); pipe(0.14, 0.16, 1.1, -0.7, mat); pipe(0.175, 0.175, 0.12, -1.22, mat); pipe(0.11, 0.11, 0.02, -1.29, dark);
   }
   /** The turret goes up with the ammunition. */
   blow() { this.U.burn.value = 1; if (!this.turret) return; this.fly = { p: V().setFromMatrixPosition(this.v.top), q: new THREE.Quaternion().setFromRotationMatrix(this.v.top), v: V(rand(-2.5, 2.5), rand(7, 10), rand(-2.5, 2.5)), w: V(rand(-1.4, 1.4), rand(-1, 1), rand(-1.6, 1.6)), on: true, g: this.v.barrel.clone() }; this.fly.rel = m1.copy(this.v.top).invert().multiply(this.v.barrel).clone(); }
@@ -130,6 +140,7 @@ export class Body {
       else { set(this.turret, v.top); m1.makeTranslation(0, 0, v.slide.x); set(this.barrel, m1.premultiply(v.barrel)); }
     }
     this.guns.forEach((g, i) => { if (!g) return; const S = K.seats[i], w = v.mounts[i]; g.visible = !this.fly && !(v.state === 'wreck' && K.tank); q1.setFromEuler(e1.set(w.pitch, w.yaw, 0)); m1.compose(post(S, w.yaw, b).addScaledVector(a.set(0, 0, 1).applyQuaternion(q1), (w.kick || 0) * 0.04), q1, c.set(1, 1, 1)); set(g, m1.premultiply(S.turret ? v.top : v.hull)); (v.gunQ ||= new THREE.Quaternion()).setFromRotationMatrix(g.matrix); });
+    if (this.turn_) { const T = v.tube_ || { yaw: 0, pitch: 0.95 }, k = Math.min(1, dt * 4), R = this.turn_.rotation; R.y += Math.atan2(Math.sin(T.yaw - R.y), Math.cos(T.yaw - R.y)) * k; this.tip_.rotation.x += (T.pitch - this.tip_.rotation.x) * k; this.turn_.visible = v.state !== 'wreck'; }
     // Wheels and tracks, each side at its own speed.
     const wide = this.run.x || 0.7; for (const s of [0, 1]) this.way[s] += (v.v + v.spin * (s ? 1 : -1) * wide * (K.tank ? 1 : 0)) * dt; this.steer = damp(this.steer, K.tank ? 0 : clamp((v.spin * 2.4) / Math.max(1.5, Math.abs(v.v)) * Math.sign(v.v || 1), -0.55, 0.55), 12, dt);
     for (const { m, list } of this.wheels) { list.forEach((w, i) => { q1.setFromAxisAngle(X, -this.way[w.side > 0 ? 1 : 0] / w.r); if (w.front) q1.premultiply(q2.setFromAxisAngle(UP, this.steer)); if (w.side < 0) q1.multiply(q2.setFromAxisAngle(UP, Math.PI)); m.setMatrixAt(i, m1.compose(a.set(w.x, w.y, w.z), q1, b.set(1, 1, 1))); }); m.instanceMatrix.needsUpdate = true; set(m, v.hull); }
@@ -159,14 +170,16 @@ export class Body {
 
 export class Garage {
   /** `body()` makes a Character; take / give: guns from the rack. */
-  constructor({ scene, files, fleet, map, fx, audio, body, take, give, make, camera, mine, riders = 12 }) {
-    Object.assign(this, { scene, fleet, map, fx, audio, take, give, camera, mine }); this.ring = new THREE.CircleGeometry(1, 40); this.parts = {}; this.spots = {}; this.bands = {}; this.stick = {}; const seen = new Map();
+  constructor({ scene, files, fleet, map, fx, audio, body, take, give, make, camera, mine, me, wear, riders = 12 }) {
+    Object.assign(this, { scene, fleet, map, fx, audio, take, give, camera, mine, me, wear }); this.ring = new THREE.CircleGeometry(1, 40); this.parts = {}; this.spots = {}; this.bands = {}; this.stick = {}; const seen = new Map();
     for (const file of files) file.scene.updateWorldMatrix(true, true); for (const o of files.flatMap((f) => f.scene.children)) { const g = o.geometry || o.children[0]?.geometry; if (!seen.has(g)) seen.set(g, bake(o)); this.parts[o.name] = seen.get(g); this.spots[o.name] = o.position.clone(); if (o.name.endsWith('_Decals')) this.stick[o.name.slice(0, -7)] = o; }
     this.marks = new Marks(scene); this.riders = [...Array(riders)].map(() => new Rider(body())); this.list = fleet.list.map((v) => make(this, v));
   }
   of(v) { return this.list[this.fleet.list.indexOf(v)]; }
-  update(dt, at, reach) { for (const B of this.list) { const v = B.v; if (v.live && !v.K.air && Math.abs(v.v) > 0.8) this.map.grass.press(v.pos.x, v.pos.z, v.K.tank ? 1.5 : 0.8); if (v.state === 'gone' || Math.hypot(v.pos.x - at.x, v.pos.z - at.z) > reach + (v.K.air ? 45 : v.K.rails ? 26 : 9)) B.hide(); else B.update(dt); } }
+  /** The vehicle you drive wears your colours, until it is gone. */
+  colours() { const v = this.mine?.(), B = v && v.driver && v.driver === this.me?.() && !v.K.rails && this.of(v); if (B && !B.dressed) dress(B, this.wear || {}); for (const o of this.list) if (o.dressed && o.v.state === 'gone') dress(o, null); }
+  update(dt, at, reach) { this.colours(); for (const B of this.list) { const v = B.v; if (v.live && !v.K.air && Math.abs(v.v) > 0.8) this.map.grass.press(v.pos.x, v.pos.z, v.K.tank ? 1.5 : 0.8); if (v.state === 'gone' || Math.hypot(v.pos.x - at.x, v.pos.z - at.z) > reach + (v.K.air ? 45 : v.K.rails ? 26 : 9)) B.hide(); else B.update(dt); } }
   /** Drawn once behind the loading screen. */
   warm(p) { for (const B of this.list) { B.root.visible = true; B.root.traverse((o) => { if (o.isMesh && o.matrix) o.matrix.setPosition(p); }); } }
-  clear() { this.marks.clear(); for (const B of this.list) B.clean(); }
+  clear() { this.marks.clear(); for (const B of this.list) { B.clean(); if (B.dressed) dress(B, null); } }
 }

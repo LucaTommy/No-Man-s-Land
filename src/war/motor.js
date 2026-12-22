@@ -4,7 +4,7 @@ import { terrain } from '../ground.js';
 import { HX, HZ, WATER } from './land.js';
 import { BASES } from './map.js';
 import { Crew } from './crew.js';
-import { ARMS, rackName } from './arms.js';
+import { ARMS, TOSS, charge, rackName } from './arms.js';
 import { launcherOf } from './guns.js';
 import { MODERN } from './era.js';
 import { MAP } from './maps/index.js';
@@ -118,13 +118,17 @@ export class Motor {
   constructor(fleet, K, i) {
     Object.assign(this, { fleet, K, i, M: fleet.match, map: fleet.map, home: K.team }); this.crew = K.seats.map(() => null); this.pos = V(); this.vel = V(); this.slip = V(); this.q = new THREE.Quaternion(); this.hull = new THREE.Matrix4(); this.top = new THREE.Matrix4(); this.barrel = new THREE.Matrix4(); this.aim = V(); this.I = { mx: 0, mz: 0, fire: false, mg: false, fix: false, face: null };
     this.rock = new Spring(62, 7.5); this.sway = new Spring(70, 8); this.slide = new Spring(95, 17); this.state = 'gone'; this.t = 0; this.seen = [-99, -99]; this.mounts = K.seats.map((s) => (s.mount ? { yaw: 0, pitch: 0, at: V(), fire: false, p: V(), d: V(0, 0, -1) } : { at: V(), fire: false, p: V(), d: V(0, 0, -1) }));
-    this.cannon = K.cannon ? new Arm(ARMS[K.cannon]) : null; this.coax = K.coaxial ? new Arm(ARMS[K.coaxial]) : null; this.arms = K.seats.map((s) => (s.arm ? new Arm(ARMS[s.arm]) : null)); this.brain = new Crew(this);
+    this.cannon = K.cannon ? new Arm(ARMS[K.cannon]) : null; this.coax = K.coaxial ? new Arm(ARMS[K.coaxial]) : null; this.arms = K.seats.map((s) => (s.arm ? new Arm(ARMS[s.arm]) : null)); this.mortar = K.tank && K.mortar ? new Arm(ARMS[K.mortar.arm]) : null; this.tossed = K.tank ? new Arm(TOSS) : null; this.brain = new Crew(this);
     const box = (hw, hd, h) => ({ x: 0, z: 0, hw, hd, h, y: 0, c: 1, s: 0, r: Math.hypot(hw, hd), m: 0, on: false, soft: true, tag: 'vehicle', vehicle: this }); this.box = box(K.wide, K.long, K.tall); this.boxes = [this.box]; if (K.tank) this.boxes.push((this.lid = box(K.head[0], K.head[1], K.head[2]))); fleet.map.solids.movers.push(...this.boxes);
     const r = K.wide * 0.98, l = K.long - r; this.discs = K.tank ? [-l, 0, l] : [-l, -l / 3, l / 3, l]; this.r = r;
   }
   get live() { return this.state === 'ready'; }
   /** Smoke launchers: two salvos, a ring of smoke that nobody can see or aim through. */
   veil() { if (!this.K.tank || !this.live || this.puffs <= 0 || this.M.now < this.puffAt) return false; this.puffs--; this.puffAt = this.M.now + 16; this.flareT = this.M.now + 4; this.fleet.on.veil?.(this); return true; }
+  /** Flares (V). Today they burn beside the tank and a missile goes after them; in 1944 one goes up over the pointer and shows who is there. */
+  toss() { const F = this.tossed; if (!F?.ready || !this.live) return false; F.shot(); if (MODERN) this.flareT = this.M.now + 2.6; this.fleet.on.flares?.(this); return true; }
+  /** Either the hands are on the tools or on the guns, never both. */
+  get mending() { return !!this.I.fix && this.hp < this.K.hp && Math.abs(this.v) < 0.5; }
   get driver() { return this.crew[0]; }
   get people() { return this.crew.filter(Boolean); }
   /** The army whose people are in it, or null when it is empty. */
@@ -137,7 +141,7 @@ export class Motor {
 
   /** A new one, standing at headquarters. */
   arrive() {
-    const p = this.pad; this.state = 'ready'; this.hp = this.K.hp; this.pos.set(p.x, 0, p.z); this.yaw = p.yaw; this.v = this.spin = this.ty = this.tp = this.pitch = this.roll = 0; this.rev = false; this.vel.set(0, 0, 0); this.slip.set(0, 0, 0); this.idle = 0; this.by = null; this.fired = -9; this.hot = -9; this.went = 0; this.kick = 0; this.puffs = 2; this.puffAt = -9; for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
+    const p = this.pad; this.state = 'ready'; this.hp = this.K.hp; this.pos.set(p.x, 0, p.z); this.yaw = p.yaw; this.v = this.spin = this.ty = this.tp = this.pitch = this.roll = 0; this.rev = false; this.vel.set(0, 0, 0); this.slip.set(0, 0, 0); this.idle = 0; this.by = null; this.fired = -9; this.hot = -9; this.went = 0; this.kick = 0; this.puffs = 2; this.puffAt = -9; this.gunT = -9; this.mortarAt = this.tube_ = this.bomb = null; if (this.K.tank) { this.mortar?.fill(); this.tossed.fill(); } for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
     this.cannon?.fill(); this.coax?.fill(); for (const g of this.arms) g?.fill(); for (const m of this.mounts) { m.yaw = m.pitch = 0; m.fire = false; } this.I.mx = this.I.mz = 0; this.I.fire = this.I.mg = this.I.fix = this.I.fwd = false; this.I.face = null; this.brain.start(); this.settle(1); this.place(); for (const b of this.boxes) b.on = true; this.fleet.on.arrive?.(this);
   }
   go() { this.state = 'gone'; for (const b of this.boxes) b.on = false; this.fleet.on.gone?.(this); }
@@ -255,6 +259,8 @@ export class Motor {
   }
   shoot(dt) {
     const K = this.K, I = this.I, s = this.driver, on = this.fleet.on; if (this.cannon) {
+      this.tossed?.update(dt); if (this.mending) I.fire = I.mg = false; else if (I.fire || I.mg) this.gunT = this.M.now;
+      const R = this.mortar; if (R && K.tank) { R.update(dt); this.still = Math.abs(this.v) < 0.8; const T = this.mortarAt; if (T && (!s?.alive || !this.still || this.mending)) this.mortarAt = null; else if (T && R.ready) { this.mortarAt = null; this.lob(s, R, T); this.rock.v += 0.35; } }
       const G = this.cannon, full = G.update(dt); if (full) on.loaded?.(this); if (I.fire && s?.alive && G.ready) { G.shot(); const d = this.pointing, from = this.muzzle, k = G.D.kick, l = d.clone().applyQuaternion(q.copy(this.q).invert()); this.fired = s.fired = this.M.now; this.slide.x = 0.42; this.rock.v += -l.z * 0.75 * k; this.sway.v += l.x * 0.6 * k; this.slip.addScaledVector(d, -0.5 * k); on.cannon?.(this, s, from, d, G.D, this.aim); }
       const M = this.coax; M.update(dt); if (M.D.salvo) this.salvo(I, s, on); else if (M.D.guided) this.lance(I, s); else if (I.mg && s?.alive && M.ready) { M.shot(); const d = this.pointing, from = K.coax.clone().applyMatrix4(this.barrel); this.fired = s.fired = this.M.now; on.round?.(this, s, from, d, M.D, this.aim); }
     }
@@ -265,6 +271,12 @@ export class Motor {
     }
   }
 
+  /** One bomb, high: just enough powder for the distance, and the steep one of the two arcs that land on the pointer. */
+  lob(s, R, T) {
+    const D = R.D, from = a.set(...this.K.mortar.at).applyMatrix4(this.hull).clone(), g = 9.8; let hx = T.x - from.x, hz = T.z - from.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l;
+    const x = clamp(l, ...D.range), v = charge(x), y = Math.max(WATER, this.map.land.at(T.x, T.z)) - from.y, disc = v ** 4 - g * (g * x * x + 2 * y * v * v), up = disc > 0 ? Math.atan((v * v + Math.sqrt(disc)) / (g * x)) : Math.PI / 4;
+    R.shot(); this.gunT = this.M.now; this.tube_ = { yaw: wrap(Math.atan2(-hx, -hz) - this.yaw), pitch: up }; this.fired = s.fired = this.M.now; this.fleet.on.round?.(this, s, from, V(hx * Math.cos(up), Math.sin(up), hz * Math.cos(up)), D, V(T.x, 0, T.z)); this.bomb = { x: T.x, z: T.z, t: this.M.now, T: x / (v * Math.cos(up)) };
+  }
   /** The Bastion's launchers: one press empties both, left and right in turn, guided at an aircraft in front of the guns,
    *  straight at the cross otherwise. */
   salvo(I, s, on) {
@@ -295,13 +307,13 @@ export class Motor {
     if (!this.live) return; this.state = 'wreck'; this.hp = 0; this.t = 0; this.v = 0; this.I.mx = this.I.mz = 0; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck'); if (this.K.tank || this.K.boat) this.M.did?.(by, this.K.boat ? 'ship' : 'tank'); by.score += this.K.tank ? 300 : 100; by.tanks = (by.tanks || 0) + (this.K.tank ? 1 : 0); }
     this.fleet.on.wreck?.(this, by, cause, foe); for (const s of men) { this.drop(s); s.hp = -100; this.M.kill(s, by, { ...cause, zone: 'blast', crew: this.K.id }); } if (this.lid) this.lid.on = false;
   }
-  stock() { this.puffs = 2; this.cannon?.fill(); this.coax?.fill(); for (const g of this.arms) g?.fill(); }
+  stock() { this.puffs = 2; if (this.K.tank) { this.mortar?.fill(); this.tossed.fill(); } this.cannon?.fill(); this.coax?.fill(); for (const g of this.arms) g?.fill(); }
 
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') { this.settle(dt); this.place(); return; }
     this.brain.update(dt); this.drive(dt); this.settle(dt); this.place(); this.lay(dt); this.place(); this.shoot(dt); this.carry();
-    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34 || !!this.M.yard?.(this); this.fixing = false; if (this.hp < this.K.hp) { if (slow && base) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { this.mend((this.K.boat ? this.K.hp * 0.034 : this.K.tank ? 42 : 24) * dt); this.fixing = true; } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
-    if (base && slow && (this.store = (this.store || 0) - dt) < 0) { this.store = 4; if ((this.cannon && this.cannon.left < this.cannon.D.carry) || this.arms.some((g) => g && g.left < g.D.carry) || (this.K.tank && this.puffs < 2)) { this.stock(); this.fleet.on.stock?.(this); } }
+    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34 || !!this.M.yard?.(this); this.fixing = false; if (this.hp < this.K.hp) { if (slow && base && this.M.now - (this.gunT ?? -9) > 1.5) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { if (this.M.now - (this.gunT ?? -9) > 1.5) { this.mend((this.K.boat ? this.K.hp * 0.034 : this.K.tank ? 42 : 24) * dt); this.fixing = true; } } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
+    if (base && slow && (this.store = (this.store || 0) - dt) < 0) { this.store = 4; if ((this.cannon && this.cannon.left < this.cannon.D.carry) || this.arms.some((g) => g && g.left < g.D.carry) || (this.K.tank && (this.puffs < 2 || (this.mortar && this.mortar.left < this.mortar.D.carry)))) { this.stock(); this.fleet.on.stock?.(this); } }
   }
   /** Somebody with tools works on it from outside: support is quicker than a medic. Says whether there was anything to do. */
   hurtFor(s) { return this.live && !this.K.air && this.hp < this.K.hp && (this.side ?? this.home) === s.team && Math.abs(this.v) < 1.2; }
@@ -313,8 +325,11 @@ Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V(
 /** All the vehicles of both armies: where they stand, who gets in, and when the next one comes. */
 /** For testing on this computer only: ?try calls the giants (AC-130, Bismarck) at once and keeps their seats free. */
 export const TRY = /^(localhost|127\.)/.test(globalThis.location?.hostname || '') && /[?&]try\b/.test(location.search);
+/** One battle tank of each army carries a mortar behind the turret: the last of the big ones in its row. */
+const heavy = (K) => K.tank && !K.aa && K.hp >= 700 && K.cannon && ARMS[K.cannon].mode !== 'auto';
+const tubed = (K) => ({ ...K, name: `${K.name} with mortar`, mortar: { arm: 'mortar12', at: [0, K.tall + 0.35, K.long * 0.74] } });
 export class Fleet {
-  constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.missiles = new Missiles(this); this.list = FLEET.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, KINDS[k], i))); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
+  constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.missiles = new Missiles(this); this.list = FLEET.flatMap((row) => { const L = row.filter((k) => KINDS[k]), n = L.findLastIndex((k) => heavy(KINDS[k])); return L.map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, i === n ? tubed(KINDS[k]) : KINDS[k], i)); }); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
   /** Parking places: flat and free, close to headquarters and to a road. */
   pads() {
     const F = this.map.field; F.broad(this.map); for (const t of [0, 1]) {

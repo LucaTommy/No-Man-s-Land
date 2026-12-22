@@ -1,5 +1,6 @@
 import { V, clamp, rand, wrap } from '../math.js';
 import { terrain } from '../ground.js';
+import { MODERN } from './era.js';
 
 // The bots inside a vehicle. The driver picks a flag, finds a road wide enough, keeps some distance and works the cannon; everyone
 // else has a gun. They only use what a person can use: direction, aim, fire. Far from the camera hits are decided by dice.
@@ -61,6 +62,7 @@ export class Crew {
     else if (this.mend) { if (calm && !(foe && l < 45 && this.sees(foe.chest, foe.K ? foe : foe.ride))) { go = false; I.fix = true; } else if (foe) { I.fwd = false; const k = 1 / (l || 1); I.mx = (p.x - foe.pos.x) * k; I.mz = (p.z - foe.pos.z) * k; go = false; } }
     else if (K.tank && foe?.K?.tank && l < 110) { this.pause += dt; go = this.pause > 7; if (this.pause > 10) this.pause = 0; if (!go) I.face = foe.pos; }        // tank against tank: stand, show the front, move on now and then
     else if (K.tank && foe && l < 24) { go = false; I.face = foe.pos; }
+    if (m.mortar && K.tank && !this.mend && this.pound(d, dt, foe ? l : 999)) go = false;
     if (go && off < (K.tank ? 15 : 8)) { go = false; this.there += dt; if (K.tank && foe) I.face = foe.pos; if (!K.tank) this.arrive(d); } else if (go && K.tank && foe && l < 45) push = 0.55;
     if (this.back > 0) { this.back -= dt; I.fwd = false; const a = m.yaw + this.turn; I.mx = Math.sin(a); I.mz = Math.cos(a); }
     else if (go && F.track(G.wide[this.kind], F.wide[this.kind], p, this.to, 10)) {
@@ -71,7 +73,16 @@ export class Crew {
     }
     // The engine roars and nothing moves.
     if ((this.beat += dt) > 1.3) { this.beat = 0; const gone = flat(this.mark, p); this.mark.x = p.x; this.mark.z = p.z; if (go && push > 0.3 && this.back <= 0 && gone < 0.7) { this.stuck++; this.back = rand(1.2, 2.2); this.turn = rand(-0.75, 0.75); if (this.stuck > 4 && M.away(p) > 110) { const o = F.roomy(this.to.x, this.to.z, F.wide[this.kind]); p.x = o.x; p.z = o.z; this.stuck = 0; this.back = 0; } } else if (gone > 4) this.stuck = 0; }
-    if (K.tank) { if (this.now - (m.threat ?? -9) < 1.2 && Math.random() < dt * 1.6) m.veil(); if (M.now - m.hot < 1.5 && m.health < 0.5 && Math.random() < dt * 0.6) m.veil(); this.shoot(d, dt, l); }
+    if (K.tank) { if (this.now - (m.threat ?? -9) < 1.2 && Math.random() < dt * 1.6) m.toss() || m.veil(); if (!MODERN && !foe && H?.pos && this.now - m.hot < 2.5 && flat(H.pos, p) < 110 && Math.random() < dt * 0.35) { m.aim.copy(H.pos); m.toss(); } if (M.now - m.hot < 1.5 && m.health < 0.5 && Math.random() < dt * 0.6) m.veil(); this.shoot(d, dt, l); }
+  }
+  /** The tank with the mortar: with nobody close, it stops now and then and drops a bomb on a crowd round a place, or on a vehicle that stands still. */
+  pound(d, dt, l) {
+    const m = this.m, M = m.M, R = m.mortar, T = d.team; if (l < 55 || this.now - m.hot < 1.5) { this.bed = null; return false; }
+    if (this.bed) { const w = this.bed; w.t -= dt; if (w.t < 0) { this.bed = null; return false; } if (Math.abs(m.v) < 0.5 && R.ready) { this.bed = null; const from = V(...m.K.mortar.at).applyMatrix4(m.hull), y = Math.atan2(-(w.x - from.x), -(w.z - from.z)); m.tube_ = { yaw: wrap(y - m.yaw), pitch: 1.1 }; R.shot(); m.fired = d.fired = this.now; m.fleet.missiles.shell(m, d, from, w, R.D, 2); this.poundT = rand(16, 30) * (1.5 - d.skill * 0.5); } return true; }
+    if ((this.poundT = (this.poundT ?? rand(12, 25)) - dt) > 0) return false; this.poundT = rand(3, 6); if (!R.ready) return false; const [a, b] = R.D.range, ok = (q) => { const k = flat(q, m.pos); return k > a + 10 && k < b * 0.95 && !M.armies[T].some((s) => s.alive && flat(s.pos, q) < 16); }; let best = null, bs = 1.4;
+    for (const f of M.flags) { const n = f.near[1 - T]; if (n < 2) continue; const men = M.armies[1 - T].filter((s) => s.alive && !s.hidden && !s.ride && flat(s.pos, f) < 26); if (!men.length) continue; const q = men[(Math.random() * men.length) | 0].pos, s = n * 0.6 + rand(0.8); if (s > bs && ok(q)) { bs = s; best = q; } }
+    for (const o of m.fleet.list) if (o.live && !o.K.air && o.side === 1 - T && !o.hidden && Math.abs(o.v) < 1 && this.now - (o.seen?.[T] ?? -99) < 12 && ok(o.pos)) { const s = 1.6 + rand(0.8); if (s > bs) { bs = s; best = o.pos; } }
+    if (best) { const k = flat(best, m.pos) * (0.015 + 0.03 * (1 - d.skill)); this.bed = { x: best.x + rand(-k, k), z: best.z + rand(-k, k), t: 8 }; } return !!best;
   }
   /** A jeep is there: whoever has no gun to stay with gets out. */
   arrive(d) {

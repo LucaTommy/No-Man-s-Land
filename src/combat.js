@@ -14,13 +14,13 @@ export const THROWABLES = {
 /** Stuck on a wall, then set off from a distance. Opens a doorway and stuns whoever is behind it. */
 export const CHARGE = { name: 'Breaching charge', model: 'Dynamite_Pack', carry: 2, reach: 1.45, fuse: 2.6, r: 5, dmg: 170, stun: 5.5 };
 /** What an explosion does to walls: [metres it breaks, the most one blast can do]. One frag only cracks a wall, the second one opens it. */
-const SHARDS = { frag: 46, barrel: 24, lnch_rpg7: 34, lnch_fim92_stinger: 24, kwk36: 44, m3: 38, lnch_panzerfaust_60: 18, lnch_bazooka: 18, tank: 30, kubel: 16, willys: 16, bk37: 12, hvar: 24, bomb: 70, mortar81: 90, mortar600: 140, bomb_small: 34, plane: 26 }, SHARD = { id: 'frag', dmg: 30 };           // fragments thrown by each, and what one does
+const SHARDS = { frag: 46, barrel: 24, lnch_rpg7: 34, lnch_fim92_stinger: 24, kwk36: 44, m3: 38, lnch_panzerfaust_60: 18, lnch_bazooka: 18, tank: 30, kubel: 16, willys: 16, bk37: 12, hvar: 24, bomb: 70, mortar81: 90, mortar12: 50, mortar600: 140, bomb_small: 34, plane: 26 }, SHARD = { id: 'frag', dmg: 30 };           // fragments thrown by each, and what one does
 /** How bad it is at `d` metres: 1 in the deadly core, then falling to nothing at `r`. */
 export const blastAt = (d, r) => { const core = r * 0.38; return d <= core ? 1 : clamp01(1 - (d - core) / (r - core)) ** 1.4; };
-const WRECK = { frag: [0.6, 0.7], barrel: [0.85, 1], lnch_rpg7: [1.35, 1], lnch_fim92_stinger: [1.25, 1], kwk36: [1.7, 1.25], m3: [1.55, 1.15], lnch_panzerfaust_60: [1.25, 1], lnch_bazooka: [1.25, 1], tank: [1.6, 1], kubel: [1, 0.8], willys: [1, 0.8], bk37: [0.9, 0.8], hvar: [1.4, 1.1], bomb: [2.6, 1.6], mortar81: [5, 2.4], mortar600: [9, 3.4], bomb_small: [1.9, 1.3], plane: [1.6, 1], oil: [5.5, 2.4], spear: [2.8, 1.8], lance: [1.5, 1.25], mortar120: [3.6, 2.2], mirv: [4.4, 2.4], cruise: [5.4, 2.6], navy127: [2.2, 1.4], navy76: [1.5, 1.1], fuel: [1.2, 1],
+const WRECK = { frag: [0.6, 0.7], barrel: [0.85, 1], lnch_rpg7: [1.35, 1], lnch_fim92_stinger: [1.25, 1], kwk36: [1.7, 1.25], m3: [1.55, 1.15], lnch_panzerfaust_60: [1.25, 1], lnch_bazooka: [1.25, 1], tank: [1.6, 1], kubel: [1, 0.8], willys: [1, 0.8], bk37: [0.9, 0.8], hvar: [1.4, 1.1], bomb: [2.6, 1.6], mortar81: [5, 2.4], mortar12: [2.8, 1.8], mortar600: [9, 3.4], bomb_small: [1.9, 1.3], plane: [1.6, 1], oil: [5.5, 2.4], spear: [2.8, 1.8], lance: [1.5, 1.25], mortar120: [3.6, 2.2], mirv: [4.4, 2.4], cruise: [5.4, 2.6], navy127: [2.2, 1.4], navy76: [1.5, 1.1], fuel: [1.2, 1],
   kodiak120: [1.8, 1.3], sam: [1.1, 0.9], sam_r: [1.3, 1], aam: [1.6, 1.15], hydra: [1.35, 1.05], pods: [1.25, 1], ac30: [0.85, 0.75], chin30: [0.6, 0.6], gau8: [0.6, 0.6] };   // today's war
 /** The crater each one leaves in open ground: [radius, depth]. */
-const CRATER = { kodiak120: [2.3, 0.6], sam: [1.4, 0.4], sam_r: [1.6, 0.46], aam: [2.2, 0.62], hydra: [1.7, 0.5], pods: [1.6, 0.46], ac30: [0.9, 0.26], frag: [1.55, 0.52], barrel: [1.7, 0.48], lnch_rpg7: [2.1, 0.8], lnch_fim92_stinger: [1.6, 0.5], kwk36: [1.95, 0.64], m3: [1.8, 0.58], lnch_panzerfaust_60: [1.1, 0.35], lnch_bazooka: [1.1, 0.35], tank: [2.4, 0.5], kubel: [1.5, 0.3], willys: [1.5, 0.3], bk37: [0.9, 0.25], hvar: [1.5, 0.5], bomb: [3.1, 1.15], mortar81: [5.2, 1.6], mortar600: [8.5, 2.6], cruise: [5.4, 1.7], bomb_small: [2.2, 0.78], plane: [2.3, 0.5] };
+const CRATER = { kodiak120: [2.3, 0.6], sam: [1.4, 0.4], sam_r: [1.6, 0.46], aam: [2.2, 0.62], hydra: [1.7, 0.5], pods: [1.6, 0.46], ac30: [0.9, 0.26], frag: [1.55, 0.52], barrel: [1.7, 0.48], lnch_rpg7: [2.1, 0.8], lnch_fim92_stinger: [1.6, 0.5], kwk36: [1.95, 0.64], m3: [1.8, 0.58], lnch_panzerfaust_60: [1.1, 0.35], lnch_bazooka: [1.1, 0.35], tank: [2.4, 0.5], kubel: [1.5, 0.3], willys: [1.5, 0.3], bk37: [0.9, 0.25], hvar: [1.5, 0.5], bomb: [3.1, 1.15], mortar81: [5.2, 1.6], mortar12: [2.7, 0.9], mortar600: [8.5, 2.6], cruise: [5.4, 1.7], bomb_small: [2.2, 0.78], plane: [2.3, 0.5] };
 
 /** Distance along a ray to a capsule a-b of radius r, or -1. */
 function capsule(o, d, a, b, r) {
@@ -220,7 +220,7 @@ export class World {
       this.hooks.breached?.(g);
     }
     if (g.type === 'frag') this.explode(p, { r: g.T.r, dmg: g.T.dmg, by: g.by });
-    if (g.type === 'smoke') { this.audio.play('smoke_pop', { at: p }); const c = { x: p.x, y: terrain.at(p.x, p.z) + 1, z: p.z, r: 0.5, max: g.T.r, t: g.T.time, acc: 0 }; this.clouds.push(c); this.solids.smokes.push(c); }
+    if (g.type === 'smoke') { this.audio.play('smoke_pop', { at: p }); const c = { x: p.x, y: terrain.at(p.x, p.z) + 1, z: p.z, r: 0.5, max: g.T.r, t: g.T.time, acc: 0, col: g.by?.smoke }; this.clouds.push(c); this.solids.smokes.push(c); }
     if (g.type === 'molotov') { this.audio.play('molotov_break', { at: p }); this.ignite(p.x, p.z, g.by); this.noise({ pos: p, team: g.by.team }, 14); }
     if (g.type === 'stun') {
       this.fx.stunFlash(p); this.audio.play('stun_bang', { at: p }); const eye = p.clone().setY(0.6 + terrain.at(p.x, p.z));

@@ -30,7 +30,7 @@ export class Host {
     after(w, 'explode', ([p, o]) => this.near(p, ['x', xyz(p), o.r, o.id || 'frag', o.steel || 0], null, 1e9));
     const fell = w.onDeath; w.onDeath = (f, by) => { const B = f.blow; if (f.s && B) this.near(f.pos, ['d', num(f.s), dir(B.dir), Math.round(B.n), B.blast ? [xyz(B.blast.at), B.blast.power] : null]); fell.call(w, f, by); };
     for (const [k, c] of [['cannon', 'c'], ['round', 'r'], ['heavy', 'h']]) { const old = on[k]; on[k] = (v, s, from, d, D, aim) => { this.near(from, [c, car(v), num(s), xyz(from), dir(d), D.id, xyz(aim)]); old(v, s, from, d, D, aim); }; }
-    after(on, 'bomb', ([v, s, p, D]) => this.near(p, ['b', car(v), num(s), xyz(p), D.id])); after(on, 'veil', ([v]) => this.near(v.pos, ['v', car(v)])); after(on, 'roll', ([v]) => this.near(v.pos, ['o', car(v)]));
+    after(on, 'bomb', ([v, s, p, D]) => this.near(p, ['b', car(v), num(s), xyz(p), D.id])); after(on, 'veil', ([v]) => this.near(v.pos, ['v', car(v)])); after(on, 'flares', ([v]) => this.near(v.pos, ['y', car(v)])); after(on, 'roll', ([v]) => this.near(v.pos, ['o', car(v)]));
     after(G.match.on, 'start', ([n]) => { this.row.clear(); this.kits.clear(); for (const p of this.all) p.out.push(['n', n]); });
   }
   /** Something that happened: for everybody close enough to notice. `but`: whoever did it on foot has seen it already. */
@@ -89,7 +89,7 @@ export class Host {
   }
   /** What the gauges of their seat show. */
   cockpit(s) {
-    const v = s.ride, A = (g) => g && [g.ammo, g.left === Infinity ? -1 : g.left, +g.load.toFixed(2)], R = (r) => r && [r.left, +r.wait.toFixed(2)]; return { k: 'r', v: this.W.cars.indexOf(v), cannon: A(v.cannon), coax: A(v.coax), arm: A(v.arms[s.seat]), gun: A(v.gun), rack: R(v.rack), bay: R(v.bay), puffs: v.puffs, fix: !!v.fixing, edge: !!v.edge, off: v.off || 0, nose: v.nose && xyz(v.nose.clone().sub(v.pos)), sight: v.sight && xyz(v.sight) };
+    const v = s.ride, A = (g) => g && [g.ammo, g.left === Infinity ? -1 : g.left, +g.load.toFixed(2)], R = (r) => r && [r.left, +r.wait.toFixed(2)]; return { k: 'r', v: this.W.cars.indexOf(v), cannon: A(v.cannon), coax: A(v.coax), arm: A(v.arms[s.seat]), gun: A(v.gun), rack: R(v.rack), bay: R(v.bay), toss: A(v.tossed), mor: v.K.tank ? A(v.mortar) : undefined, puffs: v.puffs, fix: !!v.fixing, edge: !!v.edge, off: v.off || 0, nose: v.nose && xyz(v.nose.clone().sub(v.pos)), sight: v.sight && xyz(v.sight) };
   }
 
   /** The whole war in numbers; `read` in guest.js takes it apart in the same order. */

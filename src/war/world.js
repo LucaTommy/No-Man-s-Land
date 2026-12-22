@@ -49,7 +49,7 @@ export class WarWorld extends World {
   // --- bullets -----------------------------------------------------------------------------------------------------------
   /** A round leaves the barrel. It falls on the way, so it starts out a little high: it lands where the gun was pointed. */
   fly(by, muzzle, from, d, D, at = by.aimPoint || by.want, skip = null) {
-    const v = D.speed || 200, l = at ? Math.min(D.reach || 160, at.distanceTo(from)) : 30; d = d.clone(); if (!D.lob) d.y += (0.5 * DROP * l) / (v * v); d.normalize();      // a mortar's arc is already worked out
+    const v = D.speed || 200, l = at ? Math.min(D.reach || 160, at.distanceTo(from)) : 30; d = d.clone(); if (!D.lob) d.y += (0.5 * DROP * (D.rocket ? 0.6 : 1) * l) / (v * v); d.normalize();      // a mortar's arc is already worked out
     this.bullets.push({ p: from.clone(), v: d.multiplyScalar(v), by, D, t: 0, far: 0, from: muzzle.clone(), seek: D.seek && !skip && by.lock?.live ? by.lock : null, col: ARMIES[by.team].tracer, skip, w: D.blast ? (D.rocket ? 1.4 : 3.2) : D.scope ? 1.7 : D.cls === 'Pistol' ? 0.9 : 1.15 });
   }
   fly1(b, dt) {
@@ -74,7 +74,7 @@ export class WarWorld extends World {
   /** A missile turns after the plane it is locked on, as hard as it can. Flares fool it most of the time. */
   home(b, dt) {
     const T = b.seek, D = b.D, air = T.K.air; if (air ? !T.shown : !T.live) { b.seek = null; return; } if (T.flareT > T.M.now && b.seen !== T.flareT) { b.seen = T.flareT; if (Math.random() < 0.8) { b.seek = null; return; } }       // flares, or a tank's smoke
-    const sp = b.v.length(), up = air ? 0 : 1.2; if (!air && !b.warned && b.p.distanceTo(T.pos) < 90) { b.warned = true; if (!T.driver?.human && Math.random() < 0.55) T.veil(); }
+    const sp = b.v.length(), up = air ? 0 : 1.2; if (!air && !b.warned && b.p.distanceTo(T.pos) < 90) { b.warned = true; if (!T.driver?.human && Math.random() < 0.55) T.toss?.() || T.veil(); }
     if (b.off === undefined) b.off = stray(T, b.p, 330); a.copy(T.pos).addScaledVector(T.vel, Math.min(1.5, b.p.distanceTo(T.pos) / sp) * 0.7).sub(b.p); a.y += up; if (b.off) { a.add(b.off); if (a.length() < 5 || (b.p.distanceTo(T.pos) < 26 && a.dot(b.v) < 0)) { b.seek = null; return; } } const l = a.length(); if (!b.off && l < (air ? 4.5 : 3)) { b.hit_ = T; return; }
     a.divideScalar(l); u.copy(b.v).divideScalar(sp); const ang = Math.acos(clamp(u.dot(a), -1, 1)); if (ang > 1e-4) u.lerp(a, Math.min(1, (D.agile * dt) / ang)).normalize(); b.v.copy(u).multiplyScalar(sp);
   }
@@ -91,7 +91,7 @@ export class WarWorld extends World {
   arrive(b, d, hit) {
     const D = b.D, by = this.who(b.by), m = hit.motor, p = hit.point.clone().addScaledVector(d, -0.25), wet = p.y < WATER + 0.2 && !m; if (wet) { if (d.y < -0.05) p.addScaledVector(d, (WATER - p.y) / d.y); p.y = WATER; } if (m?.live && m.K.tank && !D.rocket && !b.bounced && hit.normal.dot(d) > -0.4) { b.bounced = true; b.v.addScaledVector(hit.normal, -2 * b.v.dot(hit.normal)).multiplyScalar(0.55); b.v.y = Math.abs(b.v.y) + 14; b.p.copy(p); this.fx.sparks(p, hit.normal, 40); this.audio.play('ricochet', { at: p, near: 0.4 }); if (by && this.foe(m, b.by)) m.hurt(D.dmg * 0.2, by, { id: D.id }); return true; }
     let n = 0; if (m && this.foe(m, b.by)) { m.aim_?.(hit.point); n = m.struck(d, D, by); this.fx.sparks(p, hit.normal, 30); this.audio.play('armour_hit', { at: p, near: 0.3 }); if (b.by.person) this.told(b.by, hit.point, n, m.facing(d) === 2 ? 'back' : 'motor', !m.live); }
-    this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id, steel: D.steel }); this.direct = null; if (wet) this.column(p, D.blast[0]); if (D.lob) { if (wet) this.spout(p); else this.plume(p); this.lobbed?.(p, b); } else if (D.mighty && !m?.K.air) { if (wet) this.spout(p); else this.plume(p); } if (D.id === 'mortar600' && !wet) for (let i = 0; i < 7; i++) this.fx.after(0.12 + i * 0.09, () => { const k = rand(6.28), l = rand(7, 17); this.fx.explode(V(p.x + Math.cos(k) * l, p.y, p.z + Math.sin(k) * l), 1.6); }); return false;
+    this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id, steel: D.steel }); this.direct = null; if (wet) this.column(p, D.blast[0]); if (D.lob) { if (D.small) { if (wet) this.column(p, 8); } else if (wet) this.spout(p); else this.plume(p); this.lobbed?.(p, b); } else if (D.mighty && !m?.K.air) { if (wet) this.spout(p); else this.plume(p); } if (D.id === 'mortar600' && !wet) for (let i = 0; i < 7; i++) this.fx.after(0.12 + i * 0.09, () => { const k = rand(6.28), l = rand(7, 17); this.fx.explode(V(p.x + Math.cos(k) * l, p.y, p.z + Math.sin(k) * l), 1.6); }); return false;
   }
   /** A bullet against steel or sheet metal. */
   clang(b, d, hit, drop) { const m = hit.motor; this.fx.hitWall(hit.point, hit.normal, d, 0.7, true); this.audio.play(m.K.tank ? 'ricochet_small' : 'impact_metal', { at: hit.point, vol: 0.7 }); if (!this.foe(m, b.by)) return; m.aim_?.(hit.point); const n = m.struck(d, { ...b.D, dmg: b.D.dmg * drop }, this.who(b.by)); if (b.by.person && n) this.told(b.by, hit.point, n, 'motor', !m.live); }

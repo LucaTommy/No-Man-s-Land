@@ -44,7 +44,7 @@ export class Visitor {
   }
   /** Everything in here that would decide something does nothing from now on. */
   hush() {
-    const no = () => {}, M = this.match, w = this.world, war = this.war; w.ghost = true; for (const k of ['kill', 'hurt', 'revive', 'pass', 'friend', 'start', 'think', 'follow']) M[k] = no; M.own = (s) => s === this.me; M.update = (dt, eyes) => this.frame(dt, eyes); for (const v of this.W.cars) { for (const k of ['board', 'out', 'swap', 'hurt', 'tend', 'veil', 'mend', 'wreck']) v[k] = k === 'board' || k === 'swap' ? () => false : no; v.struck = () => 0; } this.fleet.update = no; this.fleet.near = this.fleet.near.bind(this.fleet);
+    const no = () => {}, M = this.match, w = this.world, war = this.war; w.ghost = true; for (const k of ['kill', 'hurt', 'revive', 'pass', 'friend', 'start', 'think', 'follow']) M[k] = no; M.own = (s) => s === this.me; M.update = (dt, eyes) => this.frame(dt, eyes); for (const v of this.W.cars) { for (const k of ['board', 'out', 'swap', 'hurt', 'tend', 'veil', 'toss', 'mend', 'wreck']) v[k] = k === 'board' || k === 'swap' ? () => false : no; v.struck = () => 0; } this.fleet.update = no; this.fleet.near = this.fleet.near.bind(this.fleet);
     for (const k of ['explode', 'put', 'loot', 'flare', 'throwItem']) w[k] = no; w.hooks = {}; war.known = (e) => !!e.net?.known;
     war.order = (i) => { war.calling = false; this.say({ k: 'order', i }); }; war.send = (p, f) => this.say({ k: 'send', p: p && [p.x, 0, p.z], f: f ? M.flags.indexOf(f) : -1 }); war.spot = () => { const h = war.hands; if (h.target || h.mark) { this.point(); this.say({ k: 'spot' }); } else war.mark(h.ground); };
   }
@@ -79,7 +79,7 @@ export class Visitor {
         fx.muzzle(from, d, D, s.vel); audio.shot(D.id, from, D.quiet); w.fly(f || s, from, from, d, D, from.clone()); if (e[5] >= 0) Object.assign(w.bullets.at(-1), { seek: cars[e[5]], warned: true }); return;
       }
       case 'c': case 'r': case 'h': { const v = cars[e[1]], s = men[e[2]]; if (!s) return; s.fired = v.fired = this.match.now; if (e[0] === 'c') { v.slide.x = 0.42; v.rock.v += 0.5; } else if (e[0] === 'r') { const i = v.crew.indexOf(s); if (v.mounts[i]) v.mounts[i].kick = 1; } on[{ c: 'cannon', r: 'round', h: 'heavy' }[e[0]]](v, s, vec(e[3]), vec(e[4]), SHOTS[e[5]], vec(e[6])); return; }
-      case 'b': on.bomb(cars[e[1]], men[e[2]], vec(e[3]), SHOTS[e[4]]); return; case 'v': on.veil(cars[e[1]]); return; case 'o': on.roll(cars[e[1]]); return;
+      case 'b': on.bomb(cars[e[1]], men[e[2]], vec(e[3]), SHOTS[e[4]]); return; case 'v': on.veil(cars[e[1]]); return; case 'y': on.flares(cars[e[1]]); return; case 'o': on.roll(cars[e[1]]); return;
       case 'x': { const p = vec(e[1]), i = w.live.findIndex((g) => g.type === 'frag' && g.p.distanceTo(p) < 2.5); if (e[3] === 'frag' && i >= 0) w.scene.remove(w.live.splice(i, 1)[0].o); WarWorld.prototype.explode.call(w, p, { r: e[2], dmg: 0, by: null, id: e[3] }); return; }
       case 'd': { const s = men[e[1]], d = vec(e[2]), blast = e[4] && { at: vec(e[4][0]), power: e[4][1] }; s.gone = Math.max(at, this.at); this.hud.sheet.fight(s); if (s === this.me && (this.life === -1 || (s.state === 'dead' && !s.ride))) return; if (s === this.me && s.ride) { const v = s.ride; s.state = 'down'; s.ride = null; this.mount(s, v, false); return; } s.state = 'down'; if (s.f && !s.f.dead) s.f.die(d, s.f.chest.clone(), e[3], null, blast); return; }
       case 'a': this.slides?.go(e[1]); return;
@@ -151,7 +151,7 @@ export class Visitor {
     if (!b.busy && !f.reloading && !s.ride) b.guns.forEach(([ammo, spare], i) => { const g = f.guns[i]; if (!g) return; if (i !== f.idx || (g.sinceShot ?? 9) > 0.8) { if (g.ammo !== ammo) { g.ammo = ammo; if (ammo > 0) g.loaded = true; } } g.reserve = spare === 65535 ? Infinity : spare; });
   }
   gauges(m) {
-    const v = this.W.cars[m.v], s = this.me, A = (g, a) => { if (g && a) { g.ammo = a[0]; g.left = a[1] < 0 ? Infinity : a[1]; g.load = a[2]; } }, R = (r, a) => { if (r && a) { r.left = a[0]; r.wait = a[1]; } }; if (!s || s.ride !== v) return; A(v.cannon, m.cannon); A(v.coax, m.coax); if (m.arm && !v.arms[s.seat]) v.arms[s.seat] = new Arm({ ...s.gun, carry: 240, load: 2.6 }, s.gun.id); A(v.arms[s.seat], m.arm); A(v.gun, m.gun); R(v.rack, m.rack); R(v.bay, m.bay); v.puffs = m.puffs; v.fixing = m.fix; v.edge = m.edge; v.off = m.off; if (m.nose) v.nose.copy(v.pos).add(V(...m.nose)); if (m.sight) v.sight.set(...m.sight);
+    const v = this.W.cars[m.v], s = this.me, A = (g, a) => { if (g && a) { g.ammo = a[0]; g.left = a[1] < 0 ? Infinity : a[1]; g.load = a[2]; } }, R = (r, a) => { if (r && a) { r.left = a[0]; r.wait = a[1]; } }; if (!s || s.ride !== v) return; A(v.cannon, m.cannon); A(v.coax, m.coax); if (m.arm && !v.arms[s.seat]) v.arms[s.seat] = new Arm({ ...s.gun, carry: 240, load: 2.6 }, s.gun.id); A(v.arms[s.seat], m.arm); A(v.gun, m.gun); R(v.rack, m.rack); R(v.bay, m.bay); A(v.tossed, m.toss); if (v.K.tank) A(v.mortar, m.mor); v.puffs = m.puffs; v.fixing = m.fix; v.edge = m.edge; v.off = m.off; if (m.nose) v.nose.copy(v.pos).add(V(...m.nose)); if (m.sight) v.sight.set(...m.sight);
   }
 
   // --- what you do ----------------------------------------------------------------------------------------------------------------------

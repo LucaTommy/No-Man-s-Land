@@ -1,3 +1,4 @@
+import { COAT, bare } from './coat.js';
 import { trainBody } from './train.js';
 import * as THREE from 'three';
 import { V, clamp, clamp01, damp, rand, pick } from '../math.js';
@@ -18,15 +19,17 @@ const set = (m, M) => { m.matrix.copy(M); m.matrixWorldNeedsUpdate = true; };
 
 /** Plane paint: a pattern of two greens on the upper side, dirt behind the engines, and see-through when it would cover the whole screen. */
 function skin(U) {
+  for (const [k, u] of Object.entries(bare())) U[k] ||= u;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.18, flatShading: true, envMapIntensity: 0.85, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 hPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nhPos=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-    varying vec3 hPos; uniform float burn,veil,grime; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
+    varying vec3 hPos; ${COAT}
+    uniform float burn,veil,grime; float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
     { if(veil>.01 && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<veil) discard;
       vec3 base=diffuseColor.rgb; float n=n2(hPos.xz*2.7+hPos.y*3.)*.6+n2(hPos.xz*9.)*.4, p=n2(hPos.xz*.42+7.3)*.7+n2(hPos.xz*.95)*.3, cut=smoothstep(.49,.53,p);
-      float lw=1.-smoothstep(.0,.02,distance(base,vec3(.1,.128,.108))), od=1.-smoothstep(.0,.02,distance(base,vec3(.118,.112,.048)));
+      float lw=1.-smoothstep(.0,.02,distance(base,vec3(.1,.128,.108))), od=1.-smoothstep(.0,.02,distance(base,vec3(.118,.112,.048))); if(cK.x>.5) lw=od=0.; diffuseColor.rgb=coated(diffuseColor.rgb,hPos);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.048,.062,.05),cut*lw); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.075,.032),cut*od);
       diffuseColor.rgb*=mix(1.28,.9,grime)+.3*(n-.5);
       if(grime>0.){ float sp=n2(hPos.xz*19.+hPos.y*13.)*.55+n2(hPos.xz*47.+hPos.y*31.)*.45, streak=n2(vec2(hPos.x*9.,hPos.z*.9+hPos.y*3.)), soot=smoothstep(.2,.9,hPos.z/9.)*smoothstep(.4,.8,n2(hPos.xz*1.3+4.)), chip=smoothstep(.84,.9,n2(hPos.xz*40.+hPos.y*29.+3.));
@@ -54,7 +57,7 @@ const disc = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fal
 
 export class Flyer {
   constructor(garage, v) {
-    Object.assign(this, { garage, v }); const K = v.K, F = K.dye ? dyed(garage, K.dye) : garage.parts; this.U = { burn: { value: 0 }, veil: { value: 0 }, grime: { value: K.jet || K.heli ? 1 : 0 } }; const mat = skin(this.U); if (K.jet || K.heli) { mat.roughness = 0.82; mat.metalness = 0.08; } const mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
+    Object.assign(this, { garage, v }); const K = v.K, F = K.dye ? dyed(garage, K.dye) : garage.parts; this.U = { burn: { value: 0 }, veil: { value: 0 }, grime: { value: K.jet || K.heli ? 1 : 0 } }; const mat = (this.mat = skin(this.U)); if (K.jet || K.heli) { mat.roughness = 0.82; mat.metalness = 0.08; } const mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
     this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${K.model}_Hull`]); this.blur = disc(); const g = F[`${K.model}_Prop`], spinner = () => { const d = new THREE.Mesh(garage.ring, this.blur); d.matrixAutoUpdate = false; d.frustumCulled = false; d.renderOrder = 4; this.root.add(d); return d; }; if (g) g.computeBoundingBox(); this.props = g ? K.engines.map((p) => ({ p, m: mesh(g), d: spinner(), r: g.boundingBox.max.y })) : [];
     if (F[`${K.model}_Rotor`]) { this.rotor = mesh(F[`${K.model}_Rotor`]); this.disc = spinner(); }
     if (F[`${K.model}_Rotor2`]) { this.rotor2 = mesh(F[`${K.model}_Rotor2`]); this.disc2 = spinner(); } if (F[`${K.model}_TailRotor`]) this.tail = mesh(F[`${K.model}_TailRotor`]);      // a second rotor turns the other way
@@ -106,13 +109,14 @@ const Rails = trainBody(Body, paint);
 export const bodyOf = (garage, v) => { const b = v.K.rails ? new Rails(garage, v) : v.K.boat ? new Vessel(garage, v) : v.K.air ? new Flyer(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v); warm(b.root); return b; };
 
 /** Parachutes and falling bombs. */
+const WHITE = new THREE.Color(1, 1, 1);
 export class Sky {
   constructor({ scene, garage, fleet, world, match, map, body }) {
     Object.assign(this, { scene, garage, fleet, world, match, map }); const F = garage.parts, mat = paint({ burn: { value: 0 }, floorY: { value: -999 } }), many = (g, n, m = mat) => { const o = new THREE.InstancedMesh(g, m, n); o.castShadow = true; o.frustumCulled = false; o.count = 0; scene.add(o); return o; };
-    const silk = paint({ burn: { value: 0 }, floorY: { value: -999 } }); silk.color.set('#8d8a80'); silk.roughness = 1; this.silk = many(F.Chute, 12, silk); this.ge = many(F.Bomb_Ge, 48); this.us = many(F.Bomb_Us, 48); this.riders = new Map(); this.body = body;
+    const silk = paint({ burn: { value: 0 }, floorY: { value: -999 } }); silk.color.set('#8d8a80'); silk.roughness = 1; this.silk = many(F.Chute, 12, silk); this.ge = many(F.Bomb_Ge, 48); this.us = many(F.Bomb_Us, 48); this.riders = new Map(); this.body = body; for (let i = 0; i < 12; i++) this.silk.setColorAt(i, WHITE); const k = garage.wear?.silk, c = silk.color; this.mineSilk = k ? new THREE.Color(k.look.a) : WHITE; if (k) this.mineSilk.setRGB(this.mineSilk.r / c.r, this.mineSilk.g / c.g, this.mineSilk.b / c.b);
   }
   update(dt, at, reach) {
-    const C = this.fleet.chutes; let n = 0; for (const o of C) if (o.up) { const k = clamp01((o.t - 0.3) / 0.55), w = 0.25 + 0.75 * k * k * (3 - 2 * k) + Math.sin(o.t * 5) * 0.02 * (1 - clamp01(o.t / 3)); m1.makeScale(w, 1.25 - 0.25 * k, w); m1.setPosition(0, 4.4, 0); this.silk.setMatrixAt(n++, m1.premultiply(o.hull)); } this.silk.count = n; if (n) this.silk.instanceMatrix.needsUpdate = true;
+    const C = this.fleet.chutes; let n = 0; for (const o of C) if (o.up) { const k = clamp01((o.t - 0.3) / 0.55), w = 0.25 + 0.75 * k * k * (3 - 2 * k) + Math.sin(o.t * 5) * 0.02 * (1 - clamp01(o.t / 3)); m1.makeScale(w, 1.25 - 0.25 * k, w); m1.setPosition(0, 4.4, 0); this.silk.setMatrixAt(n++, m1.premultiply(o.hull)); this.silk.setColorAt(n - 1, o.crew[0] && o.crew[0] === this.garage.me?.() ? this.mineSilk : WHITE); } this.silk.count = n; if (n) this.silk.instanceMatrix.needsUpdate = this.silk.instanceColor.needsUpdate = true;
     // People under a parachute.
     for (const o of C) { const s = o.up && o.crew[0], far = Math.hypot(o.pos.x - at.x, o.pos.z - at.z) > reach + 20; let r = this.riders.get(o); if (r && (!s || far || r.s !== s)) { r.char.root.visible = false; if (r.gun) { r.gun.group.visible = false; this.garage.give(r.gun); r.gun = null; } r.s = null; this.garage.riders.push(r); this.riders.delete(o); r = null; } if (s && !far && !r && (r = this.garage.riders.pop())) { r.s = s; r.gun = this.garage.take(s.gun.id); this.riders.set(o, r); } if (r) r.pose(dt, o, 0, s, r.gun); }
     let g = 0, u = 0; for (const o of this.world.bombs) { const m = o.D.us ? this.us : this.ge, i = o.D.us ? u++ : g++; if (i >= 48) continue; q1.setFromUnitVectors(a.set(0, 0, -1), b.copy(o.v).normalize()); const s = o.D.big > 1 ? o.D.big : o.D.big ? 1.5 : 1; m.setMatrixAt(i, m1.compose(o.p, q1, c.set(s, s, s))); } this.ge.count = Math.min(48, g); this.us.count = Math.min(48, u); this.ge.instanceMatrix.needsUpdate = this.us.instanceMatrix.needsUpdate = true;

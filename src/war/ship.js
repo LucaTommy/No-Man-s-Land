@@ -1,3 +1,4 @@
+import { COAT, bare } from './coat.js';
 import * as THREE from 'three';
 import { clone as copyRig } from 'three/addons/utils/SkeletonUtils.js';
 import { V, clamp, clamp01, damp, rand } from '../math.js';
@@ -29,12 +30,12 @@ const hullOf = (K) => (K.root ? SHIPS[K.model].scene.getObjectByName(K.root) : S
 export function boatModel(K) { const o = copyRig(hullOf(K)), g = new THREE.Group(); o.rotation.y = Math.PI / 2; o.scale.set(...K.size); repaint(o, TINT[K.team]); g.add(o); return g; }
 
 /** Paler and greyer than the pack's paint, in one of the armies' tints; burns black. */
-function repaint(root, tint) {
-  const U = { tint: { value: new THREE.Color(...tint) }, burn: { value: 0 } }; const done = new Map();
+export function repaint(root, tint) {
+  const U = { tint: { value: new THREE.Color(...tint) }, burn: { value: 0 }, ...bare() }; U.cT.value.set(0.05, 0.1, 0.93, 1.1); const done = new Map();
   root.traverse((o) => {
     if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; let m = done.get(o.material); if (!m) {
-      m = o.material.clone(); m.envMapIntensity = 0.7; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 tint; uniform float burn;').replace('#include <map_fragment>', `#include <map_fragment>
-        { float l=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,.4)*tint*1.08; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.028,.025),burn); }`); };
+      m = o.material.clone(); m.envMapIntensity = 0.7; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 kPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nkPos=vec3(position.z,position.y,-position.x);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 kPos; uniform vec3 tint; uniform float burn; ${COAT}`).replace('#include <map_fragment>', `#include <map_fragment>
+        { float l=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=mix(vec3(l),diffuseColor.rgb,.4)*tint*1.08; diffuseColor.rgb=coated(diffuseColor.rgb,kPos); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.028,.025),burn); }`); };
       m.customProgramCacheKey = () => 'ship'; done.set(o.material, m);
     } o.material = m;
   }); return U;
