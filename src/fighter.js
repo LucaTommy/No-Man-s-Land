@@ -4,6 +4,7 @@ import { V, clamp, clamp01, lerp, smooth, damp, wrap, rand, kf, Spring } from '.
 import { RELOADS, CYCLES } from './weapons.js';
 import { Hands } from './hands.js';
 import { Ragdoll } from './ragdoll.js';
+import { drip, fall, tear, whole } from './gore.js';
 import { MOVES, haveMoves, perform, hold, ease } from './moves.js';
 
 const UP = V(0, 1, 0), X = V(1, 0, 0), RAD = Math.PI / 180;
@@ -62,7 +63,7 @@ export class Fighter {
 
   reset(x, z, yaw) {
     const floor = terrain.at(x, z); this.pos.set(x, floor, z); this.vel.set(0, 0, 0); this.yaw = this.lastYaw = yaw; this.lag = 0;
-    if (this.stunt?.tend) this.gun.group.visible = true; this.stunt = null; this.easing = 0; this.prone = this.crawls = false; this.creep = 0; this.char.root.rotation.set(0, 0, 0); this.rested = -9; this.hp = this.max; this.dead = false; this.shown = this.found = this.buried = false; this.spot = 0; this.heardAt = {}; this.cause = null; this.ragdoll = null; this.lastHurt = -99; this.suppress = 0; this.stun = this.dazed = 0; this.shove.set(0, 0, 0); this.exposed = this.reveal = 0; this.armour = this.armourMax = this.slots * PLATE; this.soaked = 0; this.broke = -9;
+    if (this.stunt?.tend) this.gun.group.visible = true; this.stunt = null; this.easing = 0; this.prone = this.crawls = false; this.creep = 0; this.char.root.rotation.set(0, 0, 0); this.rested = -9; this.hp = this.max; this.dead = false; this.shown = this.found = this.buried = false; this.spot = 0; this.heardAt = {}; this.cause = null; this.ragdoll = null; whole(this); this.blow = null; this.lastHurt = -99; this.suppress = 0; this.stun = this.dazed = 0; this.shove.set(0, 0, 0); this.exposed = this.reveal = 0; this.armour = this.armourMax = this.slots * PLATE; this.soaked = 0; this.broke = -9;
     this.ads = 0; this.relax = 1; this.push = 0; this.spin = 0; this.off = 0; this.fineP = 0; this.fineY = 0; this.heading = 0; this.steer = 0; this.ran = false; this.sprintW = 0; this.holster = 0; this.tuck = 0; this.calm = 9; this.bloom = 0; this.cool = 0; this.buffer = 0; this.trigger = 0; this.time = rand(9);
     this.crouching = this.sprinting = false; this.action = this.cycle = this.swap = null; this.gunPitch = 0;
     for (const s of [this.back, this.up, this.side, this.rollS, this.body]) s.x = s.v = 0;
@@ -224,21 +225,27 @@ export class Fighter {
     if (k > 0.18) { this.stun = Math.max(this.stun, this.person ? 0.2 + 0.8 * k : 0.7 + 1.9 * k); this.action = this.cycle = null; if (!this.person) this.onStun?.(); }
   }
   die(dir, at, n, by, blast) {
-    this.blow = { dir: dir.clone(), n, blast };
+    const zone = this.cause?.zone; this.blow = { dir: dir.clone(), n, blast, zone, id: this.cause?.id }; this.measure();
     if (this.stunt?.tend) this.gun.group.visible = true; this.stunt = null; this.easing = 0;
     this.hp = 0; this.dead = true; this.action = this.cycle = this.swap = null;
     for (const k in this.props) this.props[k].visible = false; this.char.setGrip(0.35, 0.35);
     this.ragdoll = new Ragdoll(this.char, this.world.solids, this.vel);
-    if (blast) this.ragdoll.blast(blast.at, blast.power); else this.ragdoll.push(at, dir.clone().setY(dir.y + 0.15), clamp(1.6 + n / 26, 2, 6));
+    this.blow.how = fall(this, dir, at, n, blast, zone);
     this.fx.drop(this.gun.group, this.vel.clone().add(V(rand(-0.6, 0.6), rand(0.8, 1.6), rand(-0.6, 0.6))).addScaledVector(dir, 0.8), V(rand(-4, 4), rand(-5, 5), rand(-4, 4)), 0.035);
-    this.gun.group.visible = false; this.audio.play('death', { at: this.ear }); this.world.onDeath(this, by);
+    this.gun.group.visible = false; this.audio.play('death', { at: this.ear }); this.world.onDeath(this, by); if (!this.s) tear(this);
   }
 
   // --- frame ----------------------------------------------------------------------------------------
   measure() { const B = this.char.bones; B.Head.getWorldPosition(this.head); this.head.y += 0.09; B.Spine2.getWorldPosition(this.chest); }
 
   update(dt, I) {
-    if (this.dead) { this.ragdoll.update(dt); return; }
+    if (this.dead) {
+      const R = this.ragdoll, b = this.blow; R.update(dt); if (!b) return;
+      if (R.thud > 1.6 && !b.down) { b.down = true; this.audio.play('prone_drop', { at: this.ear, vol: clamp(R.thud / 6, 0.35, 1) }); if (R.thud > 3.5) for (let i = 0; i < 8; i++) this.fx.P.add({ p: R.p.H.x.clone(), v: V(rand(-1.6, 1.6), rand(0.1, 0.6), rand(-1.6, 1.6)), life: rand(0.5, 1.1), size: [0.2, rand(0.6, 1.1)], col: this.fx.powder || [0.5, 0.45, 0.38], alpha: 0.24, spr: 5 + (i % 3), drag: 3, fadeIn: 0.08 }); } R.thud = 0;
+      if (!b.pool && b.zone !== 'fire' && b.zone && (R.still > 0.15 || R.t > 2.6)) { b.pool = true; this.fx.pool(b.zone === 'head' ? R.p.T.x : R.p.H.x.clone().lerp(R.p.N.x, 0.5), this.torn ? 1.4 : 1); }
+      return;
+    }
+    drip(this, dt);
     this.dazed = Math.max(0, this.dazed - dt); this.shove.multiplyScalar(Math.exp(-5 * dt)); this.time += dt; this.stun = Math.max(0, this.stun - dt); this.suppress = Math.max(0, this.suppress - dt * 0.45); this.exposed = Math.max(0, this.exposed - dt);
     if (haveMoves() && this.wet()) { this.swim(dt, I); return; }
     if (!this.stunt && !!I.prone !== this.prone && this.perform(I.prone ? 'drop' : 'rise')) this.prone = !!I.prone;

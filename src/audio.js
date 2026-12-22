@@ -94,7 +94,7 @@ Object.assign(LEVEL, {
 // The headquarters, buttons and music. Paper and switches are the quietest of all; music stays under the voices of the war, and a blast presses it down.
 Object.assign(LEVEL, {
   ui_hover: 0.012, ui_click: 0.05, ui_back: 0.045, ui_page: 0.05, ui_switch: 0.035, ui_error: 0.07, ui_deploy: 0.2, lobby_map: 0.08, lobby_projector: 0.06, lobby_radio: 0.045, lobby_phone_up: 0.06, lobby_phone_ring: 0.1, crate_open: 0.16, crate_take: 0.07, rank_up: 0.17,
-  camp_fire: 0.05, camp_rain: 0.03, camp_talk: 0.035, camp_truck: 0.07, camp_plane: 0.06,
+  camp_fire: 0.05, camp_rain: 0.008, camp_talk: 0.035, camp_truck: 0.07, camp_plane: 0.06,
   music_lobby_old: 0.06, music_lobby_modern: 0.06, music_loading: 0.07, music_last_minutes: 0.055, music_victory: 0.12, music_defeat: 0.09,
 });
 /** How loud an event is meant to be, whoever recorded it. "m4a1_mag_in" counts as "mag_in". */
@@ -144,7 +144,7 @@ function trim(b, ev) {
     if (at.length > 1 && at[1] - at[0] > 34) { if (!big) end = Math.min(end, at[1] - 3); }                // the second bang comes long after the first: stop before it
     else if (at.length >= 3 && !big) { hit = full[full.length - 1] ?? hit; reach = 1; }
   }
-  let from = hit; if (/fly_?by|tower_collapse|avalanche|^(camp_|lobby_|crate_|rank_up|ui_(page|deploy))/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
+  let from = hit; if (/fly_?by|tower_collapse|avalanche|^revive$|^(camp_|lobby_|crate_|rank_up|ui_(page|deploy))/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
   if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : /^belt_/.test(ev) ? 190 : 100));
   let loud = 0; for (let i = from; i < end; i++) { let s = 0, k = 0; for (; k < 10 && i + k < end; k++) s += q[i + k]; loud = Math.max(loud, s / 10); }
   return { b, from: from * 0.005, dur: Math.max(0.06, (end - from) * 0.005 + 0.03), gain: Math.min(6, levelOf(ev) / Math.sqrt(loud || 1)) };

@@ -1625,4 +1625,11 @@ export default {
   "Music has its own volume in the settings.": "Musik hat ihre eigene Lautstärke in den Einstellungen.",
   "Vehicles for whoever comes first": "Fahrzeuge für den, der zuerst kommt",
   "Jeeps stand at the roadside on every battlefield, away from the headquarters. They belong to nobody: get in and drive. Bots with a long way to go take them too, and bring their friends. One that is left behind or wrecked comes back somewhere else.": "Auf jedem Schlachtfeld stehen Jeeps am Straßenrand, weit weg von den Hauptquartieren. Sie gehören niemandem: Steig ein und fahr los. Auch Bots mit einem langen Weg nehmen sie und bringen ihre Kameraden mit. Ein zurückgelassener oder zerstörter Jeep taucht woanders wieder auf.",
+  "How soldiers fall": "Wie Soldaten fallen",
+  "What hits somebody now decides how they go down: a last step with a hand on the wound, knees that give way, or thrown through the air by a blast. Blood stays on the ground and on the walls. Under Settings, Screen, you choose how much of it you see.": "Der Treffer entscheidet jetzt, wie jemand fällt: ein letzter Schritt mit der Hand auf der Wunde, Knie, die nachgeben, oder von einer Explosion durch die Luft geworfen. Blut bleibt am Boden und an den Wänden. Unter Einstellungen, Bildschirm, wählst du, wie viel du davon siehst.",
+  "Vehicles checked, one by one": "Fahrzeuge einzeln geprüft",
+  "Shots leave at the end of the barrel, tail rotors turn, and ship guns stand on the deck. The mortar on a tank is now part of the tank, in its paint, and it fires with a flash and a big cloud.": "Schüsse kommen aus der Rohrmündung, Heckrotoren drehen sich, und Schiffsgeschütze stehen auf dem Deck. Der Mörser auf dem Panzer gehört jetzt zum Panzer, in seiner Farbe, und feuert mit Blitz und großer Wolke.",
+  "Blood": "Blut",
+  "Full: heavy blasts also tear bodies apart. Off: dust instead of blood": "Voll: Starke Explosionen zerreißen auch Körper. Aus: Staub statt Blut",
+  "Some": "Etwas",
 };

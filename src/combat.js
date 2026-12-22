@@ -34,7 +34,7 @@ function capsule(o, d, a, b, r) {
 /** Shared rules of the fight: who is hit by what, explosions, smoke, fire and noise. */
 export class World {
   constructor(scene, arena, fx, audio, items, makeProps) {
-    Object.assign(this, { scene, arena, fx, audio, items, makeProps, solids: arena.solids, nav: arena.nav });
+    Object.assign(this, { scene, arena, fx, audio, items, makeProps, solids: arena.solids, nav: arena.nav }); fx.solids = arena.solids;
     this.fighters = []; this.time = 0; this.live = []; this.clouds = []; this.fires = []; this.pickups = []; this.hooks = {};
     this.walls = arena.walls; this.walls.onChange = (area, holes) => this.opened(area, holes);
     this.frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms: { size: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; uniform vec2 size; void main(){ vec2 d=min(q,1.-q)*size; float e=min(d.x,d.y), corner=step(max(d.x,d.y),.42); gl_FragColor=vec4(1.,.95,.82,e<.045?mix(.35,.95,corner):.1); }' })); this.frame.visible = false; this.frame.renderOrder = 20; scene.add(this.frame);

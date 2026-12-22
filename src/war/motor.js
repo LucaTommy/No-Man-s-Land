@@ -41,7 +41,7 @@ export const KINDS = {
 // Today's vehicles: the same three for both armies, painted differently (dye).
 const KODIAK = {
   model: 'Kodiak', name: 'Kodiak tank', tank: true, links: false, hp: 1250, wide: 1.9, long: 3.6, tall: 1.6, road: 11, off: 8.6, back: 5, turn: 0.9, gain: 3.6, weight: 60, face: [0.45, 1, 1.6], back_in: 60,
-  ring: V(0, 1.58, 0.45), trunnion: V(0, 0.4, -1.87), barrel: 4.6, coax: V(0.45, 0.05, -0.5), lay: 0.95, tilt: [-0.18, 0.32], head: [1.1, 1.25, 0.95, 0.15], cannon: 'kodiak120', coaxial: 'coax762', track: [1.59, 0.5],
+  ring: V(0, 1.58, 0.45), trunnion: V(0, 0.4, -1.87), barrel: 4.6, tip: [-0.03, -0.14], coax: V(0.45, 0.05, -0.5), lay: 0.95, tilt: [-0.18, 0.32], head: [1.1, 1.25, 0.95, 0.15], cannon: 'kodiak120', coaxial: 'coax762', track: [1.59, 0.5],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.6) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(0.5, 0.1, 0.3), mount: V(0.5, 1.38, 0.3), orbit: 0.46, arm: 'hmg50', gun: 'Willys_Gun' }],
 };
 const LANCER = {
@@ -51,11 +51,11 @@ const LANCER = {
 };
 const RANGER = {
   model: 'Ranger', name: 'Ranger', tank: false, hp: 420, wide: 1.15, long: 2.45, tall: 2, road: 21, off: 14.5, back: 7, turn: 1.75, gain: 6.8, weight: 3, face: [1, 1, 1], back_in: 32,
-  seats: [{ name: 'Driver', role: 'drive', sit: true, wheel: V(-0.45, 1.25, -0.45), at: V(-0.45, 0.55, 0.05) }, { name: 'Roof gun', role: 'gun', at: V(0, 0.55, 1.05), mount: V(0, 1.83, 0.88), arm: 'hmg50', gun: 'Ranger_Top' }, { name: 'Passenger', role: 'ride', sit: true, at: V(0.45, 0.55, 0.05) }],
+  seats: [{ name: 'Driver', role: 'drive', sit: true, wheel: V(-0.45, 1.25, -0.45), at: V(-0.45, 0.55, 0.05) }, { name: 'Roof gun', role: 'gun', at: V(0, 0.55, 1.05), mount: V(0, 1.83, 0.88), arm: 'hmg50', gun: 'Ranger_Top', rise: 0.58, reach: 1.11 }, { name: 'Passenger', role: 'ride', sit: true, at: V(0.45, 0.55, 0.05) }],
 };
 const BASTION = {
   model: 'Bastion', name: 'Bastion', about: 'Anti-aircraft tank', tank: true, aa: true, links: false, hp: 820, wide: 2, long: 3.5, tall: 1.8, road: 12, off: 9, back: 5, turn: 1, gain: 4, weight: 40, face: [0.5, 1, 1.5], back_in: 60,
-  ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 0.73, 0.82), barrel: 4.4, pod: V(0.68, 1.5, 0.75), coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'sam', track: [1.6, 0.5],
+  ring: V(-0.03, 1.17, -0.27), trunnion: V(-0.01, 0.73, 0.82), barrel: 4.4, tip: [0.96, 0.14, 2], pod: V(0.68, 1.5, 0.75), coax: V(0.4, 0, -0.4), lay: 1.7, elev: 1.4, tilt: [-0.1, 1.35], head: [1.1, 1.25, 0.95, 0.15], cannon: 'twin35', coaxial: 'sam', track: [1.6, 0.5],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.8) }, { name: 'Commander', role: 'ride', shut: true, at: V(0.5, 0.7, 0) }],
 };
 // The carrier of Amber Coast: eight wheels' worth of speed on four, a quick 40 mm gun and two missiles that find their own way.
@@ -76,7 +76,7 @@ Object.assign(KINDS, {
 // Dustline's own (models in rigged.js): one main battle tank for both, and a carrier each. `wash`: this army's paint, laid over the model's colours.
 const VICKERS = {
   ...KODIAK, model: 'Vickers', file: 'vickers', name: 'Vickers tank', hp: 1200, wide: 1.95, long: 3.45, tall: 1.5, road: 12, off: 9.4, gain: 3.9, weight: 54,
-  ring: V(0, 1.2, 0.24), trunnion: V(0.05, 0.54, -1.65), barrel: 4.95, coax: V(0.4, 0.05, -0.5), head: [1.25, 1.6, 1.15, 0.1], track: [1.65, 0.6],
+  ring: V(0, 1.2, 0.24), trunnion: V(0.05, 0.54, -1.65), barrel: 4.95, tip: [0, -0.04], coax: V(0.4, 0.05, -0.5), head: [1.25, 1.6, 1.15, 0.1], track: [1.65, 0.6],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.7, -1.6) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(0.5, 0.1, 0.4), mount: V(0.5, 1.62, 0.4), orbit: 0.46, arm: 'hmg50', gun: 'Willys_Gun' }],
 };
 const BRADLEY = {
@@ -186,7 +186,7 @@ export class Motor {
     this.q.setFromEuler(e.set(this.pitch + this.rock.x, this.yaw, this.roll + this.sway.x)); this.hull.compose(this.pos, this.q, c.set(1, 1, 1)); if (this.K.tank) { this.top.multiplyMatrices(this.hull, m1.compose(this.K.ring, q.setFromAxisAngle(UP, this.ty), c)); this.barrel.multiplyMatrices(this.top, m1.compose(this.K.trunnion, q.setFromAxisAngle(a.set(1, 0, 0), this.tp), c)); } else this.top.copy(this.hull);
     const B = this.box; B.x = this.pos.x; B.z = this.pos.z; B.y = this.pos.y; B.c = Math.cos(this.yaw); B.s = Math.sin(this.yaw); if (this.lid) { const L = this.lid, p = a.set(0, 0, this.K.head[3]).applyMatrix4(this.top); L.x = p.x; L.z = p.z; L.y = p.y + 0.45; L.h = this.K.head[2] - 0.45; L.c = Math.cos(this.yaw + this.ty); L.s = Math.sin(this.yaw + this.ty); }
   }
-  get muzzle() { return V(0, 0, -this.K.barrel).applyMatrix4(this.barrel); }
+  get muzzle() { const T = this.K.tip; return (T ? V(T[0] * (T[2] && this.cannon.ammo % 2 ? -1 : 1), T[1], -this.K.barrel) : V(0, 0, -this.K.barrel)).applyMatrix4(this.barrel); }      // `tip`: how far the end of the barrel sits off the line through its hinge; two barrels fire in turn
   get pointing() { return V(0, 0, -1).transformDirection(this.barrel); }
 
   // --- driving ---------------------------------------------------------------------------------------------------------------
@@ -267,13 +267,14 @@ export class Motor {
     for (let i = K.seats[0].role === 'drive' ? 1 : 0; i < this.crew.length; i++) {
       const S = K.seats[i], w = this.mounts[i], g = this.crew[i]; (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(this.frame(S)); if (!g) { if (S.mount) { w.d.set(-Math.sin(w.yaw), 0, -Math.cos(w.yaw)).transformDirection(this.frame(S)); } continue; }
       let G = this.arms[i]; if (!G || (S.role === 'ride' && G.mine !== g.gun.id)) G = this.arms[i] = new Arm({ ...g.gun, carry: 240, load: 2.6 }, g.gun.id); G.update(dt); const d = b.copy(w.at).sub(w.p), l = d.length(); if (l > 0.5) { d.divideScalar(l); d.y = clamp(d.y, ...(S.tilt || TILT)); const k = 1 - Math.exp(-(S.role === 'ride' ? 12 : 9) * dt); if (S.lay) this.train(S, w, d.normalize(), dt); else w.d.lerp(d, k).normalize(); }
-      if (S.mount) { const h = c.copy(w.d).applyQuaternion(q.copy(this.q).invert()); w.yaw = wrap(Math.atan2(-h.x, -h.z) - (S.turret ? this.ty : 0)); w.pitch = Math.asin(clamp(h.y, -1, 1)); } if (w.fire && g.alive && G.ready && l > 1.2 && (!S.lay || w.sure)) { G.shot(); this.fired = g.fired = this.M.now; w.kick = 1; on.round?.(this, g, c.copy(w.p).addScaledVector(w.d, S.reach || (S.mount ? 0.85 : 0.5)).clone(), w.d.clone(), G.D, w.at); } w.kick = Math.max(0, (w.kick || 0) - dt * 14); if (G.D.mode === 'semi') w.fire = false;
+      if (S.mount) { const h = c.copy(w.d).applyQuaternion(q.copy(this.q).invert()); w.yaw = wrap(Math.atan2(-h.x, -h.z) - (S.turret ? this.ty : 0)); w.pitch = Math.asin(clamp(h.y, -1, 1)); } if (w.fire && g.alive && G.ready && l > 1.2 && (!S.lay || w.sure)) { G.shot(); this.fired = g.fired = this.M.now; w.kick = 1; const from = c.copy(w.p).addScaledVector(S.flat ? a.set(w.d.x, 0, w.d.z).normalize() : w.d, S.reach || (S.mount ? 0.85 : 0.5)).clone(), way = w.d.clone(); if (S.rise) { from.addScaledVector(a.set(0, 1, 0).applyQuaternion(this.q), S.rise); if (l > 4) way.copy(w.at).sub(from).normalize(); } on.round?.(this, g, from, way, G.D, w.at); }      // `rise`: the barrel lies above the hinge, `flat`: a turret whose barrels do not lift
+      w.kick = Math.max(0, (w.kick || 0) - dt * 14); if (G.D.mode === 'semi') w.fire = false;
     }
   }
 
   /** One bomb, high: just enough powder for the distance, and the steep one of the two arcs that land on the pointer. */
   lob(s, R, T) {
-    const D = R.D, from = a.set(...this.K.mortar.at).applyMatrix4(this.hull).clone(), g = 9.8; let hx = T.x - from.x, hz = T.z - from.z; const l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l;
+    const D = R.D, from = a.set(...this.K.mortar.at).applyMatrix4(this.hull).clone(), g = 9.8; let hx = T.x - from.x, hz = T.z - from.z; let l = Math.hypot(hx, hz) || 1; hx /= l; hz /= l; if (this.K.tank) { from.x += hx * 0.55; from.z += hz * 0.55; from.y += 1.2; l = Math.max(1, l - 0.55); }      // on a tank it leaves at the end of the barrel
     const x = clamp(l, ...D.range), v = charge(x), y = Math.max(WATER, this.map.land.at(T.x, T.z)) - from.y, disc = v ** 4 - g * (g * x * x + 2 * y * v * v), up = disc > 0 ? Math.atan((v * v + Math.sqrt(disc)) / (g * x)) : Math.PI / 4;
     R.shot(); this.gunT = this.M.now; this.tube_ = { yaw: wrap(Math.atan2(-hx, -hz) - this.yaw), pitch: up }; this.fired = s.fired = this.M.now; this.fleet.on.round?.(this, s, from, V(hx * Math.cos(up), Math.sin(up), hz * Math.cos(up)), D, V(T.x, 0, T.z)); this.bomb = { x: T.x, z: T.z, t: this.M.now, T: x / (v * Math.cos(up)) };
   }
@@ -327,7 +328,7 @@ Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V(
 export const TRY = /^(localhost|127\.)/.test(globalThis.location?.hostname || '') && /[?&]try\b/.test(location.search);
 /** One battle tank of each army carries a mortar behind the turret: the last of the big ones in its row. */
 const heavy = (K) => K.tank && !K.aa && K.hp >= 700 && K.cannon && ARMS[K.cannon].mode !== 'auto';
-const tubed = (K) => ({ ...K, name: `${K.name} with mortar`, mortar: { arm: 'mortar12', at: [0, K.tall + 0.35, K.long * 0.74] } });
+const tubed = (K) => ({ ...K, name: `${K.name} with mortar`, mortar: { arm: 'mortar12', at: [0, K.tall + 0.35, K.long * 0.8] } });
 export class Fleet {
   constructor(match, map, on = {}, sky = null, more = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.missiles = new Missiles(this); this.list = FLEET.flatMap((row) => { const L = row.filter((k) => KINDS[k]), n = L.findLastIndex((k) => heavy(KINDS[k])); return L.map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, i === n ? tubed(KINDS[k]) : KINDS[k], i)); }); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); if (more) this.list.push(...more(this)); }
   /** Parking places: flat and free, close to headquarters and to a road. */

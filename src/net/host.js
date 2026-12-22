@@ -30,7 +30,7 @@ export class Host {
     after(w, 'clear', () => { this.digs = []; this.told = 0; });
     after(w, 'fly', ([by, muzzle, from, , D, , skip]) => { if (!this.all.length || skip) return; const b = w.bullets.at(-1), d = b.v.clone().normalize(); this.near(muzzle, ['f', num(by), D.id, xyz(from), dir(d), b.seek ? car(b.seek) : -1], by.s || by); });
     after(w, 'explode', ([p, o]) => this.near(p, ['x', xyz(p), o.r, o.id || 'frag', o.steel || 0], null, 1e9));
-    const fell = w.onDeath; w.onDeath = (f, by) => { const B = f.blow; if (f.s && B) this.near(f.pos, ['d', num(f.s), dir(B.dir), Math.round(B.n), B.blast ? [xyz(B.blast.at), B.blast.power] : null]); fell.call(w, f, by); };
+    const fell = w.onDeath; w.onDeath = (f, by) => { const B = f.blow; if (f.s && B) this.near(f.pos, ['d', num(f.s), dir(B.dir), Math.round(B.n), B.blast ? [xyz(B.blast.at), B.blast.power] : null, B.zone || 0]); fell.call(w, f, by); };
     for (const [k, c] of [['cannon', 'c'], ['round', 'r'], ['heavy', 'h']]) { const old = on[k]; on[k] = (v, s, from, d, D, aim) => { this.near(from, [c, car(v), num(s), xyz(from), dir(d), D.id, xyz(aim)]); old(v, s, from, d, D, aim); }; }
     after(on, 'bomb', ([v, s, p, D]) => this.near(p, ['b', car(v), num(s), xyz(p), D.id])); after(on, 'veil', ([v]) => this.near(v.pos, ['v', car(v)])); after(on, 'flares', ([v]) => this.near(v.pos, ['y', car(v)])); after(on, 'roll', ([v]) => this.near(v.pos, ['o', car(v)]));
     // Guided weapons: how they leave, burst and are shot down. Where they are meanwhile is in the snapshot.

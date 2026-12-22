@@ -27,6 +27,13 @@ export function dyed(garage, dye) {
     out[n] = seen.get(g);
   } return ((garage.dyes ||= {})[key] = out);
 }
+/** One colour over a whole piece, for parts built here that wear the paint of the vehicle they sit on. */
+const tint = (g, c) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); const n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; };
+/** The colour most of a hull is painted in, leaving out black rubber and white markings. */
+function coatOf(g) {
+  const C = g.attributes.color, P = g.attributes.position, seen = new Map(), I = g.index, n = I ? I.count : P.count, at = (i) => (I ? I.getX(i) : i), p = [V(), V(), V()]; for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(P, at(i + k)); const s = p[1].sub(p[0]).cross(p[2].sub(p[0])).length(), j = at(i), c = [C.getX(j), C.getY(j), C.getZ(j)], m = Math.max(...c); if (m < 0.04 || m > 0.7) continue; const k = c.map((q) => Math.round(q * 60)).join(), o = seen.get(k) || { s: 0, c }; o.s += s; seen.set(k, o); }
+  return [...seen.values()].sort((u, w) => w.s - u.s)[0]?.c || [0.1, 0.105, 0.08];
+}
 /** One vehicle's parts with an army's paint over all of its colours; black rubber and white markings stay. */
 export function washed(garage, K) {
   const all = (garage.washes ||= {}); if (all[K.id]) return all[K.id]; const out = { ...garage.parts }, seen = new Map(), w = K.wash; for (const n of Object.keys(out)) {
@@ -109,7 +116,7 @@ class Marks {
 export class Body {
   constructor(garage, v, still = false) {
     Object.assign(this, { garage, v }); const K = v.K, name = K.model; let F = garage.parts; this.U = { burn: { value: 0 }, floorY: { value: 0 }, grime: { value: K.base ? 1 : 0 } }; const mat = (this.mat = paint(this.U)), mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
-    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); if (K.dye) F = dyed(garage, K.dye); if (K.wash) F = washed(garage, K); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); if (v.coax?.D.salvo) this.pods(); if (v.mortar) this.tube(); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null));
+    this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); if (K.dye) F = dyed(garage, K.dye); if (K.wash) F = washed(garage, K); this.hull = mesh(F[`${name}_Hull`]); if (F[`${name}_Bogies`]) this.bogies = mesh(F[`${name}_Bogies`]); if (K.tank) { this.turret = mesh(F[`${name}_Turret`]); this.barrel = mesh(F[`${name}_Gun`]); if (v.coax?.D.salvo) this.pods(); if (v.mortar) this.tube(); } this.guns = K.seats.map((s) => (s.gun ? mesh(F[s.gun]) : null)); if (K.tank) this.ringUp(); if (K.id.startsWith('badger')) this.quick();
     this.riders = K.seats.map(() => null); this.fly = null; if (still) return; this.run = RUN[K.base || K.id]; this.wheels = []; const by = new Map(); for (const [n, p] of Object.entries(garage.spots)) { if (!n.startsWith(`${name}_W`)) continue; const kind = n.split('_')[1].replace(/[\d-]+$/, ''), w = { x: p.x, y: p.y, z: p.z, r: this.run.r[kind] ?? this.run.r[kind[0]], front: kind === 'WF', side: Math.sign(p.x) }, g = F[n]; if (!by.has(g)) by.set(g, []); by.get(g).push(w); }
     for (const [g, list] of by) { const m = new THREE.InstancedMesh(g, mat, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); this.wheels.push({ m, list }); }
     if (K.tank && K.links !== false) { this.band = garage.bands[K.id] ||= band(this.run); const n = this.band.n * 2, m = (this.links = new THREE.InstancedMesh(F[`${name}_Link`], mat, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; this.root.add(m); }
@@ -122,11 +129,26 @@ export class Body {
     const box = new THREE.MeshStandardMaterial({ color: '#4a4c3c', roughness: 0.85 }), hole = new THREE.MeshStandardMaterial({ color: '#141412', roughness: 1 });
     for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.62, 1.4), box); p.position.set(sx * x, y, z); p.castShadow = true; this.turret.add(p); for (let r = 0; r < 3; r++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10), hole); t.rotation.x = Math.PI / 2; t.position.set(sx * x + (r === 1 ? 0 : 0.09 * (r - 1)), y + (r === 1 ? 0.13 : -0.13), z - 0.71); this.turret.add(t); } }
   }
-  /** The mortar on the back: a turning plate, two struts and a short thick barrel. */
+  /** The gun on a turret's roof runs round the hatch on a ring, on a post that stands on it. */
+  ringUp() {
+    const G = this.garage, R = new THREE.Raycaster(); this.v.K.seats.forEach((S, i) => {
+      if (!S.turret || !S.gun || !S.mount) return; const o = new THREE.Mesh(this.turret.geometry, G.probe ||= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), r = S.orbit || 0; let y = -9; for (let k = 0; k < 8; k++) { R.set(V(S.mount.x + Math.sin(k * 0.785) * r, 6, S.mount.z + Math.cos(k * 0.785) * r), V(0, -1, 0)); const h = R.intersectObject(o)[0]; if (h) y = Math.max(y, h.point.y); } const l = S.mount.y - y; if (y < -8 || l < 0.05) return;
+      const dark = [0.045, 0.045, 0.042], post = new THREE.Mesh(tint(new THREE.CylinderGeometry(0.03, 0.05, l, 8).translate(0, -l / 2, 0), dark), this.mat); post.castShadow = true; this.guns[i].add(post);
+      if (r > 0.1) { const t = new THREE.Mesh(tint(new THREE.TorusGeometry(r, 0.035, 6, 24).rotateX(Math.PI / 2).translate(S.mount.x, y + 0.02, S.mount.z), dark), this.mat); t.castShadow = true; this.turret.add(t); }
+    });
+  }
+  /** The Badger's quick gun, between its two boxes of missiles. */
+  quick() { const C = [0.05, 0.05, 0.047], put = (r, l, z) => { const m = new THREE.Mesh(tint(new THREE.CylinderGeometry(r, r, l, 10).rotateX(Math.PI / 2).translate(0, 0, z), C), this.mat); m.castShadow = true; this.barrel.add(m); }; put(0.13, 0.9, -0.35); put(0.05, 1.7, -1.45); put(0.075, 0.22, -2.24); }
+  /** The mortar on the back, built as a part of the tank and in its paint: an eight-sided armoured base on the engine deck, a turning plate with
+   *  two cheeks and a split shield, and a short thick barrel with its two dampers. */
   tube() {
-    const [x, y, z] = this.v.K.mortar.at, mat = new THREE.MeshStandardMaterial({ color: this.v.K.base ? '#55584a' : '#4c4d45', roughness: 0.6, metalness: 0.35 }), dark = new THREE.MeshStandardMaterial({ color: '#121211', roughness: 1 }), t = (this.turn_ = new THREE.Group()), b = (this.tip_ = new THREE.Group()), put = (g, m, X, Y, Z, to) => { const o = new THREE.Mesh(g, m); o.position.set(X, Y, Z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
-    t.position.set(x, y, z); b.position.y = 0.1; b.rotation.x = 1; t.add(b); this.hull.add(t); put(new THREE.CylinderGeometry(0.52, 0.58, 0.14, 14), mat, 0, -0.3, 0, t); for (const s of [-1, 1]) put(new THREE.BoxGeometry(0.09, 0.62, 0.42), mat, s * 0.27, 0, 0, t);
-    const pipe = (r0, r1, l, Z, m) => { put(new THREE.CylinderGeometry(r0, r1, l, 12), m, 0, 0, Z, b).rotation.x = -Math.PI / 2; }; pipe(0.17, 0.2, 0.5, 0.05, mat); pipe(0.14, 0.16, 1.1, -0.7, mat); pipe(0.175, 0.175, 0.12, -1.22, mat); pipe(0.11, 0.11, 0.02, -1.29, dark);
+    const K = this.v.K, [x, y, z] = K.mortar.at, G = this.garage, R = new THREE.Raycaster(), deckOf = new THREE.Mesh(this.hull.geometry, G.probe ||= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), t = (this.turn_ = new THREE.Group()), b = (this.tip_ = new THREE.Group()), C = coatOf(this.hull.geometry), D = C.map((n) => n * 0.62);
+    let deck = 9; for (const [u, w] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) { R.set(V(x + u, 8, z + w), V(0, -1, 0)); const h = R.intersectObject(deckOf)[0]; if (h) deck = Math.min(deck, h.point.y); } if (deck > y - 0.4) deck = y - 0.5; const h = y - 0.28 - deck + 0.04;
+    const put = (g, col, X, Y, Z, to, rx = 0, ry = 0) => { const o = new THREE.Mesh(tint(g, col), this.mat); o.position.set(X, Y, Z); o.rotation.set(rx, ry, 0, 'YXZ'); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+    put(new THREE.CylinderGeometry(0.6, 0.72, h, 8).rotateY(Math.PI / 8), C, x, deck - 0.04 + h / 2, z, this.hull); t.position.set(x, y, z); b.position.y = 0.1; b.rotation.x = 1; t.add(b); this.hull.add(t); put(new THREE.CylinderGeometry(0.54, 0.54, 0.08, 20), D, 0, -0.25, 0, t);
+    const S = new THREE.Shape([[-0.4, -0.24], [0.36, -0.24], [0.2, 0.3], [-0.14, 0.3]].map(([p, q]) => new THREE.Vector2(p, q))); for (const s of [-1, 1]) { put(new THREE.ExtrudeGeometry(S, { depth: 0.08, bevelEnabled: false }).translate(0, 0, -0.04).rotateY(-Math.PI / 2), C, s * 0.29, 0, 0, t); put(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 10).rotateZ(Math.PI / 2), D, s * 0.35, 0.1, 0, t); put(new THREE.BoxGeometry(0.32, 0.52, 0.05), C, s * 0.4, 0.03, -0.36, t, 0.3, -s * 0.3); }
+    put(new THREE.BoxGeometry(0.62, 0.2, 0.2), C, 0, -0.12, 0.42, t);
+    const pipe = (r0, r1, l, Z, col, X = 0, Y = 0, g = 14) => put(new THREE.CylinderGeometry(r0, r1, l, g).rotateX(-Math.PI / 2), col, X, Y, Z, b); pipe(0.2, 0.17, 0.42, 0.06, C); pipe(0.15, 0.18, 1.05, -0.66, C); pipe(0.185, 0.185, 0.14, -1.2, D); pipe(0.12, 0.12, 0.02, -1.275, [0.004, 0.004, 0.004]); for (const s of [-1, 1]) pipe(0.04, 0.04, 0.62, -0.42, D, s * 0.13, 0.16, 8);
   }
   /** The turret goes up with the ammunition. */
   blow() { this.U.burn.value = 1; if (!this.turret) return; this.fly = { p: V().setFromMatrixPosition(this.v.top), q: new THREE.Quaternion().setFromRotationMatrix(this.v.top), v: V(rand(-2.5, 2.5), rand(7, 10), rand(-2.5, 2.5)), w: V(rand(-1.4, 1.4), rand(-1, 1), rand(-1.6, 1.6)), on: true, g: this.v.barrel.clone() }; this.fly.rel = m1.copy(this.v.top).invert().multiply(this.v.barrel).clone(); }
@@ -140,7 +162,7 @@ export class Body {
       else { set(this.turret, v.top); m1.makeTranslation(0, 0, v.slide.x); set(this.barrel, m1.premultiply(v.barrel)); }
     }
     this.guns.forEach((g, i) => { if (!g) return; const S = K.seats[i], w = v.mounts[i]; g.visible = !this.fly && !(v.state === 'wreck' && K.tank); q1.setFromEuler(e1.set(w.pitch, w.yaw, 0)); m1.compose(post(S, w.yaw, b).addScaledVector(a.set(0, 0, 1).applyQuaternion(q1), (w.kick || 0) * 0.04), q1, c.set(1, 1, 1)); set(g, m1.premultiply(S.turret ? v.top : v.hull)); (v.gunQ ||= new THREE.Quaternion()).setFromRotationMatrix(g.matrix); });
-    if (this.turn_) { const T = v.tube_ || { yaw: 0, pitch: 0.95 }, k = Math.min(1, dt * 4), R = this.turn_.rotation; R.y += Math.atan2(Math.sin(T.yaw - R.y), Math.cos(T.yaw - R.y)) * k; this.tip_.rotation.x += (T.pitch - this.tip_.rotation.x) * k; this.turn_.visible = v.state !== 'wreck'; }
+    if (this.turn_) { const T = v.tube_ || { yaw: 0, pitch: 0.95 }, k = Math.min(1, dt * 4), R = this.turn_.rotation; R.y += Math.atan2(Math.sin(T.yaw - R.y), Math.cos(T.yaw - R.y)) * k; this.tip_.rotation.x += (T.pitch - this.tip_.rotation.x) * k; }      // it wears the hull's paint, so it burns out with it
     // Wheels and tracks, each side at its own speed.
     const wide = this.run.x || 0.7; for (const s of [0, 1]) this.way[s] += (v.v + v.spin * (s ? 1 : -1) * wide * (K.tank ? 1 : 0)) * dt; this.steer = damp(this.steer, K.tank ? 0 : clamp((v.spin * 2.4) / Math.max(1.5, Math.abs(v.v)) * Math.sign(v.v || 1), -0.55, 0.55), 12, dt);
     for (const { m, list } of this.wheels) { list.forEach((w, i) => { q1.setFromAxisAngle(X, -this.way[w.side > 0 ? 1 : 0] / w.r); if (w.front) q1.premultiply(q2.setFromAxisAngle(UP, this.steer)); if (w.side < 0) q1.multiply(q2.setFromAxisAngle(UP, Math.PI)); m.setMatrixAt(i, m1.compose(a.set(w.x, w.y, w.z), q1, b.set(1, 1, 1))); }); m.instanceMatrix.needsUpdate = true; set(m, v.hull); }

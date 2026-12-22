@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Air } from './look.js';
 import { terrain } from './ground.js';
 import { V, rand, pick, clamp01, lerp } from './math.js';
+import { Blood } from './gore.js';
 
 const SPR = { muzzle: [0, 1, 2, 3, 4], smoke: [5, 6, 7], fire: [8, 9], dirt: [10, 11, 12], burst: [13, 14, 15], star: 16, ring: 19, glow: 18, light: 17 };
 const MAX = 4200, HOT = [7, 3.4, 1.1];
@@ -88,17 +89,19 @@ class Decals {
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, max); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
     this.max = max; this.i = 0; parent.add(this.mesh); this.o = new THREE.Object3D();
   }
-  add(worldPos, worldNormal, size) {
+  /** `secs`: it spreads to its full size over this time. */
+  add(worldPos, worldNormal, size, secs = 0) {
     const par = this.mesh.parent; this.o.position.copy(par.worldToLocal(worldPos.clone()));
     const n = worldNormal.clone().applyQuaternion(par.getWorldQuaternion(new THREE.Quaternion()).invert());
     this.o.position.addScaledVector(n, 0.003 + Math.random() * 0.002);
-    this.o.quaternion.setFromUnitVectors(V(0, 0, 1), n); this.o.rotateZ(rand(6.28)); this.o.scale.setScalar(size); this.o.updateMatrix();
+    this.o.quaternion.setFromUnitVectors(V(0, 0, 1), n); this.o.rotateZ(rand(6.28)); if (this.grow?.length) this.grow = this.grow.filter((g) => g.i !== this.i); if (secs) (this.grow ||= []).push({ i: this.i, size, t: 0, secs, p: this.o.position.clone(), q: this.o.quaternion.clone() }); this.o.scale.setScalar(secs ? size * 0.2 : size); this.o.updateMatrix();
     this.mesh.setMatrixAt(this.i, this.o.matrix); this.mesh.instanceMatrix.needsUpdate = true;
     this.i = (this.i + 1) % this.max; this.mesh.count = Math.min(this.max, Math.max(this.mesh.count, this.i || this.max));
   }
-  clear() { this.mesh.count = 0; this.i = 0; }
+  spread(dt) { if (!this.grow?.length) return; for (const g of this.grow) { g.t += dt; const k = Math.min(1, g.t / g.secs); this.o.position.copy(g.p); this.o.quaternion.copy(g.q); this.o.scale.setScalar(g.size * (0.2 + 0.8 * (1 - (1 - k) ** 2.4))); this.o.updateMatrix(); this.mesh.setMatrixAt(g.i, this.o.matrix); } this.grow = this.grow.filter((g) => g.t < g.secs); this.mesh.instanceMatrix.needsUpdate = true; }
+  clear() { this.mesh.count = 0; this.i = 0; this.grow = null; }
   /** Removes the marks on something that is no longer there. */
-  wipe(gone) { const a = this.mesh.instanceMatrix.array; for (let i = 0; i < this.mesh.count; i++) if (gone(a[i * 16 + 12], a[i * 16 + 13], a[i * 16 + 14])) for (let k = 0; k < 12; k++) a[i * 16 + k] = 0; this.mesh.instanceMatrix.needsUpdate = true; }
+  wipe(gone) { if (this.grow) this.grow = this.grow.filter((g) => !gone(g.p.x, g.p.y, g.p.z)); const a = this.mesh.instanceMatrix.array; for (let i = 0; i < this.mesh.count; i++) if (gone(a[i * 16 + 12], a[i * 16 + 13], a[i * 16 + 14])) for (let k = 0; k < 12; k++) a[i * 16 + k] = 0; this.mesh.instanceMatrix.needsUpdate = true; }
 }
 
 function holeTexture(kind) {
@@ -115,7 +118,7 @@ export class FX {
     this.scene = scene; this.audio = audio; this.P = new Particles(scene, atlas); this.shake = 0;
     this.flashLight = new THREE.PointLight(0xffb066, 0, 6.5, 1.6); scene.add(this.flashLight);
     this.boomLight = new THREE.PointLight(0xff8a3c, 0, 45, 1.6); scene.add(this.boomLight);
-    this.blood = new Decals(scene, holeTexture('blood'), 90, -3);
+    this.blood = new Decals(scene, holeTexture('blood'), 260, -3);
     this.pits = new Decals(scene, holeTexture('ground'), 160, -3);
     this.tracers = []; this.rockets = []; this.delayed = [];
     this.shells = []; this.kinds = shells; this.debris = [];
@@ -206,13 +209,6 @@ export class FX {
     for (let i = 0; i < 5 * k; i++) this.P.add({ p: p.clone(), v: out.clone().multiplyScalar(rand(1, 4)).add(V(rand(-1.4, 1.4), rand(0, 2.2), rand(-1.4, 1.4))), life: rand(0.4, 0.9), size: [rand(0.012, 0.024), 0.008], col: [0.42, 0.39, 0.36], add: 0, spr: SPR.glow, hold: 0.7, streak: 0.02, g: 9, drag: 1.2, floor: true });
   }
 
-  hitBody(p, dir, power = 1) {
-    const k = Math.min(2, power), red = [0.34, 0.035, 0.025];
-    for (let i = 0; i < 4 * k; i++) this.P.add({ p: p.clone(), v: dir.clone().multiplyScalar(rand(0.4, 2.4)).add(V(rand(-0.7, 0.7), rand(0, 0.9), rand(-0.7, 0.7))), life: rand(0.2, 0.5), size: [0.07, rand(0.22, 0.42) * k], col: red, alpha: 0.5, spr: pick(SPR.smoke), drag: 5, g: 1.5 });
-    for (let i = 0; i < 8 * k; i++) this.P.add({ p: p.clone(), v: dir.clone().multiplyScalar(rand(1, 5)).add(V(rand(-1.5, 1.5), rand(0, 2.2), rand(-1.5, 1.5))), life: rand(0.35, 0.8), size: [rand(0.018, 0.034), 0.012], col: red, spr: SPR.glow, hold: 0.8, streak: rand(0.02, 0.04), g: 10, drag: 1 });
-    if (Math.random() < 0.6) { const x = p.x + dir.x * rand(0.3, 1.3), z = p.z + dir.z * rand(0.3, 1.3); this.blood.add(V(x, terrain.at(x, z), z), terrain.normal(x, z), rand(0.25, 0.6) * k); }
-  }
-
   /** A round stopped by an armour plate: dust and a few sparks, no blood. */
   hitPlate(p, dir) { const back = dir.clone().negate(); this.sparks(p, back, 7); for (let i = 0; i < 3; i++) this.P.add({ p: p.clone(), v: back.clone().multiplyScalar(rand(0.3, 1.6)).add(V(rand(-0.6, 0.6), rand(0, 0.8), rand(-0.6, 0.6))), life: rand(0.25, 0.5), size: [0.06, rand(0.2, 0.34)], col: [0.62, 0.66, 0.7], alpha: 0.4, spr: pick(SPR.smoke), drag: 5 }); }
 
@@ -295,6 +291,7 @@ export class FX {
       if (hit || r.t > 4) { this.scene.remove(r.o); r.onBoom(r.p.clone(), hit); return false; }
       return true;
     });
-    terrain.update(); this.P.update(dt, cam.position);
+    this.blood.spread(dt); this.bleed(dt); terrain.update(); this.P.update(dt, cam.position);
   }
 }
+Object.assign(FX.prototype, Blood);

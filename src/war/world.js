@@ -91,7 +91,7 @@ export class WarWorld extends World {
   arrive(b, d, hit) {
     const D = b.D, by = this.who(b.by), m = hit.motor, p = hit.point.clone().addScaledVector(d, -0.25), wet = p.y < WATER + 0.2 && !m; if (wet) { if (d.y < -0.05) p.addScaledVector(d, (WATER - p.y) / d.y); p.y = WATER; } if (m?.live && m.K.tank && !D.rocket && !b.bounced && hit.normal.dot(d) > -0.4) { b.bounced = true; b.v.addScaledVector(hit.normal, -2 * b.v.dot(hit.normal)).multiplyScalar(0.55); b.v.y = Math.abs(b.v.y) + 14; b.p.copy(p); this.fx.sparks(p, hit.normal, 40); this.audio.play('ricochet', { at: p, near: 0.4 }); if (by && this.foe(m, b.by)) m.hurt(D.dmg * 0.2, by, { id: D.id }); return true; }
     let n = 0; if (m && this.foe(m, b.by)) { m.aim_?.(hit.point); n = m.struck(d, D, by); this.fx.sparks(p, hit.normal, 30); this.audio.play('armour_hit', { at: p, near: 0.3 }); if (b.by.person) this.told(b.by, hit.point, n, m.facing(d) === 2 ? 'back' : 'motor', !m.live); }
-    this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id, steel: D.steel }); this.direct = null; if (wet) this.column(p, D.blast[0]); if (D.lob) { if (D.small) { if (wet) this.column(p, 8); } else if (wet) this.spout(p); else this.plume(p); this.lobbed?.(p, b); } else if (D.mighty && !m?.K.air) { if (wet) this.spout(p); else this.plume(p); } if (D.id === 'mortar600' && !wet) for (let i = 0; i < 7; i++) this.fx.after(0.12 + i * 0.09, () => { const k = rand(6.28), l = rand(7, 17); this.fx.explode(V(p.x + Math.cos(k) * l, p.y, p.z + Math.sin(k) * l), 1.6); }); return false;
+    this.direct = m; this.explode(p, { r: D.blast[0], dmg: D.blast[1], by: b.by, id: D.id, steel: D.steel }); this.direct = null; if (wet) this.column(p, D.blast[0]); if (D.lob) { if (D.small) { if (wet) this.column(p, 8); else this.fount(p); } else if (wet) this.spout(p); else this.plume(p); this.lobbed?.(p, b); } else if (D.mighty && !m?.K.air) { if (wet) this.spout(p); else this.plume(p); } if (D.id === 'mortar600' && !wet) for (let i = 0; i < 7; i++) this.fx.after(0.12 + i * 0.09, () => { const k = rand(6.28), l = rand(7, 17); this.fx.explode(V(p.x + Math.cos(k) * l, p.y, p.z + Math.sin(k) * l), 1.6); }); return false;
   }
   /** A bullet against steel or sheet metal. */
   clang(b, d, hit, drop) { const m = hit.motor; this.fx.hitWall(hit.point, hit.normal, d, 0.7, true); this.audio.play(m.K.tank ? 'ricochet_small' : 'impact_metal', { at: hit.point, vol: 0.7 }); if (!this.foe(m, b.by)) return; m.aim_?.(hit.point); const n = m.struck(d, { ...b.D, dmg: b.D.dmg * drop }, this.who(b.by)); if (b.by.person && n) this.told(b.by, hit.point, n, 'motor', !m.live); }
@@ -123,6 +123,22 @@ export class WarWorld extends World {
   /** A rocket from the ground that just misses an aircraft goes off beside it. */
   graze(b, d, go) {
     for (const m of this.planes || []) { if (!m.shown || m.side === b.by.team || m.rolling) continue; a.copy(m.pos).sub(b.p); const s = clamp(a.dot(d), 0, go); if (s < go && a.addScaledVector(d, -s).length() < b.D.near + 1.2) return { motor: m, point: b.p.clone().addScaledVector(d, s), normal: d.clone().negate() }; } return null;
+  }
+  /** A tank fires its mortar: a tongue of flame out of the barrel, a fat grey cloud that rises after the bomb and drifts off, and the dust that
+   *  the blow shakes off the ground all round the tank. */
+  thump(from, d) {
+    const P = this.fx.P, y = terrain.at(from.x, from.z), S = () => 5 + ((Math.random() * 3) | 0), dust = this.fx.powder || [0.5, 0.45, 0.38];
+    P.add({ p: from.clone().addScaledVector(d, 0.5), life: 0.14, size: [3.4, 5.4], col: [5, 2.5, 0.8], spr: 18, add: 1 }); P.add({ p: from.clone(), life: 0.13, size: [0.9, 1.3], col: [6, 3, 1], spr: 8, add: 1, axis: d.clone(), len: 2.6 });
+    for (let i = 0; i < 34; i++) { const k = i / 34; P.add({ p: from.clone().addScaledVector(d, rand(0, 0.8)), v: d.clone().multiplyScalar(3 + 15 * k).add(V(rand(-1.3, 1.3), rand(-0.3, 1), rand(-1.3, 1.3))), life: rand(1.8, 4.2), size: [0.8, rand(2.6, 4.6)], col: pick([[0.36, 0.34, 0.32], [0.24, 0.23, 0.22], [0.15, 0.145, 0.14]]), alpha: 0.62, spr: S(), drag: 2.6, g: -0.25, spin: rand(-0.7, 0.7), fadeIn: 0.04 }); }
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283 + rand(-0.1, 0.1), q = rand(5, 10); P.add({ p: V(from.x + Math.cos(a) * 1.8, y + 0.2, from.z + Math.sin(a) * 1.8), v: V(Math.cos(a) * q, rand(0.3, 1.2), Math.sin(a) * q), life: rand(1.2, 2.6), size: [0.8, rand(2.2, 3.8)], col: i % 2 ? dust : [0.33, 0.29, 0.23], alpha: 0.5, spr: S(), drag: 2.8, spin: rand(-0.6, 0.6), fadeIn: 0.06 }); }
+    for (let i = 0; i < 12; i++) P.add({ p: from.clone(), v: d.clone().multiplyScalar(rand(9, 22)).add(V(rand(-2, 2), rand(-1, 2), rand(-2, 2))), life: rand(0.25, 0.6), size: [0.07, 0.03], col: [6, 2.8, 0.7], spr: 18, add: 1, g: 8, streak: 0.03 });
+  }
+  /** Where the bomb of a tank's mortar comes down: earth thrown up as high as a house, a ring of dust, and a dark cloud that hangs there. */
+  fount(p) {
+    const P = this.fx.P, y = terrain.at(p.x, p.z), S = () => 5 + ((Math.random() * 3) | 0), dust = this.fx.powder || [0.5, 0.45, 0.38], at = (r, h) => V(p.x + rand(-r, r), y + h, p.z + rand(-r, r));
+    for (let i = 0; i < 30; i++) { const k = Math.random(); P.add({ p: at(1.2, 0.3), v: V(rand(-6, 6) * (1.15 - k), 7 + 13 * k, rand(-6, 6) * (1.15 - k)), life: rand(1.3, 2.3), size: [1, rand(2.4, 4.4)], col: [0.17 + 0.1 * k, 0.14 + 0.085 * k, 0.11 + 0.075 * k], alpha: 0.75, spr: S(), drag: 0.9, g: 11, spin: rand(-1, 1), fadeIn: 0.03 }); }
+    for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, q = rand(13, 26); P.add({ p: V(p.x + Math.cos(a), y + 0.4, p.z + Math.sin(a)), v: V(Math.cos(a) * q, rand(0.3, 1.8), Math.sin(a) * q), life: rand(1.4, 2.8), size: [1, rand(3, 5.4)], col: i % 3 ? [0.3, 0.26, 0.21] : dust, alpha: 0.5, spr: S(), drag: 2.4, spin: rand(-0.8, 0.8), fadeIn: 0.04 }); }
+    for (let i = 0; i < 18; i++) { const a = rand(6.28), q = rand(0.5, 6); P.add({ p: at(1.3, rand(0.6, 2.4)), v: V(Math.cos(a) * q, rand(3, 9), Math.sin(a) * q), life: rand(3, 6), size: [1.8, rand(4.5, 7.5)], col: pick([[0.1, 0.095, 0.09], [0.18, 0.165, 0.15], [0.27, 0.245, 0.215]]), alpha: 0.55, spr: S(), drag: 1.4, g: -0.5, spin: rand(-0.4, 0.4), fadeIn: 0.06 }); }
   }
   /** What a heavy bomb throws up on land: a fountain of earth higher than the houses, balls of fire, dust rolling out along the ground,
    *  burning pieces, and a dark cloud that stands there for a while. */
@@ -200,7 +216,7 @@ export class WarWorld extends World {
   }
   clear() {
     for (const g of this.live) this.scene.remove(g.o); for (const k of this.kit) this.scene.remove(k.o); this.live = []; this.kit = []; this.clouds = []; this.fires = []; this.bullets.length = 0; this.bombs.length = 0; this.flares = []; this.solids.smokes.length = 0; this.walls.reset(); this.map.reset(); if (terrain.reset()) this.map.mow(null);
-    for (const c of this.extra) { this.map.field.drop(c); } this.extra = []; this.fx.pits.clear(); this.fx.blood.clear();
+    for (const c of this.extra) { this.map.field.drop(c); } this.extra = []; this.fx.pits.clear(); this.fx.blood.clear(); this.fx.sweepLimbs();
   }
 }
 

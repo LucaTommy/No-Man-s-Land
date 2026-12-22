@@ -27,7 +27,8 @@ export function settings({ input, picture, keys = [] }) {
       return [row('Picture quality', () => (picture.look === 'auto' ? `Automatic chose ${L[picture.own]} for this computer` : 'Lower is faster, higher is prettier'), pick('Picture quality', [['Automatic', 'auto'], ['Low', 'low'], ['Medium', 'medium'], ['High', 'high']], () => picture.look, (look) => picture.set({ look }))),
         row('Frames per second', 'Higher moves smoother. Lower keeps your computer cool and quiet', pick('Frames per second', [['30', 30], ['60', 60], ['120', 120], ['No limit', 0]], () => picture.rate, (rate) => picture.set({ rate }))),
         row('Full screen', 'Hides the browser around the game', yes('Full screen', () => !!document.fullscreenElement, (v) => { (v ? document.documentElement.requestFullscreen() : document.fullscreenElement ? document.exitFullscreen() : Promise.resolve()).then(tell, () => {}); })),
-        row('Screen shake', 'How much explosions shake the picture', slide('shake', 'Screen shake', 0, 1, 0.05, pc))];
+        row('Screen shake', 'How much explosions shake the picture', slide('shake', 'Screen shake', 0, 1, 0.05, pc)),
+        row('Blood', 'Full: heavy blasts also tear bodies apart. Off: dust instead of blood', pick('Blood', [['Off', 'off'], ['Some', 'some'], ['Full', 'full']], () => prefs.gore, (gore) => setPref({ gore })))];
     },
   };
   if (keys.length) PAGES.Keys = () => { const box = h('div'); box.id = 'keys'; const set = () => keyGroups(box, keys, input.pad); set(); live.push(set); return [box]; };

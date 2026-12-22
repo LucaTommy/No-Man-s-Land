@@ -30,8 +30,8 @@ const torpedo = (t) => grow({
     { name: 'Bridge', role: 'drive', shut: true, at: V(0, 2.67, 0.76) },
     { name: 'Fore turret', role: 'gun', shut: true, at: V(0, 2.77, -18.5), mount: V(0, 3.09, -18.98), arm: 'navy105', bone: ['Turret_A_Yaw', 'Guns_A_Pitch'], tilt: [-0.12, 0.5], reach: 3.4, range: 780 },
     { name: 'Aft turret', role: 'gun', shut: true, at: V(0, 2.67, 17.75), mount: V(0, 2.98, 18.14), arm: 'navy105', bone: ['Turret_Y_Yaw', 'Guns_Y_Pitch'], face: Math.PI, tilt: [-0.12, 0.5], reach: 3.4, range: 780 },
-    { name: 'Flak, port', role: 'gun', at: V(-2.1, 2.6, 4), mount: V(-2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
-    { name: 'Flak, starboard', role: 'gun', at: V(2.1, 2.6, 4), mount: V(2.1, 3.67, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
+    { name: 'Flak, port', role: 'gun', at: V(-2.1, 1.65, 4), mount: V(-2.1, 2.6, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
+    { name: 'Flak, starboard', role: 'gun', at: V(2.1, 1.65, 4), mount: V(2.1, 2.6, 4), arm: 'flak38', gun: t ? 'Willys_Gun' : 'Kubel_Gun', tilt: [-0.3, 1.3] },
   ],
 }, 1.4);
 /** The submarine: fifty-six metres, slow, four torpedoes, dives out of sight (C). The 8.8 cm deck gun only works on the surface. */
@@ -96,14 +96,14 @@ class Torps {
 // Operation Fjord: the Type XXI, faster under water than on it, and the battleship that comes when an army is losing (Fleet.lost). She lies at
 // anchor off the shore: her bots leave her there, but a person in fire control can sail her. Whoever sits in fire control aims all four turrets. `hands`: how many bots man her, `event`: flags lost before she comes.
 const xxi = () => ({ ...submarine(0), id: 'xxi_0', model: 'typexxi', size: [0.8, 0.8, 0.8], name: 'Type XXI', about: 'Submarine, fastest under water', hp: 2100, wide: 3, long: 22, tall: 3, road: 9, off: 9, under: 11, draft: 1.3, dive: 5.4, torps: { n: 6, load: 13, speed: 29, range: 820, from: [[-0.7, -0.4, -21.5], [0.7, -0.4, -21.5]] },
-  seats: [{ name: 'Captain', role: 'drive', shut: true, at: V(0, 4, 0) }, { name: 'Tower gun', role: 'gun', shut: true, at: V(0, 4.6, -3), mount: V(0, 5.2, -3.6), arm: 'flak38', tilt: [-0.3, 1.2], reach: 1.2, range: 300, dry: true }] });
+  seats: [{ name: 'Captain', role: 'drive', shut: true, at: V(0, 4, 0) }, { name: 'Tower gun', role: 'gun', shut: true, at: V(0, 4.6, -1.2), mount: V(0, 5.2, -2), arm: 'flak38', gun: 'Flak_Gun', tilt: [-0.3, 1.2], reach: 2.3, range: 300, dry: true }] });
 const bismarck = (t) => grow({
   id: `bismarck_${t}`, make: 'boat', boat: true, model: 'bismarck', size: [1, 1, 1], name: t ? 'Captured Bismarck' : 'Bismarck', about: 'Battleship with four turrets', team: t, tank: false, hp: 16000, wide: 7.3, long: 48, tall: 7, road: 14, off: 14, back: 5, turn: 0.13, gain: 0.8, weight: 900, face: [0.4, 0.4, 0.4], back_in: 1e9, stand: 500, view: [190, 820],
   mortar: { arm: 'mortar600', at: [0, 5.2, 11.5], big: true }, guards: [[-4.6, 6, -2], [4.6, 6, -2], [-4.6, 6, 8], [4.6, 6, 8]].map((at) => ({ at, range: 250, flak: true })),
   draft: 3.2, bob: [1.1, 1.4], lift: 0.002, lean: 0.01, yawLag: 0.3, glide: 0.35, smoke: ['Smoke_01'], anchor: true, event: 5, hands: 3,
-  seats: [{ name: 'Fire control', role: 'drive', shut: true, at: V(0, 10, -8) }, ...[-1, 1].map((s) => ({ name: s < 0 ? 'Flak, port' : 'Flak, starboard', role: 'gun', shut: true, at: V(s * 5, 4, 3), mount: V(s * 5.2, 6, 3), arm: 'flak38', tilt: [-0.3, 1.3], reach: 1.5, range: 320 })),
-    ...[['A', 2.5, -25.32], ['B', 4, -18.5], ['C', 3.95, 18.88], ['D', 2.55, 25.82]].map(([n, y, z], i) => ({ name: `Turret ${n}`, role: 'gun', shut: true, at: V(0, y, z), mount: V(0, y, z), arm: 'navy380', bone: [`Bismarck_T${i}`], ...(i > 1 ? { face: Math.PI } : {}), tilt: [-0.12, 0.95], lay: 0.8, arc: 2.35, reach: 9, range: 950 })),
-    ...[-1, 1].map((s) => ({ name: s < 0 ? '15 cm, port' : '15 cm, starboard', role: 'gun', shut: true, at: V(s * 5, 4, -4), mount: V(s * 5.6, 4.6, -4), arm: 'navy150', face: -s * Math.PI / 2, tilt: [-0.14, 0.95], lay: 1.1, arc: 1.45, reach: 2.5, range: 700 }))],
+  seats: [{ name: 'Fire control', role: 'drive', shut: true, at: V(0, 10, -8) }, ...[-1, 1].map((s) => ({ name: s < 0 ? 'Flak, port' : 'Flak, starboard', role: 'gun', shut: true, at: V(s * 2.67, 4.2, -5.33), mount: V(s * 2.67, 4.95, -5.33), arm: 'flak38', gun: 'Flak_Gun', tilt: [-0.3, 1.3], reach: 1.53, range: 320 })),
+    ...[['A', 2.5, -25.32], ['B', 4, -18.5], ['C', 3.95, 18.88], ['D', 2.55, 25.82]].map(([n, y, z], i) => ({ name: `Turret ${n}`, role: 'gun', shut: true, at: V(0, y, z), mount: V(0, y, z), arm: 'navy380', bone: [`Bismarck_T${i}`], ...(i > 1 ? { face: Math.PI } : {}), tilt: [-0.12, 0.95], lay: 0.8, arc: 2.35, reach: 8.6, flat: true, range: 950 })),
+    ...[-1, 1].map((s) => ({ name: s < 0 ? '15 cm, port' : '15 cm, starboard', role: 'gun', shut: true, at: V(s * 5, 4, -4), mount: V(s * 5.6, 1.6, -4), arm: 'navy150', face: -s * Math.PI / 2, tilt: [-0.14, 0.95], lay: 1.1, arc: 1.45, reach: 2.5, range: 700 }))],
 }, 1.5);
 for (const K of [xxi(), bismarck(0), bismarck(1)]) if ((MAP.fleet || []).flat().includes(K.id)) KINDS[K.id] = K;
 /** The nearest points of two segments, each a centre, a unit direction and a half-length: [s, t] along each. */

@@ -55,12 +55,25 @@ const gearOf = (K) => {
 };
 const disc = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { spin: { value: 0 } }, vertexShader: 'varying vec2 q; void main(){ q=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; uniform float spin; void main(){ float r=length(q), a=atan(q.y,q.x), s=pow(.5+.5*cos(a*3.+spin),6.)*.22+pow(.5+.5*cos(a*2.-spin*.37),10.)*.12; float e=smoothstep(1.,.97,r)*smoothstep(.1,.16,r); vec3 c=mix(vec3(.05),vec3(.5,.34,.05),smoothstep(.9,.93,r)); gl_FragColor=vec4(c,e*(.13+s)); }' });
 
+/** The tail rotor of a helicopter. In some models it is part of the body: the loose pieces round the hub are taken out, so that they can turn.
+ *  A model that has none gets two plain blades. */
+const tails = new WeakMap();
+function tailOf(hull, hub) {
+  if (tails.has(hull)) return tails.get(hull); const P = hull.attributes.position, n = P.count, key = new Map(), up = [], at = []; const top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < n; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map((q) => Math.round(q * 200)).join(); if (!key.has(k)) { key.set(k, up.length); up.push(up.length); } at.push(key.get(k)); }
+  for (let i = 0; i < n; i += 3) { up[top(at[i + 1])] = top(at[i]); up[top(at[i + 2])] = top(at[i]); } const out = new Set(); for (let i = 0; i < n; i++) if (Math.abs(P.getX(i) - hub.x) > 0.13 || Math.hypot(P.getY(i) - hub.y, P.getZ(i) - hub.z) > 1.4) out.add(top(at[i]));
+  const split = (want) => { const g = new THREE.BufferGeometry(); for (const [k, A] of Object.entries(hull.attributes)) { const v = [], s = A.itemSize; for (let i = 0; i < n; i++) if (out.has(top(at[i])) !== want) for (let j = 0; j < s; j++) v.push(A.getComponent(i, j)); g.setAttribute(k, new THREE.Float32BufferAttribute(v, s)); } return g; };
+  let blades = split(true), body = split(false); if (blades.attributes.position.count > 60 && hull.index === null) blades.translate(-hub.x, -hub.y, -hub.z);
+  else { body = hull; blades = mergeGeometries([new THREE.BoxGeometry(0.05, 2, 0.17), new THREE.BoxGeometry(0.05, 0.17, 2), new THREE.CylinderGeometry(0.1, 0.1, 0.4, 8).rotateZ(Math.PI / 2).translate(-0.1, 0, 0)].map((g) => g.toNonIndexed())); const c = new Float32Array(blades.attributes.position.count * 3).fill(0.035); for (const k of Object.keys(blades.attributes)) if (!hull.attributes[k]) blades.deleteAttribute(k); blades.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+  const R = { body, blades }; tails.set(hull, R); return R;
+}
+
 export class Flyer {
   constructor(garage, v) {
     Object.assign(this, { garage, v }); const K = v.K, F = K.dye ? dyed(garage, K.dye) : garage.parts; this.U = { burn: { value: 0 }, veil: { value: 0 }, grime: { value: K.jet || K.heli ? 1 : 0 } }; const mat = (this.mat = skin(this.U)); if (K.jet || K.heli) { mat.roughness = 0.82; mat.metalness = 0.08; } const mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; this.root.add(m); return m; };
     this.root = new THREE.Group(); this.root.visible = false; garage.scene.add(this.root); this.hull = mesh(F[`${K.model}_Hull`]); this.blur = disc(); const g = F[`${K.model}_Prop`], spinner = () => { const d = new THREE.Mesh(garage.ring, this.blur); d.matrixAutoUpdate = false; d.frustumCulled = false; d.renderOrder = 4; this.root.add(d); return d; }; if (g) g.computeBoundingBox(); this.props = g ? K.engines.map((p) => ({ p, m: mesh(g), d: spinner(), r: g.boundingBox.max.y })) : [];
     if (F[`${K.model}_Rotor`]) { this.rotor = mesh(F[`${K.model}_Rotor`]); this.disc = spinner(); }
-    if (F[`${K.model}_Rotor2`]) { this.rotor2 = mesh(F[`${K.model}_Rotor2`]); this.disc2 = spinner(); } if (F[`${K.model}_TailRotor`]) this.tail = mesh(F[`${K.model}_TailRotor`]);      // a second rotor turns the other way
+    if (F[`${K.model}_Rotor2`]) { this.rotor2 = mesh(F[`${K.model}_Rotor2`]); this.disc2 = spinner(); } if (F[`${K.model}_TailRotor`]) this.tail = mesh(F[`${K.model}_TailRotor`]); else if (K.heli && K.tail) { const T = tailOf(F[`${K.model}_Hull`], K.tail); this.hull.geometry = T.body; this.tail = mesh(T.blades); }      // a second rotor turns the other way
     const S = garage.stick[K.model]; if (S) { this.stick = S.clone(); this.stick.traverse((o) => { o.frustumCulled = false; }); this.stick.matrixAutoUpdate = false; this.root.add(this.stick); }                             // painted pictures on the skin
     if (K.jet && !K.cold) this.flames = K.engines.map(() => { const m = new THREE.Mesh(CONE, flame()); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 5; this.root.add(m); return m; });
     if (K.jet && MAP.desert?.runway) { this.gear = F[`${K.model}_Legs`] ? mesh(F[`${K.model}_Legs`]) : new THREE.Mesh(gearOf(K), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 })); this.gear.castShadow = true; this.gear.matrixAutoUpdate = false; this.gear.frustumCulled = false; this.root.add(this.gear); this.legs = 0; }

@@ -6,7 +6,7 @@ const JOINTS = { H: 'Hips', N: 'Neck', LS: 'LeftArm', LE: 'LeftForeArm', LW: 'Le
 const STICKS = ['H N', 'N LS', 'N RS', 'LS RS', 'H LH', 'H RH', 'LH RH', 'LS LH', 'RS RH', 'LS RH', 'RS LH', 'H LS', 'H RS', 'N T', 'LS LE', 'LE LW', 'RS RE', 'RE RW', 'LH LK', 'LK LF', 'RH RK', 'RK RF'].map((s) => s.split(' '));
 const APART = [['T', 'LS', 0.2], ['T', 'RS', 0.2], ['T', 'H', 0.55], ['LS', 'LW', 0.2], ['RS', 'RW', 0.2], ['LH', 'LF', 0.42], ['RH', 'RF', 0.42], ['LK', 'RK', 0.12], ['LF', 'RF', 0.12], ['LK', 'N', 0.35], ['RK', 'N', 0.35]];
 const RAD = { H: 0.12, N: 0.1, T: 0.1, LS: 0.09, RS: 0.09 };
-const d = V(), q = new THREE.Quaternion(), STEP = 1 / 90;
+const d = V(), up1 = V(), q = new THREE.Quaternion(), STEP = 1 / 90;
 
 /** Verlet body that takes over the skeleton on death: joints are points, bones are sticks. */
 export class Ragdoll {
@@ -30,12 +30,27 @@ export class Ragdoll {
     this.still = 0;
   }
 
+  /** Tumbling: the upper body goes over the hips. */
+  spin(w, dir) { const H = this.p.H.x; for (const k in this.p) { const j = this.p[k]; d.copy(dir).multiplyScalar((j.x.y - H.y) * w); d.y -= (j.x.x - H.x) * dir.x * w + (j.x.z - H.z) * dir.z * w; j.o.addScaledVector(d, -STEP); } }
+  /** Round its own axis, as when a shoulder is hit. */
+  turn(w) { const H = this.p.H.x; for (const k in this.p) { const j = this.p[k], x = j.x.x - H.x, z = j.x.z - H.z; j.o.x -= z * w * STEP; j.o.z += x * w * STEP; } }
+  /** The last step: for `T` seconds the legs still carry some of the weight, less and less. `mode`: 'clutch' hands go to the wound, 'burn' they
+   *  beat about, 'drop' the knees just give way. `v`: how fast it staggers along `dir`. */
+  hold(o) { const g = terrain.at(this.p.H.x.x, this.p.H.x.z); this.last = { ...o, t: 0, h: this.p.H.x.y - g, n: this.p.N.x.y - this.p.H.x.y, sway: rand(6), s: rand(-1, 1) }; }
+  carry() {
+    const L = this.last, P = this.p, k = 1 - (L.t += STEP) / L.T; if (k <= 0) { this.last = null; const a = rand(6.28), w = L.mode === 'drop' ? 0.7 : 1; for (const n of ['N', 'T', 'LS', 'RS']) P[n].o.addScaledVector(d.set(L.dir.x * w + Math.cos(a) * 0.7, 0.1, L.dir.z * w + Math.sin(a) * 0.7).normalize(), -3.3 * STEP); return; } const H = P.H, N = P.N, g = terrain.at(H.x.x, H.x.z), f = L.k * Math.min(1, k * 1.8), h = g + L.h * (L.mode === 'drop' ? 0.35 + 0.65 * k : 0.62 + 0.38 * k);
+    const up = Math.max(0, h - H.x.y) * 0.16 * f, un = Math.max(0, h + L.n * (0.75 + 0.25 * k) - N.x.y) * 0.16 * f; for (const [j, u] of [[H, up], [N, un], [P.LH, up], [P.RH, up], [P.LS, un], [P.RS, un]]) { j.x.y += u; j.o.y += u * 0.96; }
+    const s = Math.sin(L.t * 9 + L.sway) * 0.35, go = L.v * STEP * k, mx = (L.dir.x - L.dir.z * s) * go, mz = (L.dir.z + L.dir.x * s) * go; for (const j of [H, N, P.LH, P.RH, P.LS, P.RS, P.T]) { j.x.x += mx; j.x.z += mz; j.o.x += mx; j.o.z += mz; } const foot = Math.sin(L.t * 9 + L.sway) > 0 ? ['LF', 'LK'] : ['RF', 'RK']; for (const n of foot) { const j = P[n]; j.x.x += mx * 2; j.x.z += mz * 2; j.o.x += mx * 2; j.o.z += mz * 2; if (n[1] === 'F' && L.v) { j.x.y += 0.0025; j.o.y += 0.002; } }
+    if (L.mode === 'clutch') { d.subVectors(P.LS.x, P.RS.x).cross(up1.subVectors(N.x, H.x)).normalize().multiplyScalar(0.2).add(H.x).lerp(N.x, 0.55); for (const [n, w] of [['LW', 0.05], ['RW', 0.035]]) { const j = P[n]; up1.subVectors(d, j.x).multiplyScalar(w * f); j.x.add(up1); j.o.addScaledVector(up1, 0.9); } }
+    if (L.mode === 'burn') for (const n of ['LW', 'RW', 'LE', 'RE']) P[n].o.add(up1.set(rand(-1, 1), rand(-1.2, 0.6), rand(-1, 1)).multiplyScalar(0.012));
+  }
+
   update(dt) {
     if (this.still > 0.7) return;
     this.acc += Math.min(dt, 0.05); this.t += dt;
     const P = this.p; let moved = 0, n = 0;
     while (this.acc >= STEP) {
-      this.acc -= STEP; n++;
+      this.acc -= STEP; n++; if (this.last) this.carry();
       for (const k in P) {
         const j = P[k]; d.subVectors(j.x, j.o).multiplyScalar(0.994); if (d.length() > 0.16) d.setLength(0.16);
         j.o.copy(j.x); j.x.add(d); j.x.y -= 9.8 * STEP * STEP; moved += d.length();
@@ -51,7 +66,7 @@ export class Ragdoll {
   }
 
   hit(j) {
-    const gy = terrain.at(j.x.x, j.x.z) + j.r; if (j.x.y < gy) { j.x.y = gy; j.o.x += (j.x.x - j.o.x) * 0.12; j.o.z += (j.x.z - j.o.z) * 0.12; }
+    const gy = terrain.at(j.x.x, j.x.z) + j.r; if (j.x.y < gy) { if (j === this.p.H || j === this.p.N || j === this.p.T) this.thud = Math.max(this.thud || 0, (j.o.y - j.x.y) / STEP); j.x.y = gy; j.o.x += (j.x.x - j.o.x) * 0.12; j.o.z += (j.x.z - j.o.z) * 0.12; }
     for (const b of this.solids.near?.(j.x.x, j.x.z, j.r) || this.solids.list) {
       const top = b.h + (b.y || 0); if (!b.on || j.x.y > top + j.r) continue;
       const rx = j.x.x - b.x, rz = j.x.z - b.z; if (rx * rx + rz * rz > (b.r + j.r) ** 2) continue;

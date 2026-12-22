@@ -46,6 +46,8 @@ export const V = [
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
 export const NEWS = [
+  ['22 Dec', 'How soldiers fall', 'What hits somebody now decides how they go down: a last step with a hand on the wound, knees that give way, or thrown through the air by a blast. Blood stays on the ground and on the walls. Under Settings, Screen, you choose how much of it you see.'],
+  ['22 Dec', 'Vehicles checked, one by one', 'Shots leave at the end of the barrel, tail rotors turn, and ship guns stand on the deck. The mortar on a tank is now part of the tank, in its paint, and it fires with a flash and a big cloud.'],
   ['22 Dec', 'Vehicles for whoever comes first', 'Jeeps stand at the roadside on every battlefield, away from the headquarters. They belong to nobody: get in and drive. Bots with a long way to go take them too, and bring their friends. One that is left behind or wrecked comes back somewhere else.'],
   ['22 Dec', 'Music and a living headquarters', 'Music in the headquarters, on the way to the battle and in the last minutes of a close round. The fire crackles, soldiers talk, trucks and planes pass by. Music has its own volume in the settings.'],
   ['22 Dec', 'New rifles on Dustline', 'Each army has a rifle of its own, medics carry a pump rifle, and scouts the heaviest rifle there is.'],
