@@ -1,6 +1,6 @@
 # A different war on every map
 
-Plan, 22 Dec 2026. Nothing in the "new" columns is built yet.
+Plan, 22 Dec 2026. The rules of Dustline and Operation Fjord are built; everything else marked "new" is not. Agreed with the player: all six rules, and **no currency during a round**.
 
 ## The problem
 
@@ -18,29 +18,39 @@ Shooting, squads, controls and the points at the top stay the same everywhere, s
 
 | Map | Rule (new) | Event | Toy |
 |---|---|---|---|
-| **Dustline** | **Every flag gives a power** | AC-130 for the losing side (built) | Canyons and arches to fly through (built) |
-| **Operation Fjord** | **The armoured train** | Avalanches and the Bismarck (built) | Driving the train and its gun (new) |
+| **Dustline** | **Every flag gives a power** (built) | AC-130 for the losing side (built) | Canyons and arches to fly through (built) |
+| **Operation Fjord** | **The armoured train** (built) | Avalanches and the Bismarck (built) | Six wagons, each with its own job (built) |
 | **Old Town** | **The front line** | Creeping artillery barrage (new) | Blow up and rebuild the bridge (new) |
-| **Amber Coast** | **Oil is money** | Sandstorm that grounds aircraft (new) | Setting the wells on fire (new) |
+| **Amber Coast** | **Sabotage**: blow up their three places | Sandstorm that grounds aircraft (new) | Charges to plant and defuse (new) |
 | **Cape Anvil** | **The landing**: one side attacks, one defends | Whiteout storm (new) | Landing boats, the fort's guns (partly there) |
 | **Port Meridian** | **Hot zones** that move through the city | Blackout (new) | Falling towers (built), rooftop drops (new) |
 
-### Dustline: every flag gives a power
+### Dustline: every flag gives a power (built)
 
 - **Radar Hill:** enemy vehicles show on your map.
 - **The Airbase:** your aircraft come back twice as fast.
 - **Fuel Depot:** your tanks come back twice as fast. It can be blown up, then nobody has it for two minutes.
-- **The Quarry:** your squad can call one artillery strike every few minutes.
+- **The Quarry:** your squad can call artillery every 100 seconds: point, T, then 6. Red smoke warns whoever stands there.
 - **The Boneyard:** repairs vehicles that stop there.
-- **Highway Town:** the closest place to spawn to everything else.
+- **Highway Town:** your soldiers come back about a third faster.
 
 You stop asking "which flag is nearest?" and start asking "what do we need right now?"
 
 ### Operation Fjord: the armoured train
 
-- A train with a heavy gun runs between West Station and East Station. Whoever has more people aboard drives it.
-- While it stands at a place, that place is taken much faster.
-- An avalanche on the track stops it until somebody clears the snow with explosives. The slides that are already built get a real purpose.
+Built. The train belongs to nobody: whoever boards it drives it, on one track across the whole map. Front to back:
+
+1. **Front gun wagon:** a 5 cm cannon in a turret.
+2. **Infantry wagon:** a machine gun, and your side can spawn there, wherever the train is.
+3. **Command wagon:** the driver; points out every enemy close by. Broken, the train is slow.
+4. **Workshop wagon:** heals soldiers, repairs vehicles, hands out ammunition, and repairs the train itself when it stands still.
+5. **Flak wagon:** keeps aircraft away.
+6. **Rear gun wagon:** a second cannon for the other side.
+
+- Every wagon has its own health. A broken one stops doing its job until it is repaired.
+- When too much is broken, the crew has to get out. After 45 seconds it runs again, for whoever gets there first.
+- While it stands at a station, that station is taken faster.
+- The two avalanches at the far ends can bury the track. Push through slowly, or blow the snow away.
 
 ### Old Town: the front line
 
@@ -48,12 +58,14 @@ You stop asking "which flag is nearest?" and start asking "what do we need right
 - Before a push, a barrage walks slowly ahead of the attackers. Follow it closely and you arrive while they still have their heads down.
 - The bridge can be blown up. Engineers rebuild it under fire, or you go through the water.
 
-### Amber Coast: oil is money
+### Amber Coast: sabotage
 
-- The Oil Field, the Refinery and Platform Seven pump oil for whoever holds them.
-- Your side spends it: a guided bomb, a supply drop, an extra tank, a smoke screen. Real players choose, bots only choose when no player does.
-- If you cannot hold a well, set it on fire. Nobody earns from it, and the smoke blocks the view.
+- Each side owns three of the six places. Destroy all three of theirs before they destroy yours.
+- Plant a charge in an enemy place and guard it until it blows. The defenders can defuse it.
+- A destroyed place burns with black smoke for the rest of the round, so you can see across the desert how the war is going.
+- If time runs out, whoever destroyed more wins.
 - Once per round a sandstorm rolls in for about 90 seconds: aircraft land or fly blind, and infantry gets its chance.
+- Nothing is earned or bought.
 
 ### Cape Anvil: the landing
 
@@ -71,28 +83,30 @@ You stop asking "which flag is nearest?" and start asking "what do we need right
 ## Things that help every map
 
 - **Every round starts differently.** One of three openings per map, for example "their side holds the centre" or "no aircraft for five minutes".
-- **Squad orders with a reward.** Your squad gets a job that fits the map ("clear the track", "burn the well"). Doing it earns something useful, not only points.
+- **Squad orders with a reward.** Your squad gets a job that fits the map ("clear the track", "defuse the charge"). Doing it earns something useful, not only points.
 - **A last two minutes.** When a round is close, the final two minutes count double.
+- **Smarter bots that notice more** (asked for on 22 Dec). They should hear shots and engines, look where friends are being hit from, use cover that is really between them and the enemy, warn each other, avoid grenades, artillery and vehicles, and use ships, mortars and guided missiles well. Without cheating: only what a person could see or hear.
 - **Bots that know the map's rule.** Without this the rules are only decoration, so it is part of every step below.
 
 ## Order
 
-| # | Step | Size | Why here |
+| # | Step | Size | State |
 |---|---|---|---|
-| 1 | Dustline: flag powers | small | Quickest way to find out if this direction is fun |
-| 2 | Old Town: front line | medium | The first map people see, and the rule is reused in step 5 |
-| 3 | Fjord: the train | medium to large | Gives the avalanches a purpose |
-| 4 | Amber Coast: oil and sandstorm | medium | Needs a small "spend" menu |
-| 5 | Cape Anvil: the landing | large | Attack and defence, side swap |
-| 6 | Port Meridian: hot zones and blackout | medium | Mostly bot movement |
-| 7 | Openings, squad orders, last two minutes | medium | Easier once the rules exist |
+| 1 | Dustline: flag powers | small | built, needs playing |
+| 2 | Fjord: the train | medium to large | built, needs playing |
+| 3 | Smarter bots that notice more | medium | next: every map gets better with it |
+| 4 | Old Town: front line | medium | the rule is reused in step 6 |
+| 5 | Amber Coast: sabotage and sandstorm | medium | |
+| 6 | Cape Anvil: the landing | large | attack and defence, side swap |
+| 7 | Port Meridian: hot zones and blackout | medium | mostly bot movement |
+| 8 | Openings, squad orders, last two minutes | medium | easier once the rules exist |
 
 Play each step before the next one starts. If flag powers do not make Dustline more fun, the rest of this plan should change.
 
 ## What you would need to make
 
-- **Fjord:** a train engine and a gun wagon (models), train sounds (engine, whistle, wheels, brakes).
-- **Amber Coast:** a sandstorm recording and a burning well.
+- **Fjord:** train sounds (engine, whistle, wheels, brakes), listed in `sounds/NEW_SOUNDS.md`. The model is found and in the game.
+- **Amber Coast:** a sandstorm, a charge ticking, and a big fuel fire.
 - **Old Town:** a barrage falling far away, and a bridge collapsing.
 - **Port Meridian:** a power cut, and a siren.
 

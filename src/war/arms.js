@@ -80,7 +80,7 @@ Object.assign(ARMS, {
 Object.assign(RACKS, {
   gbu: { id: 'bomb', name: 'Bombs', bomb: true, big: true, us: true, n: 2, gap: 0.7, load: 18, fall: 15, r: 10.5, power: 340, steel: 4.4 },
   carpet: { id: 'bomb', name: 'Bunker busters', bomb: true, big: 2.6, steer: 26, us: true, n: 6, gap: 0.34, load: 20, fall: 19, r: 15, power: 540, steel: 4.4 },
-  none: { id: 'none', n: 0, gap: 1, load: 999 },
+  none: { id: 'none', n: 0, gap: 1, load: 999 }, barrage: { id: 'barrage', name: 'Artillery', bomb: true, n: 1, gap: 1, load: 1, fall: 15, r: 7.4, power: 250, steel: 2 },
   // The Ka-52's: they ride a beam to wherever you point, all the way, so they go round corners and no flare fools them.
   vikhr: { id: 'vikhr', name: 'Beam missiles', beam: true, n: 6, gap: 1.1, load: 20, speed: 78, range: 620, rocket: true, seek: true, agile: 4, dmg: 520, air: 420, blast: [4.6, 180], steel: 1.2, crater: 'rocket', heavy: true, flash: 1.5 },
   pike: { id: 'pike', name: 'Guided missiles', n: 6, gap: 1, load: 22, speed: 95, rocket: true, seek: true, agile: 2.8, dmg: 480, air: 420, blast: [4.4, 170], crater: 'rocket', heavy: true, flash: 1.4 },

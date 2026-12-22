@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KINDS } from './motor.js';
 import { MAP } from './maps/index.js';
+import './train.js';
 import './plane.js';                                   // (the aircraft must be in KINDS before RIGS is worked out)
 
 // Vehicles that live in a file of their own (public/models/rigged/<file>.glb). Only the ones this map's armies use are loaded, and their
@@ -18,7 +19,7 @@ function join(name, nodes) {
 export async function loadRigs(loader) {
   if (!RIGS.length) return null; const scene = new THREE.Group(), kinds = [...new Map(RIGS.map((K) => [K.file, K])).values()], files = await Promise.all(kinds.map((K) => loader.loadAsync(`models/rigged/${K.file}.glb`)));
   files.forEach((f, i) => {
-    const K = kinds[i], n = K.model, at = (k) => f.scene.getObjectByName(`${n}_${k}`), has = (...a) => a.map(at).filter(Boolean), add = (o) => o && scene.add(o);
+    const K = kinds[i], n = K.model, at = (k) => f.scene.getObjectByName(`${n}_${k}`), has = (...a) => a.map(at).filter(Boolean), add = (o) => o && scene.add(o); if (K.rails) { for (const o of [...f.scene.children]) add(o); return; }
     add(join(`${n}_Hull`, K.air ? has('Hull', 'Stores', 'Gun', ...((K.jet && K.legs) || K.orbit ? [] : ['Gear'])) : has('Hull')));
     if (K.air) { const P = at('Prop0'); if (P) { const o = P.clone(); o.name = `${n}_Prop`; o.position.set(0, 0, 0); add(o); } for (const o of has('Rotor', 'Rotor2', 'TailRotor', 'Decals')) add(o); if (K.jet && K.legs) add(join(`${n}_Legs`, has('Gear'))); return; }
     for (const o of has('Turret', 'Gun')) add(o); const T = has('TrackL', 'TrackR'); if (T.length) add(join(`${n}_Bogies`, T));

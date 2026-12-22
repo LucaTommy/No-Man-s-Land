@@ -47,8 +47,10 @@ piers = [pier(s * x, 226, 342) for s in (-1, 1) for x in (470, 410)] + [pier(E[0
 harbour = lambda s: [[s * 463.4, 318, PI], [s * 416, 318, PI], [s * 477, 300, PI], [s * 404.6, 300, PI], [s * 130, 372, s * H]]
 
 RAIL = -232
+SIDE = RAIL - 8
 roads = [
     {'w': 3.4, 'p': [[-576, RAIL], [-400, RAIL], [-270, RAIL], [-120, RAIL], [0, RAIL], [120, RAIL], [270, RAIL], [400, RAIL], [576, RAIL]]},      # the railway's bed
+    {'w': 2.6, 'p': [[-324, SIDE], [-270, SIDE], [-216, SIDE]]}, {'w': 2.6, 'p': [[216, SIDE], [270, SIDE], [324, SIDE]]},
     {'w': 3, 'p': [[-576, 10], [-485, 20], [-420, 30], [-330, 10], [-230, -40], [-130, -90], [0, -112], [130, -90], [230, -40], [330, 10], [420, 30], [485, 20], [576, 10]]},      # the coast road, round the head of the fjord
     {'w': 2.8, 'p': [[-485, 20], [-470, -90], [-400, -170], [-270, -196], [-150, -190], [-60, -150], [0, -112]]}, {'w': 2.8, 'p': [[485, 20], [470, -90], [400, -170], [270, -196], [150, -190], [60, -150], [0, -112]]},
     {'w': 2.8, 'p': [[-330, 10], [-310, 90], [-260, 150], [-205, 160], [-160, 124], [-122, 112]]}, {'w': 2.8, 'p': [[330, 10], [310, 90], [260, 146], [212, 160], [160, 124], [122, 112]]},      # to the bridge
@@ -69,12 +71,12 @@ RED, WHITE = [.34, .035, .022], [.62, .61, .57]
 for i in range(192): piece('B' if i < 96 else 'D', -573 + i * 6, RAIL, 'Rail_Track', H, solid=False, hp=60)
 for by, s in (('B', -1), ('D', 1)):
     x = s * 270; k = -s
+    for i in range(16): piece(by, x - 45 + i * 6, SIDE, 'Rail_Track', H, solid=False, hp=60)      # a siding: the main track stays free for the armoured train
     for j, (n, l) in enumerate((('Freight_Train', 14.6), ('Train_Wagon_Cargo', 14.2), ('Train_Wagon_Oil', 11.4), ('Train_Wagon_Hopper', 10.2), ('Train_Wagon_Cargo', 14.2))):
-        piece(by, x + (j - 2) * 15 * k * -1, RAIL, n, H, y=.3, solid=[3.2, {'Freight_Train': 4.6, 'Train_Wagon_Cargo': 1.4}.get(n, 3.5), l], hp=14)
+        piece(by, x + (j - 2) * 15 * k * -1, SIDE, n, H, y=.3, solid=[3.2, {'Freight_Train': 4.6, 'Train_Wagon_Cargo': 1.4}.get(n, 3.5), l], hp=14)
     house(by, x, -208, 'Building_Warehouse', 0, paint=RED); house(by, x + s * 34, -176, 'Building_Warehouse', H, paint=[.3, .028, .02])
     build.append({'do': 'blocks', 'by': by, 'n': 26, 'ring': [18, 46], 'names': 'village', 'gap': 2.4})
     scatter(by, 70, ['Crate_Box', 'Crate_Supply', 'Barrel_Old', 'Logs', 'Logs', 'Sandbags_Straight', 'Sandbags_Straight', 'Barricade_Tank'], ring=[7, 44], hp=1)
-piece('B', -420, RAIL, 'Train_Wagon_Hopper', H, y=.3, solid=[3.2, 3.5, 10.2], hp=14); piece('D', 410, RAIL, 'Train_Wagon_Oil', H, y=.3, solid=[3.2, 3.7, 11.4], hp=8); piece('B', -120, RAIL, 'Train_Wagon_Cargo', H, y=.3, solid=[3.2, 1.4, 14.2], hp=14); piece('D', 96, RAIL, 'Train_Wagon_Hopper', H, y=.3, solid=[3.2, 3.5, 10.2], hp=14)
 
 # A, the battery: two big bunkers looking out to sea, guns between sandbags, the lighthouse below.
 house('A', -222, 206, 'Bunker_Big', PI); house('A', -186, 206, 'Bunker_Big', PI); house('A', -238, 168, 'Bunker_Medium001', -2.2); house('A', -172, 164, 'Bunker_Medium001', 2.2); house('A', *LIGHT, 'Lighthouse', 0, s=1.4)
@@ -104,7 +106,8 @@ M = {
     # Loose snow above the roads: where it breaks off, which way it runs, how wide, how far.
     'slides': [{'x': s * a, 'z': b, 'dx': 0, 'dz': 1, 'w': w, 'len': l} for s in (-1, 1) for a, b, w, l in ((150, -398, 84, 66), (400, -335, 96, 116), (152, 34, 62, 96))],
     'stage': {'x': 0, 'z': -96, 'a': 0}, 'places': places, 'bases': bases,
-    'fleet': [['tigervi', 'panzer3', 'panzer3', 'leichttraktor', 'kubel', 'torpedo_0', 'xxi_0', 'lander_0', 'lander_0', 'bismarck_0'], ['sherman', 'sherman', 'sherman', 'willys', 'willys', 'torpedo_1', 'sub_1', 'lander_1', 'lander_1', 'bismarck_1']],
+    'fleet': [['tigervi', 'panzer3', 'panzer3', 'leichttraktor', 'kubel', 'torpedo_0', 'xxi_0', 'lander_0', 'lander_0', 'bismarck_0'], ['sherman', 'sherman', 'sherman', 'willys', 'willys', 'torpedo_1', 'sub_1', 'lander_1', 'lander_1', 'bismarck_1'], ['train']],
+    'rails': {'z': RAIL, 'end': 566, 'x': 0},
     'squadron': [['bf109', 'stuka'], ['mustang', 'thunderbolt']], 'harbours': [harbour(-1), harbour(1)], 'piers': piers,
     'roads': roads, 'cobbles': [[0, -112, 38]], 'squares': [[0, -110, 12]], 'river': [[-1300, 1000, 3], [-1320, 1020, 3]],
     'trenches': [[[-250, 140], [-228, 134], [-204, 140], [-180, 134]], [[-44, -306], [-20, -300], [0, -306], [22, -300], [44, -306]], [[-210, -226], [-204, -200], [-210, -176]], [[210, -226], [204, -200], [210, -176]], [[176, 142], [200, 136], [224, 142], [248, 136]]],

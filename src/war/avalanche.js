@@ -26,7 +26,7 @@ export class Slides {
     for (const z of this.list) {
       if (z.rest > 0) z.rest -= dt; if (z.t < 0) { z.load = Math.max(0, z.load - 6 * dt); continue; }
       z.t += dt; const run = Math.max(0, z.t - CRACK), was = z.far, a = (z.far = run ? Math.min(z.len, SPEED * run * Math.min(1, 0.35 + run * 0.4)) : -6), end = a >= z.len, eye = this.world.eyes?.[0], near = eye && Math.hypot(eye.x - z.x, eye.z - z.z) < 330;
-      if (near) this.show(z, a, run, dt, end); if (run && !end) { this.sweep(z, a); const step = 5; if (Math.floor(a / step) !== Math.floor(was / step)) this.lay(z, a); }
+      if (near) this.show(z, a, run, dt, end); if (run && !end) { this.sweep(z, a); const step = 5; if (Math.floor(a / step) !== Math.floor(was / step)) this.lay(z, a); const R = this.world.train; if (R && !this.guest() && (z.z + z.dz * was - R.R.z) * (z.z + z.dz * a - R.R.z) <= 0 && z.dz) R.snow(z.x, z.w * 0.4); }
       if (near && run && !end) this.fx.shake = Math.max(this.fx.shake, 0.5 * clamp01(1.3 - Math.hypot(eye.x - z.x - z.dx * a, eye.z - z.z - z.dz * a) / 130)); if (z.t > z.len / SPEED + CRACK + 6) { z.t = -1; z.rest = REST; z.by = null; }
     }
   }
@@ -34,7 +34,7 @@ export class Slides {
   sweep(z, a) {
     if (this.guest()) return; const W = this.world, by = z.by, hit = (p) => { const [d, s] = this.rel(z, p); return d < a + 2 && d > a - 13 && Math.abs(s) < z.w / 2 * (0.8 + 0.2 * (a / z.len)) + 2; }, info = { id: 'avalanche', zone: 'blast' };
     for (const s of W.soldiers) if (!s.hidden && s.state === 'alive' && !s.ride && !z.hit.has(s) && hit(s.pos)) { z.hit.add(s); W.hooks.struck?.(s, 400, by, info); }
-    for (const m of W.motors || []) if (m.live && !z.hit.has(m) && !(m.K.air && m.pos.y > terrain.at(m.pos.x, m.pos.z) + 5) && hit(m.pos)) { z.hit.add(m); m.hurt(m.K.tank ? m.K.hp * 0.6 : m.K.hp * 1.2, by && W.who(by), info); if (m.slip) { m.slip.x += z.dx * 9; m.slip.z += z.dz * 9; } }
+    for (const m of W.motors || []) if (m.live && !m.K.rails && !z.hit.has(m) && !(m.K.air && m.pos.y > terrain.at(m.pos.x, m.pos.z) + 5) && hit(m.pos)) { z.hit.add(m); m.hurt(m.K.tank ? m.K.hp * 0.6 : m.K.hp * 1.2, by && W.who(by), info); if (m.slip) { m.slip.x += z.dx * 9; m.slip.z += z.dz * 9; } }
   }
   /** Snow left behind: deeper the further down, and trees go with it. */
   lay(z, a) {

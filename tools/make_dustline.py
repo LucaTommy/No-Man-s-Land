@@ -115,7 +115,7 @@ M = {
     # All land: the shore lies far outside, so the map keeps its hills and its rim but has no sea.
     'coast': [[-2600, -2600], [2600, -2600], [2600, 2600], [-2600, 2600]], 'islands': [], 'ponds': [], 'shoals': [],
     'rise': [[-40, -390, 170, 120, 7], [-200, -245, 70, 50, 5], [200, -245, 70, 50, 5], [-465, 180, 60, 60, 5], [465, 180, 60, 60, 5]],
-    'stage': {'x': 0, 'z': 60, 'a': 0}, 'places': places, 'bases': bases,
+    'stage': {'x': 0, 'z': 60, 'a': 0}, 'places': places, 'powers': {'A': 'radar', 'B': 'men', 'C': 'air', 'D': 'fuel', 'E': 'guns', 'F': 'yard'}, 'bases': bases,
     'fleet': [['vickers_0', 'vickers_0', 'btr82', 'btr82', 'bastion_0', 'ranger_0', 'ranger_0'], ['vickers_1', 'vickers_1', 'bradley', 'bradley', 'bastion_1', 'ranger_1', 'ranger_1']],
     'squadron': [['su30', 'wraith', 'ka52', 'ac130_0'], ['viper', 'warthog', 'blackhawk', 'ac130_1']], 'harbours': [[], []],
     'roads': roads, 'cobbles': [], 'squares': [], 'river': [[-1700, 1400, 3], [-1720, 1420, 3]],

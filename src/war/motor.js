@@ -159,10 +159,14 @@ export class Motor {
   }
   /** Gone without a trace: killed, or the round is over. */
   drop(s) { this.crew.forEach((o, i) => { if (o === s) { this.crew[i] = null; this.reset(i); } }); s.ride = null; }
-  carry() { for (let i = 0; i < this.crew.length; i++) { const s = this.crew[i], S = this.K.seats[i]; if (!s) continue; s.pos.copy(S.at).applyMatrix4(S.turret ? this.top : this.hull); s.vel.copy(this.vel); const m = this.mounts[i]; s.yaw = S.role === 'drive' ? this.yaw + (this.K.tank ? this.ty : 0) : Math.atan2(-m.d.x, -m.d.z); } }
+  carry() { for (let i = 0; i < this.crew.length; i++) { const s = this.crew[i], S = this.K.seats[i]; if (!s) continue; s.pos.copy(S.at).applyMatrix4(this.frame(S)); s.vel.copy(this.vel); const m = this.mounts[i]; s.yaw = S.role === 'drive' ? this.yaw + (this.K.tank ? this.ty : 0) : Math.atan2(-m.d.x, -m.d.z); } }
 
   /** An amphibious carrier that has no ground under its wheels any more. */
   get afloat() { return !!this.K.swim && WATER - terrain.at(this.pos.x, this.pos.z) > 1.1; }
+
+  /** What a seat hangs on, and where whoever sits there is. */
+  frame(S) { return S.turret ? this.top : this.hull; }
+  perch(S) { return this.frame(S); }
 
   // --- where things are ------------------------------------------------------------------------------------------------------
   point(p) { return p.applyMatrix4(this.hull); }
@@ -250,7 +254,7 @@ export class Motor {
       const M = this.coax; M.update(dt); if (M.D.salvo) this.salvo(I, s, on); else if (M.D.guided) this.lance(I, s); else if (I.mg && s?.alive && M.ready) { M.shot(); const d = this.pointing, from = K.coax.clone().applyMatrix4(this.barrel); this.fired = s.fired = this.M.now; on.round?.(this, s, from, d, M.D, this.aim); }
     }
     for (let i = K.seats[0].role === 'drive' ? 1 : 0; i < this.crew.length; i++) {
-      const S = K.seats[i], w = this.mounts[i], g = this.crew[i]; (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(S.turret ? this.top : this.hull); if (!g) { if (S.mount) { w.d.set(-Math.sin(w.yaw), 0, -Math.cos(w.yaw)).transformDirection(S.turret ? this.top : this.hull); } continue; }
+      const S = K.seats[i], w = this.mounts[i], g = this.crew[i]; (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(this.frame(S)); if (!g) { if (S.mount) { w.d.set(-Math.sin(w.yaw), 0, -Math.cos(w.yaw)).transformDirection(this.frame(S)); } continue; }
       let G = this.arms[i]; if (!G || (S.role === 'ride' && G.mine !== g.gun.id)) G = this.arms[i] = new Arm({ ...g.gun, carry: 240, load: 2.6 }, g.gun.id); G.update(dt); const d = b.copy(w.at).sub(w.p), l = d.length(); if (l > 0.5) { d.divideScalar(l); d.y = clamp(d.y, ...(S.tilt || TILT)); const k = 1 - Math.exp(-(S.role === 'ride' ? 12 : 9) * dt); if (S.lay) this.train(S, w, d.normalize(), dt); else w.d.lerp(d, k).normalize(); }
       if (S.mount) { const h = c.copy(w.d).applyQuaternion(q.copy(this.q).invert()); w.yaw = wrap(Math.atan2(-h.x, -h.z) - (S.turret ? this.ty : 0)); w.pitch = Math.asin(clamp(h.y, -1, 1)); } if (w.fire && g.alive && G.ready && l > 1.2 && (!S.lay || w.sure)) { G.shot(); this.fired = g.fired = this.M.now; w.kick = 1; on.round?.(this, g, c.copy(w.p).addScaledVector(w.d, S.reach || (S.mount ? 0.85 : 0.5)).clone(), w.d.clone(), G.D, w.at); } w.kick = Math.max(0, (w.kick || 0) - dt * 14); if (G.D.mode === 'semi') w.fire = false;
     }
@@ -291,7 +295,7 @@ export class Motor {
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') { this.settle(dt); this.place(); return; }
     this.brain.update(dt); this.drive(dt); this.settle(dt); this.place(); this.lay(dt); this.place(); this.shoot(dt); this.carry();
-    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34; this.fixing = false; if (this.hp < this.K.hp) { if (slow && base) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { this.mend((this.K.boat ? this.K.hp * 0.034 : this.K.tank ? 42 : 24) * dt); this.fixing = true; } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
+    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34 || !!this.M.yard?.(this); this.fixing = false; if (this.hp < this.K.hp) { if (slow && base) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { this.mend((this.K.boat ? this.K.hp * 0.034 : this.K.tank ? 42 : 24) * dt); this.fixing = true; } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
     if (base && slow && (this.store = (this.store || 0) - dt) < 0) { this.store = 4; if ((this.cannon && this.cannon.left < this.cannon.D.carry) || this.arms.some((g) => g && g.left < g.D.carry) || (this.K.tank && this.puffs < 2)) { this.stock(); this.fleet.on.stock?.(this); } }
   }
   /** Somebody with tools works on it from outside: support is quicker than a medic. Says whether there was anything to do. */
@@ -321,13 +325,13 @@ export class Fleet {
   near(p, r, s) { let best = null, bd = r; for (const v of this.list) { if ((v.K.air && !v.down) || !v.room(s)) continue; const d = v.reach(p) - (v.K.boat ? 1.6 : v.K.heli ? 0.8 : 0); if (d < bd && Math.abs(v.pos.y - p.y) < 2.5) { bd = d; best = v; } } return best; }
 
   update(dt) {
-    this.torps?.update(dt); this.missiles.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt; if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
+    this.torps?.update(dt); this.missiles.update(dt); for (const v of this.list) { v.update(dt); if (v.state === 'wreck' && v.t > 34) { v.go(); v.t = v.K.back_in - 34; } else if (v.state === 'gone') { v.t -= dt * (this.match.quick?.(v) || 1); if (v.t < 0 && !(v.pad && this.list.some((o) => o !== v && o.state !== 'gone' && !o.K.air && Math.hypot(o.pos.x - v.pad.x, o.pos.z - v.pad.z) < 6))) v.arrive(); } } for (const c of this.chutes) c.update(dt);
     if ((this.beat -= dt) < 0) { this.beat = 0.5; this.watch(); }
   }
   /** Twice a second: who sees whom, which vehicles need people, which were left behind. */
   watch() {
     const M = this.match, S = this.map.solids; for (const v of this.list) {
-      if (!v.live) continue; const T = v.side; if (v.down && v.empty) { v.lone += 0.5; if (v.lone > 75 && !M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 70)) { v.go(); v.t = 4; } continue; } if (v.K.air) { this.squadron(v, T); continue; } if (v.K.still && this.man(v, T)) continue; if (T !== null) { v.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive) continue; const d = Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z); if (d > 70) continue; S.skip = v; S.skip2 = s.ride; const ok = d < 12 || S.clear(s.chest, v.chest, true); S.skip = S.skip2 = null; if (!ok) continue; v.seen[1 - T] = M.now;
+      if (!v.live) continue; if (v.K.rails) { v.watch(); continue; } const T = v.side; if (v.down && v.empty) { v.lone += 0.5; if (v.lone > 75 && !M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 70)) { v.go(); v.t = 4; } continue; } if (v.K.air) { this.squadron(v, T); continue; } if (v.K.still && this.man(v, T)) continue; if (T !== null) { v.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive) continue; const d = Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z); if (d > 70) continue; S.skip = v; S.skip2 = s.ride; const ok = d < 12 || S.clear(s.chest, v.chest, true); S.skip = S.skip2 = null; if (!ok) continue; v.seen[1 - T] = M.now;
         if (s.rockets > 0 && !v.K.still && !s.f && !s.ride && !s.human && d < 44 && d > 6 && Math.random() < 0.09) { s.rockets--; s.fired = M.now; if (v.far) { if (Math.random() < 0.34 + s.skill * 0.3) v.struck(a.copy(v.pos).sub(s.pos), launcherOf(s).arm, s); } else this.on.rocket?.(s, v); } } continue; }
       v.idle += 0.5; if (M.over) continue; const person = M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 45), mine = M.all.some((s) => s.human && s.team === v.home && !s.ride);
       if (v.parked && v.K.boat && v.idle > 10 + v.i * 4 && v.muster()) continue;
@@ -345,5 +349,5 @@ export class Fleet {
     v.idle += 0.5; v.quiet = 0; if (M.over) return true; if (v.home >= 0) { if (v.idle > 7) this.enlist(v); return true; } const s = M.all.find((o) => o.alive && !o.human && !o.ride && !o.squad.leader && M.now - (o.got ?? -99) > 25 && v.reach(o.pos) < (o.f ? 4 : 26) && (o.f || v.far) && plane(o.team)); if (s) v.board(s); return true;
   }
   /** Bots who are waiting to come back take a vehicle from headquarters. */
-  enlist(v) { const M = this.match, n = v.crew.length, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.steve && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + (v.K.hands || n)); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
+  enlist(v, n = v.crew.length) { const M = this.match, wait = M.armies[v.home].filter((s) => s.state === 'dead' && !s.human && !s.steve && !s.squad.leader && (s.t < 9 || v.K.air)).sort((a, b) => a.squad.i - b.squad.i || a.t - b.t); if (wait.length < Math.min(2, n)) return; const i = wait.findIndex((s, k) => wait[k + 1]?.squad === s.squad), men = wait.slice(Math.max(0, i), Math.max(0, i) + (v.K.hands || n)); for (const s of men) { s.cls = M.pickClass(s); s.roll(); M.spawn(s, { kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z }); } }
 }

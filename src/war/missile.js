@@ -43,7 +43,7 @@ export class Missiles {
   /** Shot down on its way. */
   kill(o) { if (o.dead) return; o.dead = o.shot = true; this.fleet.on.popped?.(o); }
   end(o, hit = null) {
-    o.dead = true; const D = o.D; if (hit?.live && (hit.side ?? hit.home) !== o.team) { const n = hit.K.air ? D.air ?? D.dmg : D.dmg * (hit.K.tank ? hit.K.face[hit.facing(o.d)] : 1); hit.hurt(n * rand(0.9, 1.1), o.by, { id: D.id }); } this.fleet.on.strike?.(o, hit);
+    o.dead = true; const D = o.D; if (hit?.live && (hit.side ?? hit.home) !== o.team) { const n = hit.K.air ? D.air ?? D.dmg : D.dmg * (hit.K.tank ? hit.K.face[hit.facing(o.d)] : 1); hit.aim_?.(o.p); hit.hurt(n * rand(0.9, 1.1), o.by, { id: D.id }); } this.fleet.on.strike?.(o, hit);
   }
   update(dt) { for (const o of this.list) if (!o.dead) (o.kind === 'shell' ? this.fall(o, dt) : this.fly(o, dt)); let w = 0; for (const o of this.list) if (!o.dead) this.list[w++] = o; this.list.length = w; }
   clear() { this.list.length = 0; }

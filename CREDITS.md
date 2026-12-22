@@ -30,3 +30,4 @@
   - [Low-poly Uss nimitz](https://sketchfab.com/3d-models/low-poly-uss-nimitz-acc8e2ab9cff4f6aa41c7f6db5e59abb)
   - [Low Poly Vickers MBT Mk7](https://sketchfab.com/3d-models/low-poly-vickers-mbt-mk7-33f5f1007942434daef78f973a5eb5f6)
   - [Low-poly X-02 Strike wyvern](https://sketchfab.com/3d-models/low-poly-x-02-strike-wyvern-1f8db8c4db804228accc366d95c15817)
+- **Armoured train of Operation Fjord:** [Artilleriewagen s.Sp. | WWII Armored Draisine](https://sketchfab.com/3d-models/artilleriewagen-ssp-wwii-armored-draisine-6dc5bc10dc5345f587b6c8ec5874d89b) by [Alexandr Kovbasa](https://sketchfab.com/AlexandrKovbasa1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: three wagons made into six, insignia removed, flat colours, split into parts.
