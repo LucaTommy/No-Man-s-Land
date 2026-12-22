@@ -4,7 +4,7 @@ import { V } from '../stage/kit.js';
 
 // What you hear in the headquarters: music, the fire, soldiers talking, rain on the tents, now and then a truck, a plane, guns far away. The same
 // loudspeaker as in the war (audio.js), with its rules for loudness, distance and what comes first. Browsers allow sound after the first click.
-const HALL = /^(ui_|lobby_(?!phone_ring)|camp_|crate_|explosion_low$|latch$)/, FIRE = V(-4.35, 0.5, -5), TALK = V(-3, 1, -6.4), side = (w, z) => V((Math.random() * 2 - 1) * w, 2, z);
+const HALL = /^(ui_|lobby_|camp_|crate_|explosion_low$|latch$)/, FIRE = V(-4.35, 0.5, -5), TALK = V(-3, 1, -6.4), side = (w, z) => V((Math.random() * 2 - 1) * w, 2, z);
 const STATION = { map: 'lobby_map', guns: 'latch', board: 'ui_page', friends: 'lobby_phone_up', crates: 'latch', records: 'ui_page', news: 'lobby_projector', set: 'lobby_radio' };
 export class Hush {
   constructor(era) {

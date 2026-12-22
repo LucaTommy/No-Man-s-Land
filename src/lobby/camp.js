@@ -23,6 +23,9 @@ export const STATIONS = {
   friends: { eye: V(PHONE.x + 0.36, 1.26, PHONE.z + 1.12), to: V(PHONE.x + 0.02, 0.68, PHONE.z), tip: V(PHONE.x, 1.12, PHONE.z) },
   set: { eye: V(SET.x + 0.67, 1.42, SET.z + 1.9), to: V(SET.x + 0.02, 0.86, SET.z), tip: V(SET.x, 1.45, SET.z) },
 };
+/** Where the people of your room stand, the nearest places first, and from where you look at them. */
+export const RANKS = [[0, 0], [-0.95, 0.12], [0.95, 0.1], [-0.48, -1.15], [0.48, -1.1], [-1.42, -1.0], [1.42, -1.05], [0, -2.2]].map(([x, z]) => [x + 0.75, z - 6.1]);
+export const PARADE = { eye: V(0.75, 1.7, -0.7), to: V(0.75, 1.0, -6.4) };
 export const HOME = { eye: V(0, 2.3, 8.4), to: V(0.05, 2.12, -6) };
 
 // --- the ground ------------------------------------------------------------------------------------------------------------------------------

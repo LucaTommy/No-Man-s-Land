@@ -15,7 +15,9 @@ import { finish } from '../mastery.js';
 import { bands, paintOver, signs } from '../war/coat.js';
 import { settings } from '../settings.js';
 import { Heap, V, air, clamp, solid, unpack } from '../stage/kit.js';
-import { Camp, HOME, STATIONS, ground } from './camp.js';
+import { Camp, HOME, PARADE, RANKS, STATIONS, ground } from './camp.js';
+import { Muster, before } from '../net/muster.js';
+import { legal } from '../net/room.js';
 import { PAGES, STOPS, h } from './pages.js';
 import { Crew } from './people.js';
 import { chart, dossier, newsreel, papers, photos, pictures } from './pics.js';
@@ -30,11 +32,19 @@ const bar = (k) => $('#wait i').style.setProperty('--k', k);
 // --- the bar at the bottom, the pages, going there and back -----------------------------------------------------------------------------------
 let at = null, pages = {}, camp = null, crew = null, hot = null, hushed = null, gone = false; const links = new Map(), nav = $('#stops'), stage = $('#stage');
 const app = {
-  deploy() { app.leave(chosen()); },
+  /** Alone you go at once. In a room the host takes everybody along, and a guest is shown the room. */
+  deploy() { if (gone) return; if (room.at === 'out') app.leave(chosen()); else if (room.in && room.host) room.start(); else go('friends'); },
+  room: null,
   leave(m, to = '') { if (gone) return; gone = true; hushed?.leave(); const o = $('#off'); o.style.backgroundImage = `url(load/${m.id}.jpg)`; body.classList.add('off'); setTimeout(() => { location.href = m.url + to; }, 950); },
-  chose(m) { where(); hushed?.play('lobby_map'); if (camp && camp.era !== m.era) era(m.era); }, go: (k) => go(k), show: (id, kind) => park(id, kind), lid: (on) => { if (camp) camp.opened = on; }, sound: (k) => hushed?.play(k), worn: () => where(), turn: (e) => { if (chosen().era !== e) app.chose((choose(MAPS.find((m) => m.era === e)), chosen())); }, settings: () => settings({ input: new Input(cv), picture, keys: [] }),
+  chose(m) { room.chose(m.id); where(); hushed?.play('lobby_map'); if (camp && camp.era !== m.era) era(m.era); }, go: (k) => go(k), show: (id, kind) => park(id, kind), lid: (on) => { if (camp) camp.opened = on; }, sound: (k) => hushed?.play(k), worn: () => where(), turn: (e) => { if (chosen().era !== e) app.chose((choose(MAPS.find((m) => m.era === e)), chosen())); }, settings: () => settings({ input: new Input(cv), picture, keys: [] }),
 };
-function where() { const n = waiting() + (inside() ? 1 : 0), b = links.get('crates'), c = $('#crate'); if (b) { b.querySelector('small')?.remove(); if (n) b.append(h('small', String(n))); } c.hidden = !n; c.replaceChildren(h('b', n === 1 ? 'A crate is waiting for you' : `${n} crates are waiting for you`), h('span', 'Open it')); const m = chosen(); $('#deploy img').src = `maps/${m.id}.jpg`; $('#deploy span').textContent = `${m.name}, ${NAMES[m.era]}`; const L = levelOf(total()); $('#rank b').textContent = rankOf(L.level); $('#rank span').textContent = `Level ${L.level}`; $('#rank i').style.setProperty('--k', L.need ? L.have / L.need : 1); $('#chest').replaceChildren(...mine().filter((q) => q.n).sort((a, b) => b.grade - a.grade || b.n - a.n).slice(0, 6).map((q) => { const e = h('u'); e.style.cssText = face(q.id, q.grade); return e; })); $('#today').replaceChildren(h('b', 'Orders of the day'), ...orders().map((q) => duty(q))); }
+/** The room with your friends. Whatever changes in it is seen on the page, in the headquarters and on the button. */
+const room = (app.room = new Muster({
+  changed: () => { where(); if (at === 'friends') pages.friends.draw(); gather(); if (at === 'friends' && camp?.key && room.in !== lined) fly(); lined = room.in; },
+  came: () => hushed?.play('lobby_phone_ring'), left: () => hushed?.play('ui_back'), map: (id) => { const m = MAPS.find((x) => x.id === id); if (m) { choose(m); if (camp && camp.era !== m.era) era(m.era); } },
+  start: (o) => { const m = MAPS.find((x) => x.id === o.map); if (!m) return; try { sessionStorage.setItem('nml.next', JSON.stringify({ ...(o.host ? { host: { code: o.code, key: o.key } } : { guest: true }), name: o.name, cls: 'assault', ...(o.squad >= 0 ? { team: o.team, squad: o.squad } : {}), at: Date.now() })); } catch { /* private window: they are asked again */ } app.leave(m, o.host ? '' : `#${o.code}`); },
+})); let lined = false;
+function where() { const n = waiting() + (inside() ? 1 : 0), b = links.get('crates'), c = $('#crate'); if (b) { b.querySelector('small')?.remove(); if (n) b.append(h('small', String(n))); } c.hidden = !n; c.replaceChildren(h('b', n === 1 ? 'A crate is waiting for you' : `${n} crates are waiting for you`), h('span', 'Open it')); const m = room.host || !room.map ? chosen() : MAPS.find((x) => x.id === room.map) || chosen(), L2 = links.get('friends'); if (L2) { L2.querySelector('small')?.remove(); if (room.in) L2.append(h('small', String(room.people.length))); } $('#deploy b').textContent = room.at === 'out' ? 'Deploy' : room.host ? 'Start the battle' : 'Your room'; $('#deploy img').src = `maps/${m.id}.jpg`; $('#deploy span').textContent = `${m.name}, ${NAMES[m.era]}`; const L = levelOf(total()); $('#rank b').textContent = rankOf(L.level); $('#rank span').textContent = `Level ${L.level}`; $('#rank i').style.setProperty('--k', L.need ? L.have / L.need : 1); $('#chest').replaceChildren(...mine().filter((q) => q.n).sort((a, b) => b.grade - a.grade || b.n - a.n).slice(0, 6).map((q) => { const e = h('u'); e.style.cssText = face(q.id, q.grade); return e; })); $('#today').replaceChildren(h('b', 'Orders of the day'), ...orders().map((q) => duty(q))); }
 for (const [k, t] of STOPS) { const b = h('button', null, h('span', t)); b.type = 'button'; b.onclick = () => go(at === k ? null : k); b.onpointerenter = () => hover(k); b.onpointerleave = () => hover(null); b.onfocus = () => { if (b.matches(':focus-visible')) hover(k); }; b.onblur = () => hover(null); links.set(k, b); nav.append(b); }
 $('#deploy').onclick = () => app.deploy(); $('#back').onclick = () => go(null); $('#rank').onclick = $('#chest').onclick = () => go('records'); $('#today').onclick = () => go('board'); $('#crate').onclick = () => go('crates');
 function hover(k) { hot = at ? null : k; for (const [id, b] of links) b.classList.toggle('hot', id === hot); }
@@ -61,9 +71,9 @@ const size = () => { W = innerWidth; H = innerHeight; const most = Math.min(devi
 const view = { p: HOME.eye.clone(), q: new THREE.Quaternion() }, from = { p: V(), q: new THREE.Quaternion() }, to = { p: V(), q: new THREE.Quaternion() }, M = new THREE.Matrix4(), UP = V(0, 1, 0); let k = 1, dur = 1.15, sway = 1; const mouse = { x: 0, y: 0, a: 0, b: 0, in: false };
 /** Where the eye has to be for a station: straight in front of its surface, so near that the page just fits on it. */
 function target(id) {
-  const S = STATIONS[id], tan = Math.tan((cam.fov / 2) * RAD); if (!id) { M.lookAt(HOME.eye, HOME.to, UP); return { p: HOME.eye.clone(), q: new THREE.Quaternion().setFromRotationMatrix(M) }; }
+  const S = id === 'friends' && room.in ? PARADE : STATIONS[id], tan = Math.tan((cam.fov / 2) * RAD); if (!id) { M.lookAt(HOME.eye, HOME.to, UP); return { p: HOME.eye.clone(), q: new THREE.Quaternion().setFromRotationMatrix(M) }; }
   if (S.s) { const r = pages[id].sheet.getBoundingClientRect(), n = S.s.n.clone().normalize(), right = V(0, 1, 0).cross(n).normalize(), up = n.clone().cross(right), narrow = W < 760, w = narrow ? W * 0.9 : r.width, hh = narrow ? H * 0.5 : r.height, s = Math.max((w * 1.0) / S.s.w, hh / S.s.h), d = H / (2 * tan * s), dx = narrow ? 0 : (r.left + r.width / 2 - W / 2) / s, dy = narrow ? 0 : (r.top + r.height / 2 - H / 2) / s; M.makeBasis(right, up, n); return { p: S.s.c.clone().addScaledVector(n, d).addScaledVector(right, -dx).addScaledVector(up, dy), q: new THREE.Quaternion().setFromRotationMatrix(M) }; }
-  M.lookAt(S.eye, W < 760 ? S.to.clone().setY(S.to.y - S.eye.distanceTo(S.to) * tan * (id === 'guns' ? 0.52 : 0.1)) : S.to, UP); const q = new THREE.Quaternion().setFromRotationMatrix(M), d = S.eye.distanceTo(S.to), side = W < 760 || id === 'crates' ? 0 : id === 'guns' ? 0.02 : 0.3, right = V(1, 0, 0).applyQuaternion(q); return { p: S.eye.clone().addScaledVector(right, side * d * tan * cam.aspect), q };
+  M.lookAt(S.eye, W < 760 ? S.to.clone().setY(S.to.y - S.eye.distanceTo(S.to) * tan * (id === 'guns' ? 0.52 : 0.1)) : S.to, UP); const q = new THREE.Quaternion().setFromRotationMatrix(M), d = S.eye.distanceTo(S.to), side = W < 760 || id === 'crates' ? 0 : id === 'guns' ? 0.02 : S === PARADE ? 0.52 : 0.3, right = V(1, 0, 0).applyQuaternion(q); return { p: S.eye.clone().addScaledVector(right, side * d * tan * cam.aspect), q };
 }
 function aim(now) { const t = target(at); to.p.copy(t.p); to.q.copy(t.q); if (now && k >= 1) { view.p.copy(to.p); view.q.copy(to.q); } }
 function fly() { from.p.copy(view.p); from.q.copy(view.q); aim(); dur = STILL.matches ? 0.001 : 0.75 + Math.min(0.6, from.p.distanceTo(to.p) * 0.045); k = 0; }
@@ -108,8 +118,17 @@ const men = {}; async function crowd(e) {
   add(0, 0, 0, 0, 'stand', { walk: [[-0.75, -2], [-0.1, -7.5], [0.0, -13], [-0.5, -13], [-0.4, -7.5], [-1.1, -2]] }).d = 8; add(1, 0, 0, 0, 'stand', { walk: [[-7.2, -9.8], [6, -13.4], [9.4, -11.7], [6, -13.9], [-7, -10.8]] }).d = 4;
 }
 
+// --- your room: everybody in it stands here, in the uniform of the side they chose, with their name above them -----------------------------------
+const line = [], names = $('#names'), np = V();
+function gather() {
+  if (!crew || !camp?.key) return; const P = room.in ? room.people : []; crew.men.filter((m) => m.walk).slice(0, 1).forEach((m) => { m.g.visible = !P.length; });
+  for (let i = 0; i < Math.max(P.length, line.length); i++) { const p = P[i], old = line[i], id = p && `${p.team}`; if (old && (old.id !== id || old.crew !== crew)) { if (old.crew === crew) crew.remove(old.man); old.man = null; } if (!p) { old.tag.remove(); continue; } const o = (line[i] = old || { tag: h('div', null, h('b'), h('span')) }); if (!o.man) { const [x, z] = RANKS[i]; o.man = crew.add(camp.root, crew.side(p.team), V(x, ground(x, z), z), 0.06 * (i % 3 - 1), ['belt', 'folded', 'guard', 'stand'][i % 4], { look: 0.25 }); o.id = id; o.crew = crew; } if (!o.tag.isConnected) { o.tag.translate = false; names.append(o.tag); } o.tag.firstChild.textContent = p.name; o.tag.lastChild.textContent = p.ready ? '✓' : ''; o.tag.classList.toggle('me', !!p.me); }
+  line.length = P.length; warm = 8;
+}
+function tags() { const on = line.length && !gone && (!at || at === 'friends'); names.hidden = !on; if (!on) return; for (let i = 0; i < line.length; i++) { const o = line[i]; np.copy(o.man.g.position); np.y += i < 3 ? 1.95 : i < 7 ? 2.3 : 2.65; np.project(cam); o.tag.style.transform = `translate(${(np.x * 0.5 + 0.5) * W}px, ${(0.5 - np.y * 0.5) * H}px) translate(-50%, -100%)`; o.tag.style.opacity = np.z < 1 ? 1 : 0; } }
+
 // --- another era ----------------------------------------------------------------------------------------------------------------------------------------------
-let pics = null, busy = null; async function era(e) { if (busy) { busy = e; return; } busy = e; const o = $('#blink'); if (!STILL.matches) { o.classList.add('on'); await new Promise((r) => setTimeout(r, 260)); } do { e = busy; camp.build(e, pics); await crowd(e).catch(() => null); hushed?.place(e); } while (busy !== e); busy = null; warm = 8; if (want) park(want); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); o.classList.remove('on'); }
+let pics = null, busy = null; async function era(e) { if (busy) { busy = e; return; } busy = e; const o = $('#blink'); if (!STILL.matches) { o.classList.add('on'); await new Promise((r) => setTimeout(r, 260)); } do { e = busy; camp.build(e, pics); await crowd(e).catch(() => null); hushed?.place(e); } while (busy !== e); busy = null; warm = 8; gather(); if (want) park(want); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); o.classList.remove('on'); }
 
 let last = 0, warm = 10, T = 0; function loop(now) {
   requestAnimationFrame(loop); if (document.hidden || !picture.due(now)) return; const real = (now - last) / 1000 || 0, dt = Math.min(0.1, real); last = now; T += STILL.matches ? 0 : dt; if (real < 0.5) pace.note(real, picture.step); if (Math.abs(pace.value - was) > 0.001) size(); step(dt); renderer.render(camp.scene, cam);
@@ -118,13 +137,18 @@ function step(dt) {
   if (k < 1) { k = Math.min(1, k + dt / dur); const e = k * k * k * (k * (k * 6 - 15) + 10); view.p.lerpVectors(from.p, to.p, e); view.p.y += Math.sin(e * Math.PI) * Math.min(0.35, from.p.distanceTo(to.p) * 0.03); view.q.slerpQuaternions(from.q, to.q, e); }
   const calm = at ? 0 : 1; sway += (calm - sway) * Math.min(1, dt * 3); mouse.x += (mouse.a - mouse.x) * Math.min(1, dt * 2.2); mouse.y += (mouse.b - mouse.y) * Math.min(1, dt * 2.2); cam.position.copy(view.p); cam.quaternion.copy(view.q); if (!STILL.matches) { const s = sway * (gone ? 0.3 : 1); cam.rotateY((-mouse.x * 0.035 + Math.sin(T * 0.13) * 0.012 + lean.x) * s); cam.rotateX((-mouse.y * 0.014 + Math.sin(T * 0.21) * 0.004) * s); cam.position.x += (mouse.x * 0.16 + Math.sin(T * 0.17) * 0.07) * s; cam.position.y += Math.sin(T * 0.23) * 0.03 * s; if (gone) { push += dt; cam.translateZ(-push * push * 3); } }
   lean.x += ((hot && !over && !at ? clamp(-STATIONS[hot].tip.x * 0.014, -0.05, 0.05) : 0) - lean.x) * Math.min(1, dt * 2.5); cam.updateMatrixWorld(); if (crew?.near) for (const g of crew.near) g.visible = !camp.guest; if (camp.guest) { turning = Math.max(0, turning - dt); if (!STILL.matches && !turning && !down) spin += dt * 0.14; if (camp.guest.rotation.y !== spin) { camp.guest.rotation.y = spin; warm = Math.max(warm, 1); } } if (warm > 0) { warm--; camp.key.shadow.needsUpdate = true; }
-  hushed?.hear(cam); camp.update(T, dt); crew?.update(T, dt); point(dt);
+  hushed?.hear(cam); camp.update(T, dt); crew?.update(T, dt); point(dt); tags();
 }
 const lean = { x: 0 }; let push = 0;
 
 (async () => {
   where(); const e = chosen().era; bar(0.05); const [lib, P] = await Promise.all([unpack('models/stage/lobby.bin', (k) => bar(0.05 + k * 0.5)), pictures(), document.fonts.load('600 40px "Barlow Condensed"').catch(() => null)]); bar(0.62); pics = { map: photos(P), board: papers(P), news: newsreel(P), records: dossier() }; addEventListener('lang', () => { for (const k in pics) pics[k].redo(); });
   await new Promise((r) => setTimeout(r)); camp = new Camp(lib); camp.chart = chart(); camp.build(e, pics); size(); bar(0.8); await crowd(e).catch((x) => console.error(x)); bar(0.9); aim(true); step(0.016); await renderer.compileAsync(camp.scene, cam); renderer.render(camp.scene, cam); bar(1); hushed = new Hush(chosen().era); clicks((s) => hushed.play(s), '#deploy, #back, #stops');
-  window.__lobby = { hush: () => hushed, renderer, camp, go, cam, view, crew: () => crew, pace, picture }; const w = location.hash.slice(1); if (PAGES[w]) go(w, true); k = at ? 1 : k; aim(true); body.classList.add('ready'); requestAnimationFrame((t) => { last = t; loop(t); }); setTimeout(() => $('#wait').remove(), 1400);
+  window.__lobby = { room, gather, hush: () => hushed, renderer, camp, go, cam, view, crew: () => crew, pace, picture }; const w = location.hash.slice(1); if (PAGES[w]) go(w, true); else if (called(w)) { /* a link from a friend */ } else back(); k = at ? 1 : k; aim(true); body.classList.add('ready'); requestAnimationFrame((t) => { last = t; loop(t); }); setTimeout(() => $('#wait').remove(), 1400);
 })().catch((x) => { console.error(x); $('#wait').classList.add('bad'); $('#wait p').textContent = 'The picture of the headquarters did not load. You can still deploy.'; body.classList.add('ready', 'plain'); });
-addEventListener('hashchange', () => { const w = location.hash.slice(1); go(PAGES[w] ? w : null); }); document.addEventListener('visibilitychange', () => { last = performance.now(); }); addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+addEventListener('pagehide', () => { if (!room.host) room.pipe?.send({ k: 'bye' }); });
+/** The address holds the code of a friend's room. */
+function called(w) { const c = legal(w.toUpperCase()); if (!c) return false; go('friends', true); pages.friends.invite?.(c); return true; }
+/** After a battle the room is there again: the host opens the same one, and the others find it. */
+function back() { const o = before(); if (!o) return; if (o.host) room.open(o.name, chosen().id, o); else room.enter(o.code, o.name, { back: true, team: o.team }); go('friends', true); }
+addEventListener('hashchange', () => { const w = location.hash.slice(1); if (w && called(w)) return; go(PAGES[w] ? w : null); }); document.addEventListener('visibilitychange', () => { last = performance.now(); }); addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });

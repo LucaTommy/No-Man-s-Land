@@ -28,7 +28,7 @@ function weld(list) {
 export class Crew {
   constructor(file) {
     this.clips = file.animations; const bodies = new Map(); file.scene.updateMatrixWorld(true); file.scene.traverse((o) => { if (!o.isSkinnedMesh) return; const k = /^(Infantry|Soldier|Coalition|Pact)/.exec(o.name)?.[1] || o.parent.name; if (!bodies.has(k)) bodies.set(k, []); bodies.get(k).push(o); });
-    this.mat = air(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); this.kinds = [...bodies.values()].map((L) => { const G = weld(L), first = L[0]; return { G, first }; }); this.file = file; this.men = [];
+    this.mat = air(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); this.kinds = [...bodies].map(([name, L]) => { const G = weld(L), first = L[0]; return { G, first, name }; }); this.file = file; this.men = [];
   }
   /** Somebody: which uniform, where, looking where, doing what. walk: [[x, z], ...] a round they walk for ever. */
   add(root, kind, p, yaw, pose = 'stand', { walk = null, high = 1.8, look = 0.35, still = false } = {}) {
@@ -48,5 +48,9 @@ export class Crew {
       const s = n.seed, R = n.rest; n.B.Spine1.quaternion.copy(R.Spine1); n.B.Spine1.rotateX(Math.sin(t * 1.5 + s) * 0.014); n.B.Head.quaternion.copy(R.Head); n.B.Head.rotateY(Math.sin(t * 0.31 + s * 3) * Math.sin(t * 0.17 + s) * n.look); n.B.Head.rotateX(Math.sin(t * 0.43 + s) * 0.05); if (n.busy) for (const h of ['Left', 'Right']) { const f = n.B[`${h}ForeArm`]; f.quaternion.copy(R[`${h}ForeArm`]); f.rotateX(Math.max(0, Math.sin(t * n.busy + (h === 'Left' ? 0 : 2.2))) * Math.max(0, Math.sin(t * 0.7 + s)) * 0.09); }
     }
   }
+  /** The uniform of an army: 0 Germany or the Pact, 1 the United States or the Coalition. */
+  side(team) { return Math.max(0, this.kinds.findIndex((k) => (team ? /^(Infantry|Coalition)/ : /^(Soldier|Pact)/).test(k.name))); }
+  /** Somebody goes away again. */
+  remove(man) { const i = this.men.indexOf(man); if (i < 0) return; this.men.splice(i, 1); man.g.removeFromParent(); man.m.skeleton.dispose(); }
   clear() { for (const n of this.men) { n.g.removeFromParent(); n.mix?.stopAllAction(); n.m.skeleton.dispose(); } this.men = []; for (const k of this.kinds) k.G.dispose(); this.mat.dispose(); }
 }
