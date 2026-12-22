@@ -33,7 +33,7 @@ export class MortarSight {
     if (o.dead || now - this.t0 > o.life + 3) { this.aim.hidden = true; input.tap = input.fire = false; if (!this.over) { this.over = now; pl.spy.eye = p.clone(); if (o.shot) this.hud.note('Shot down', 'Their automatic guns got your missile', 2); } if (now - this.over > 1.8) this.release(); return; }
     const { origin: e, direction: d } = pl.ray.ray, k = (p.y - e.y) / d.y, x = e.x + d.x * k - p.x, z = e.z + d.z * k - p.z, l = Math.hypot(x, z); if (l > 4) { I.x = x / l; I.z = z / l; }
     const g = this.at.copy(pl.ground); onSea(g, pl.camera); I.mark = v.fleet.missiles.find(s.team, g, p, { range: 260 }, 9, pl.mark); o.at.copy(g); if (input.tap && input.button === 0 && o.t > o.boost) { I.dive = true; this.audio.play('latch'); } input.tap = input.fire = false;
-    const N = I.mark; this.frame(this.aim, N ? (this.on_ ||= V()).copy(N.pos) : g, 0.4, W, H); this.aim.classList.toggle('wait', o.life - o.t < 4); put(this.aim.b, N ? N.K.name : I.dive ? 'Diving' : 'Click to dive'); put(this.aim.s, `${Math.max(0, Math.ceil(o.life - o.t))} s of fuel`);
+    const N = I.mark; this.frame(this.aim, N ? (this.on_ ||= V()).copy(N.pos) : g, 0.4, W, H); this.aim.classList.toggle('wait', o.life - o.t < 4); put(this.aim.b, N ? N.K.name : I.dive ? 'Diving' : input.pad ? 'Space to dive' : 'Click to dive'); put(this.aim.s, `${Math.max(0, Math.ceil(o.life - o.t))} s of fuel`);
   }
   close() { if (this.o) this.release(); this.view = null; this.ship = null; this.player.spy = null; this.aim.hidden = this.fall.hidden = true; }
 
