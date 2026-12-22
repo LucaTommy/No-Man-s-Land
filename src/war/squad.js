@@ -6,16 +6,13 @@ import { WATER } from './land.js';
 // somebody walks ahead, somebody goes wide, somebody finds a place to cover you from, two of them go round the enemy, or they
 // take the flag you are not looking at. A job is { kind, x, z, until, face, low, g, mate }. "On me" calls everybody back.
 
-const LINES = {
-  point: ['I will go ahead.', 'Taking point.', 'I will have a look in front.'], watch: ['I can see a lot from here. Covering you.', 'I have you covered.', 'Setting up here, go on.'], flank: ['Going round them!', 'Flanking, keep them busy!', 'We go wide!'],
-  raid: ['We take {f}, join us when you can!', 'Moving on {f}!', 'They left {f} open. We go!'], look: ['Checking over there.', 'I will look around.'], done: ['{f} is ours!', 'We have {f}!'], push: ['I am going in, cover me!', 'Pushing up!'], back: ['Coming back to you.', 'Right, back with you.'],
-};
+const BACK = ['Coming back to you.', 'Right, back with you.'];
 const apart = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 
 export class Tactics {
   constructor(war, squad) { Object.assign(this, { war, q: squad, t: 0, dir: null, still: 0, at: V(), spoke: -9, side: pick([-1, 1]), tight: 0 }); }
   get now() { return this.war.match.now; }
-  say(s, kind, f) { if (this.now - this.spoke < 7 || !s) return; this.spoke = this.now; this.war.say(s, pick(LINES[kind]).replace('{f}', f?.name || '')); }
+  say(s, kind, f) { if (this.now - this.spoke < 7 || !s) return; this.spoke = this.now; if (kind === 'back') this.war.say(s, pick(BACK)); else this.war.talk.plan(s, kind, f); }
   /** Everybody close to you, for a while. */
   gather() { this.tight = this.now + 45; for (const s of this.q.men) s.job = null; this.t = 0; }
 
@@ -34,7 +31,7 @@ export class Tactics {
   threat(L) { let x = 0, z = 0, n = 0; const M = this.war.match; for (const e of M.armies[1 - this.q.team]) if (e.alive && this.war.known(e) && apart(e.pos, L.pos) < 62) { x += e.pos.x; z += e.pos.z; n++; } return n ? { x: x / n, z: z / n, n } : null; }
 
   plan(L) {
-    const { war, q, now } = this, M = war.match, men = q.men.filter((s) => s !== L && s.alive), has = (k) => men.filter((s) => s.job?.kind === k); const T = this.threat(L); if (T) this.hot = now; if (this.tight > now) { for (const s of men) if (s.job?.kind !== 'close') this.give(s, 'close', L.pos, 60); return; }
+    const { war, q, now } = this, M = war.match, men = q.men.filter((s) => s !== L && s.alive && !s.human), has = (k) => men.filter((s) => s.job?.kind === k); const T = this.threat(L); if (T) this.hot = now; if (this.tight > now) { for (const s of men) if (s.job?.kind !== 'close') this.give(s, 'close', L.pos, 60); return; }
     // Nothing known about where you are heading yet: the closest flag that is not ours.
     const goal = M.flags.filter((f) => f.owner !== q.team || f.near[1 - q.team]).map((f) => [f, war.map.field.far(f.flow, L.pos.x, L.pos.z)]).sort((a, b) => a[1] - b[1])[0], here = M.flags.find((f) => apart(f, L.pos) < 20);
     if (this.still > 5 && goal) { const o = { x: 0, z: 0 }; if (war.map.field.ahead(goal[0].flow, L.pos, o, 14) && apart(o, L.pos) > 2) this.dir = Math.atan2(-(o.x - L.pos.x), -(o.z - L.pos.z)); }
