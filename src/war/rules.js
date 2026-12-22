@@ -4,6 +4,7 @@ import { HX, HZ, WATER } from './land.js';
 import { MAP } from './maps/index.js';
 import { MOODS } from '../mood.js';
 import { RACKS } from './arms.js';
+import { Stage, act, brief, goal } from './goals.js';
 
 // What makes a round on one map different from a round on another: which places can be taken right now, who gets points for what, what the
 // bots want, and one big event. MAP.rule names it: front (Old Town), sabotage (Amber Coast), zones (Port Meridian), landing (Cape Anvil).
@@ -22,7 +23,7 @@ const OPEN = {
 };
 
 export class Rules {
-  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } }
+  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky, scene, ground }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } this.stage = new Stage(scene, this, ground); }
   fresh() { return { k: this.kind, order: [], open: [], dead: {}, plant: {}, fuse: {}, defuse: {}, next: null, zoneT: 0, att: 0, half: 1, stage: 0, tickets: 0, got: [0, 0], start: null, startT: 0, sky: null, skyT: 0, late: false, shore: null, bridges: {}, jobs: {}, murk: 1 }; }
   tell(t, a, b, s = 3.5) { for (const p of this.people()) if (t === null || p.s?.team === t) p.hud.banner(a, b, s); }
 
@@ -31,7 +32,7 @@ export class Rules {
     const M = this.match, S0 = this.S, S = (this.S = this.fresh()), own = (id, t) => { const f = this.by[id]; f.owner = t; f.hold = t < 0 ? 0 : t ? 1 : -1; }; this.fire = []; this.rest.clear(); this.jobs.clear(); this.jobT = 40; this.hurtB.clear(); this.walk = 0; this.wave = [rand(25, 45), rand(25, 45)]; for (const b of this.map.bridges || []) { b.was = null; this.span(b, true); }
     const odd = M.round % 2 === 1;
     if (this.kind === 'front') { S.order = odd ? ['A', 'B', 'C', 'D', 'F', 'E'] : ['B', 'A', 'D', 'C', 'E', 'F']; S.order.forEach((id, i) => own(id, i < 3 ? 0 : 1)); this.walk = 70; }
-    else if (this.kind === 'sabotage') { for (const id of ['A', 'B', odd ? 'C' : 'F']) own(id, 0); for (const id of ['D', 'E', odd ? 'F' : 'C']) own(id, 1); S.mine = Object.fromEntries(M.flags.map((f) => [f.id, f.owner])); }
+    else if (this.kind === 'sabotage') { for (const id of ['A', 'B', odd ? 'C' : 'F']) own(id, 0); for (const id of ['D', 'E', odd ? 'F' : 'C']) own(id, 1); S.mine = Object.fromEntries(M.flags.map((f) => [f.id, f.owner])); this.wave = [rand(90, 130), rand(90, 130)]; }
     else if (this.kind === 'zones') { own('A', 0); own('B', 0); own('E', 1); own('F', 1); S.open = ['C', 'D']; S.zoneT = ZONE; S.next = this.pair(S.open); }
     else if (this.kind === 'landing') { S.half = half ? 2 : 1; S.att = half ? 1 - S0.att : odd ? 0 : 1; S.got = half ? S0.got : [0, 0]; S.tickets = TICKETS; for (const f of M.flags) own(f.id, 1 - S.att); own('F', S.att); M.time = HALF; if (half) M.points = [...S.got]; }
     this.when = rand(0.3, 0.6); if (!half) { const L = Object.keys(OPEN).filter((k) => k !== this.last && !(k === 'grounded' && !this.fleet.list.some((v) => v.K.air))); S.start = this.last = pick(L); S.startT = EARLY; } this.full = M.time; this.dull = false; for (const q of M.squads.flat()) q.goal = q.via = null; this.gates(); if (this.kind === 'landing') this.beach();
@@ -73,13 +74,14 @@ export class Rules {
   }
   /** Out over the place under a parachute. */
   jump(s, f) { const C = this.fleet.chutes?.find((c) => !c.up); this.rest.set(s.squad, this.match.now - (s.human ? 0 : DROP - 8)); if (!C) return false; const a = rand(6.28), d = rand(6, 22), x = clamp(f.x + Math.cos(a) * d, 20 - HX, HX - 20), z = clamp(f.z + Math.sin(a) * d, 20 - HZ, HZ - 20); if (s.f && !s.human) this.match.on.free?.(s); C.open(s, { pos: V(x, Math.max(terrain.at(x, z), 0) + rand(62, 74), z), vel: V(), yaw: rand(6.28) }); this.fleet.on.ride?.(s, C, true); return true; }
-  /** Two lines under the clock. */
+  /** What to do at a place, and the card and the three steps that say it in words: see goals.js. */
+  act(f, T) { return act(this, f, T); }
+  goal(T) { return goal(this, T); }
+  brief(T) { return brief(this, T); }
+  /** What else there is to know, under the card. */
   line(T, q) {
-    const S = this.S, M = this.match, name = (id) => this.by[id]?.name, out = []; if (S.skyT > 0 && EVENT) out.push(`${EVENT[2]}, ${clock(S.skyT)}`);
-    if (this.kind === 'front') { const [a, b] = S.open; if (a) out.push(a === b ? `The line is at ${name(a)}` : `Take ${name(T ? b : a)}, hold ${name(T ? a : b)}`); }
-    else if (this.kind === 'sabotage') { const n = (t) => Object.keys(S.dead).filter((id) => S.mine?.[id] === t).length; const F = Object.entries(S.fuse).filter((e) => e[1] > 0); out.push(F.length ? F.map(([id, t]) => `${S.mine?.[id] === T ? 'Defuse' : 'Guard'} ${name(id)}, ${Math.ceil(t)}`).join('   ') : `Destroyed: ${n(1 - T)} of theirs, ${n(T)} of ours`); }
-    else if (this.kind === 'zones') out.push(S.zoneT < 25 && S.next ? `Next in ${Math.ceil(S.zoneT)}: ${S.next.map(name).join(' and ')}` : `Hot: ${S.open.map(name).join(' and ')}, ${clock(S.zoneT)}`);
-    else if (this.kind === 'landing') out.push(`${T === S.att ? 'Take' : 'Hold'} ${S.open.filter((id) => (this.by[id].owner === S.att) !== (T === S.att) || T !== S.att).map(name).join(' and ') || 'on'}, ${S.tickets} ${T === S.att ? 'soldiers left' : 'attackers left'}`);
+    const S = this.S, out = []; if (S.skyT > 0 && EVENT) out.push(`${EVENT[2]}, ${clock(S.skyT)}`);
+    if (this.kind === 'sabotage') { const n = (t) => Object.keys(S.dead).filter((id) => S.mine?.[id] === t).length; out.push(`Destroyed: ${n(1 - T)} of 3 of theirs, ${n(T)} of 3 of ours`); }
     if (S.late) out.push('Everything counts double'); const J = S.jobs[q]; if (J) out.push(`Squad job: ${J}`); return out;
   }
   /** The bar while you stand at a place, where it is not simply being taken. */
@@ -126,7 +128,7 @@ export class Rules {
 
   // --- time goes by --------------------------------------------------------------------------------------------------------------------
   update(dt) {
-    this.show(dt); if (this.guest()) return; const M = this.match, S = this.S; if (M.over || !M.round) return; for (const p of this.people()) if (p.s?.alive && p.met !== M.round) { p.met = M.round; this.fx.after(1.8, () => { if (this.S === S && p.s?.alive) this.words(p); }); }
+    this.show(dt); this.stage.update(dt); if (this.guest()) return; const M = this.match, S = this.S; if (M.over || !M.round) return; for (const p of this.people()) if (p.s?.alive && p.met !== M.round) { p.met = M.round; this.fx.after(1.8, () => { if (this.S === S && p.s?.alive) this.words(p); }); }
     if (S.startT > 0) S.startT -= dt; this.gates();
     // The big event, once, somewhere in the middle.
     if (EVENT && S.skyT <= 0 && this.when > 0 && 1 - M.time / this.full > this.when) { this.when = 0; S.sky = EVENT[0]; S.skyT = EVENT[1]; this.tell(null, EVENT[2], EVENT[3], 5); } if (S.skyT > 0 && (S.skyT -= dt) <= 0) { S.sky = null; S.skyT = 0; this.tell(null, `${EVENT[2]} over`, '', 2.6); } S.murk = S.skyT > 0 ? (this.kind === 'zones' ? 0.68 : 0.5) : 1;
