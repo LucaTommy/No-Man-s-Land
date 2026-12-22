@@ -18,10 +18,6 @@
   .playing #hud { opacity: 1; }
 
   #cross, #hit, #blocked, .tag, .dir { position: absolute; left: 0; top: 0; }
-  #cross i { position: absolute; background: var(--paint); box-shadow: 0 0 0 1px rgba(33, 29, 26, .6); }
-  #cross i:nth-child(1), #cross i:nth-child(2) { width: 2px; height: 9px; }
-  #cross i:nth-child(3), #cross i:nth-child(4) { width: 9px; height: 2px; }
-  #cross u { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--paint); box-shadow: 0 0 0 1px rgba(33, 29, 26, .6); }
   #cross.on i, #cross.on u { background: var(--red); }
   #hit { opacity: 0; color: var(--paint); } #hit.crit { color: var(--gold); } #hit.floor { color: var(--red); }
   #hit svg { width: 34px; height: 34px; margin: -17px; display: block; filter: drop-shadow(0 0 1px rgba(33, 29, 26, .9)); }
@@ -140,7 +136,7 @@
 <div id="pause" class="screen" role="dialog" aria-label="Paused" hidden>
   <h1>Paused</h1>
   <div class="acts"><button id="resume" class="primary">Resume</button><button id="again">Start over</button><button id="camp">Back to lobby</button></div>
-  <div class="cols"><div id="keys"></div><div id="pause-set" class="body"></div></div>
+  <div id="pause-set"></div>
 </div>
 <div id="over" class="screen" role="dialog" aria-labelledby="over-title" hidden>
   <h1 id="over-title"></h1><div id="over-facts" class="body"></div>

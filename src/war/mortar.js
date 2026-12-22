@@ -14,7 +14,7 @@ import { onSea } from './ride.js';
 // vehicle that can be locked on is marked, and a missile without a lock flies to wherever you point until it finds something.
 const MODES = { missile: ['Homing missile', 'Homing missile'], fly: ['Missile you fly', 'You fly it with the pointer'], 1: ['Guided shell', 'Guided shell'], 2: ['Barrage', 'Barrage, every shell loaded'], 3: ['Air burst', 'Air burst, for people in the open'], mirv: ['Leviathan', 'Leviathan, nine warheads'] };
 const box = (cls) => { const e = document.createElement('div'); e.className = `bomb ${cls}`; e.innerHTML = '<i></i><i></i><i></i><i></i><b></b><small></small>'; e.hidden = true; e.b = e.querySelector('b'); e.s = e.querySelector('small'); document.querySelector('#marks').after(e); return e; };
-const put = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+const put = (e, v) => { if (e.txt !== v) e.textContent = e.txt = v; };
 
 export class MortarSight {
   constructor(player, hud, audio) { Object.assign(this, { player, hud, audio, ship: null, at: V(), aim: box('aim'), fall: box('fall') }); }

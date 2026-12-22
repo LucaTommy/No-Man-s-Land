@@ -38,14 +38,6 @@ export class Picture {
     const d = now - this.seen; this.seen = now; if (d > 2 && d < 100) { this.gaps.push(d); if (this.gaps.length >= 40) { this.hz = 1000 / this.gaps.sort((a, b) => a - b)[8]; this.gaps.length = 0; } }
     const beat = Math.max(1, Math.floor(this.hz / Math.min(this.rate || 1e9, most) + 0.35)); this.step = beat / this.hz; if (now - this.drew < ((beat - 0.5) * 1000) / this.hz) return false; this.drew = now; return true;
   }
-  /** The two rows of buttons for a menu. */
-  rows() {
-    const row = (name, list, get, put) => {
-      const d = document.createElement('div'); d.className = 'padswitch'; d.setAttribute('role', 'radiogroup'); d.setAttribute('aria-label', name);
-      const all = list.map(([t, v]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('role', 'radio'); b.onclick = () => { put(v); show(); }; b.v = v; return b; }), show = () => all.forEach((b) => { b.setAttribute('aria-checked', String(b.v === get())); b.classList.toggle('on', b.v === get()); }); show(); d.append(...all); return d;
-    };
-    return [row('Graphics', [['Automatic', 'auto'], ['Low', 'low'], ['Medium', 'medium'], ['High', 'high']], () => this.look, (look) => this.set({ look })), row('Frames per second', [['30', 30], ['60', 60], ['120', 120], ['No limit', 0]], () => this.rate, (rate) => this.set({ rate }))];
-  }
 }
 
 /** The glow round bright things. It is blurred anyway, so half the size each way looks the same and costs a third. */

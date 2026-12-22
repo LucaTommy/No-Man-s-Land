@@ -3,7 +3,8 @@ import { MOODS, ORDER } from './mood.js';
 import { clamp, clamp01 } from './math.js';
 import { ATTACHMENTS, SLOT_NAMES, options, cleanFits } from './attachments.js';
 
-import { keyGroups, padSwitch, PAD_TIP } from './pad.js';
+import { settings } from './settings.js';
+import { prefs } from './prefs.js';
 import { Hub } from './hub.js';
 const $ = (s) => document.querySelector(s), KEY = 'depot-save';
 /** Small element builder: el('button.primary', { onclick }, 'Text', child). */
@@ -19,19 +20,18 @@ const KEYS = [
   ['Everything else', [['Wheel', 'Camera closer or further'], ['T', 'Flashlight'], ['Enter', 'Start the next wave early'], ['P', 'Touchpad controls on or off'], ['Tab', 'Show what the enemy is thinking'], ['L, B', 'Change weather, slow motion'], ['Esc', 'Pause']]],
 ];
 
-const FRESH = () => ({ skin: 0, vest: 'light', knife: 'knife_combat', guns: ['rifle_m4a1_sopmod', 'sg_remington_870_tact', 'pistol_m1911a1'], fit: {}, all: false, bag: Object.fromEntries(Object.entries(THROWABLES).map(([k, t]) => [k, t.carry])), mood: null, level: 'normal', set: { volume: 0.8, ambience: 0.8, mouse: 1, shake: 1, numbers: true }, records: { wave: 0, kills: 0, runs: 0, allKills: 0, shots: 0, hits: 0 } });
+const FRESH = () => ({ skin: 0, vest: 'light', knife: 'knife_combat', guns: ['rifle_m4a1_sopmod', 'sg_remington_870_tact', 'pistol_m1911a1'], fit: {}, all: false, bag: Object.fromEntries(Object.entries(THROWABLES).map(([k, t]) => [k, t.carry])), mood: null, level: 'normal', set: prefs, records: { wave: 0, kills: 0, runs: 0, allKills: 0, shots: 0, hits: 0 } });
 /** Choices and records, kept in this browser. Anything damaged or out of date falls back to the default. */
 export function loadSave(ids, knives) {
   const s = FRESH(); let o = {}; try { o = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* first visit, or storage is switched off */ }
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d); s.skin = num(o.skin, 0, 3, 0) | 0; s.all = o.all === true; s.fit = cleanFits(o.fit); if (knives.includes(o.knife)) s.knife = o.knife; if (o.vest in VESTS) s.vest = o.vest; if (o.mood in MOODS) s.mood = o.mood; if (o.level in LEVELS) s.level = o.level;
   if (Array.isArray(o.guns) && o.guns.length === 3 && o.guns.every((g, i) => ids.includes(g) && SIDEARMS.includes(g) === (i === 2)) && o.guns[0] !== o.guns[1]) s.guns = o.guns;
   if (o.bag) { const b = {}; let n = 0; for (const k in s.bag) n += b[k] = num(o.bag[k], 0, MOST, 0) | 0; if (n <= BAG) s.bag = b; }
-  for (const k of ['volume', 'ambience', 'shake']) s.set[k] = num(o.set?.[k], 0, 1, s.set[k]); s.set.mouse = num(o.set?.mouse, 0.3, 2.5, 1); if (typeof o.set?.numbers === 'boolean') s.set.numbers = o.set.numbers;
+  s.set = prefs;
   for (const k in s.records) s.records[k] = num(o.records?.[k], 0, 1e9, 0); return s;
 }
 
 /** Everything that is text and buttons: labels over the camp, side panels, pause and the end of a run. */
-const act_tip = (input) => (input.pad ? `Point near an enemy and hold still. ${PAD_TIP}` : 'On a laptop without a mouse? Pick Touchpad.');
 export class Menu {
   constructor({ save, guns, lobby, icons, act }) {
     Object.assign(this, { save, guns, lobby, icons, act }); this.panel = { w: 400, h: 320, sheet: false }; this.slot = 0; this.gun = null; this.view = 'home'; lobby.emit = (type, ...a) => this.on(type, ...a); this.url = {}; this.tab = 'gun'; this.icons2 = new Map(); this.pictures();
@@ -39,7 +39,6 @@ export class Menu {
     this.hub = new Hub(this); for (const b of document.querySelectorAll('#hub [data-go]')) b.onclick = () => lobby.go(b.dataset.go); $('#hub-deploy').onclick = () => this.hub.deploy();
     $('#deploy').onclick = () => act.deploy(); $('#back').onclick = () => this.back(); $('#kit').onclick = () => lobby.go('guns');
     $('#resume').onclick = () => act.resume(); $('#again').onclick = $('#over-again').onclick = () => act.again(); $('#camp').onclick = $('#over-camp').onclick = () => act.camp();
-    const keys = () => keyGroups($('#keys'), KEYS, act.input.pad); keys(); addEventListener('pad', keys);
     addEventListener('keydown', (e) => {
       if (!$('#over').hidden) { if (e.code === 'KeyR') act.again(); return; } if (!lobby.on || lobby.flying) return; if (e.code === 'Escape') this.back();
       if (this.gun && !(e.target?.type === 'range' || e.target?.type === 'radio') && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) this.step(e.code === 'ArrowLeft' ? -1 : 1);
@@ -68,7 +67,7 @@ export class Menu {
       b.style.visibility = home ? 'visible' : 'hidden'; b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; b.classList.toggle('hot', !!pin.hot);
     }
     const u = this.lobby.hover, t = $('#tip'), text = !u || this.lobby.flying ? '' : u.gun ? u.gun.def.name : u.bomb && !home ? `${THROWABLES[u.bomb].name}: click to add, right click to put back` : u.person >= 0 ? `Play as ${SKINS[this.lobby.stand[u.person].char.skin]}` : u.go ? 'Deploy' : u.dog ? 'Good dog' : '';
-    if (t.textContent !== text) t.textContent = text; t.style.opacity = text ? 1 : 0; if (text) t.style.transform = `translate(${clamp((this.lobby.mouse.x * 0.5 + 0.5) * W + 16, 8, W - 300)}px,${(0.5 - this.lobby.mouse.y * 0.5) * H + 18}px)`;
+    if (t.txt !== text) t.textContent = t.txt = text; t.style.opacity = text ? 1 : 0; if (text) t.style.transform = `translate(${clamp((this.lobby.mouse.x * 0.5 + 0.5) * W + 16, 8, W - 300)}px,${(0.5 - this.lobby.mouse.y * 0.5) * H + 18}px)`;
   }
   summary() {
     $('#hub-where').textContent = this.hub.where();
@@ -117,11 +116,7 @@ export class Menu {
     const R = this.save.records, row = (a, b) => el('div.fact', {}, el('span', {}, a), el('b', {}, String(b))); return ['Records', R.runs ? [row('Best wave', R.wave), row('Kills in that run', R.kills), row('Runs', R.runs), row('Kills in total', R.allKills), row('Shots that hit', R.shots ? `${Math.round((R.hits / R.shots) * 100)}%` : '–')] : [el('p', {}, 'Nothing here yet. Your best run is written on the board when you come back.')]];
   }
   /** Also shown while paused, so it builds fresh elements each time. */
-  settings() {
-    const S = this.save.set, slide = (k, label, min, max, show) => { const out = el('b', {}, show(S[k])); return el('label.slide', {}, el('span', {}, label), out, el('input', { type: 'range', min, max, step: 0.05, value: S[k], oninput: (e) => { S[k] = +e.target.value; out.textContent = show(S[k]); this.changed(); } })); }, pc = (v) => `${Math.round(v * 100)}%`;
-    const tip = el('small', {}, act_tip(this.act.input)); addEventListener('pad', () => (tip.textContent = act_tip(this.act.input)), { once: false }); return [el('h3', {}, 'Controls'), padSwitch(this.act.input), tip, slide('volume', 'Sound', 0, 1, pc), slide('ambience', 'Background sound', 0, 1, pc), slide('mouse', 'Pointer speed', 0.3, 2.5, (v) => `${v.toFixed(2)}×`), slide('shake', 'Screen shake', 0, 1, pc), el('label.check', {}, el('input', { type: 'checkbox', checked: S.numbers, onchange: (e) => { S.numbers = e.target.checked; this.changed(); } }), 'Show damage numbers'), el('h3', {}, 'Graphics'), this.act.picture.rows()[0], el('h3', {}, 'Frames per second'), this.act.picture.rows()[1], el('small', {}, 'Lower numbers keep your computer cool and quiet. The picture also gets less sharp by itself when the game runs slow.'), el('button', { onclick: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) }, 'Full screen on or off'), el('small', {}, 'Knives: Low Poly Knife Collection by BUttERflY_Bee, CC BY 4.0')];
-  }
-
+  settings() { return [settings({ input: this.act.input, picture: this.act.picture, keys: this.lobby.on ? [] : KEYS })]; }
   pause(on) { $('#pause').hidden = !on; if (on) { $('#pause-set').replaceChildren(...this.settings()); $('#resume').focus({ preventScroll: true }); } }
   /** End of a run. `best` is true when it beat the record. */
   over(run) {

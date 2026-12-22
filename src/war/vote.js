@@ -11,7 +11,7 @@ export const CHOICES = [
   { id: 'port-meridian', era: 'modern', q: '?era=modern', name: 'Port Meridian', when: 'Today' }, { id: 'amber-coast', era: 'modern', q: '?map=amber-coast', name: 'Amber Coast', when: 'Today' }, { id: 'dustline', era: 'modern', q: '?map=dustline', name: 'Dustline', when: 'Today' },
 ];
 export const HERE = CHOICES.findIndex((c) => c.id === MAP.id && c.era === ERA);
-const KEY = 'nml.next', LAST = 2.6, PEOPLE = 3, make = (tag, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }, text = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const KEY = 'nml.next', LAST = 2.6, PEOPLE = 3, make = (tag, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }, text = (e, t) => { if (e.txt !== t) e.textContent = e.txt = t; };
 const BASE = import.meta.env?.BASE_URL || '/';
 
 /** The note for the next page. It is read once, and an old one counts for nothing. */

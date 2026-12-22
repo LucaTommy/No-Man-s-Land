@@ -1,0 +1,23 @@
+// The look of the settings, the same on both pages.
+const CSS = `
+.set { container-type: inline-size; display: grid; gap: 16px; width: 100%; max-width: 860px; align-content: start; }
+.set-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 2px solid rgba(243, 236, 221, .28); }
+#panel .set-tabs button, .set-tabs button { flex: 1 1 auto; font: inherit; font-size: 20px; font-weight: 500; padding: 9px 14px 10px; background: rgba(243, 236, 221, .07); color: var(--paint); border: 0; cursor: pointer; }
+.set-tabs button:hover { background: rgba(243, 236, 221, .2) !important; } .set-tabs button[aria-selected=true] { background: var(--paint) !important; color: var(--ink) !important; }
+.set-page { display: grid; gap: 4px; } .set-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 330px); gap: 6px 26px; align-items: center; padding: 13px 16px 15px; background: rgba(243, 236, 221, .07); }
+.set-row > div:first-child { display: grid; gap: 2px; } .set-row b { font-size: 21px; font-weight: 600; } .set-row small { font-size: 16px; line-height: 1.25; opacity: .8; } .set-row[hidden] { display: none; }
+@container (max-width: 560px) { .set-tabs { display: grid; grid-template-columns: 1fr 1fr; } .set-row { grid-template-columns: minmax(0, 1fr); padding: 11px 13px 13px; gap: 10px; } }
+.set-pick { display: flex; flex-wrap: wrap; gap: 3px; } #panel .set-pick button, .set-pick button { flex: 1 1 auto; font: inherit; font-size: 18px; font-weight: 600; padding: 7px 11px 9px; background: rgba(33, 29, 26, .6); color: var(--paint); border: 0; cursor: pointer; }
+.set-pick button:hover { background: rgba(243, 236, 221, .22) !important; } .set-pick button[aria-checked=true] { background: var(--gold) !important; color: var(--ink) !important; }
+.set-slide { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 14px; align-items: center; } .set-slide input { width: 100%; accent-color: var(--gold); cursor: pointer; } .set-slide output { font-weight: 600; font-size: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.set-langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; } #panel .set-langs button, .set-langs button { font: inherit; font-size: 23px; font-weight: 500; text-align: left; padding: 13px 16px 15px; background: rgba(243, 236, 221, .1); color: var(--paint); border: 0; border-left: 5px solid transparent; cursor: pointer; } .set-langs button:hover { background: rgba(243, 236, 221, .22) !important; } .set-langs button[aria-checked=true] { background: var(--paint) !important; color: var(--ink) !important; border-left-color: var(--gold) !important; }
+.set .set-tint button { min-width: 40px; height: 36px; padding: 0 !important; background: var(--t) !important; border: 3px solid rgba(33, 29, 26, .9) !important; } .set-tint button[aria-checked=true] { outline: 3px solid var(--gold); }
+.set-eye { position: relative; height: 74px; background: linear-gradient(90deg, #d9c294 0 25%, #e9eef4 25% 50%, #5c7040 50% 75%, #20242c 75%); } .set-eye span { position: absolute; top: 37px; left: var(--x); }
+.set-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #panel .set-foot button, .set-foot button { font: inherit; font-size: 18px; padding: 7px 14px 9px; background: rgba(243, 236, 221, .12); color: var(--paint); border: 0; cursor: pointer; } .set-foot button:hover { background: rgba(243, 236, 221, .26); }
+.set button:focus-visible, .set input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#cross i, .set-eye i { position: absolute; background: var(--cc, #fff); box-shadow: 0 0 0 1.5px #14110f, 0 0 5px 1px rgba(20, 17, 15, .55); }
+#cross i:nth-child(1), #cross i:nth-child(2), .set-eye i:nth-child(1), .set-eye i:nth-child(2) { width: calc(3px * var(--ck, 1)); height: calc(11px * var(--ck, 1)); } #cross i:nth-child(3), #cross i:nth-child(4), .set-eye i:nth-child(3), .set-eye i:nth-child(4) { width: calc(11px * var(--ck, 1)); height: calc(3px * var(--ck, 1)); }
+#cross u, .set-eye u { position: absolute; width: calc(7px * var(--ck, 1)); height: calc(7px * var(--ck, 1)); margin: calc(-3.5px * var(--ck, 1)); border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 1.5px #14110f, 0 0 6px 2px rgba(20, 17, 15, .5); }
+.set-eye i:nth-child(1) { transform: translate(-50%, calc(-100% - 5px)); } .set-eye i:nth-child(2) { transform: translate(-50%, 5px); } .set-eye i:nth-child(3) { transform: translate(calc(-100% - 5px), -50%); } .set-eye i:nth-child(4) { transform: translate(5px, -50%); }
+`;
+export const inject = () => { const s = document.createElement('style'); s.textContent = CSS; document.head.prepend(s); };

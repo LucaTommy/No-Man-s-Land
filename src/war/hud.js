@@ -15,10 +15,9 @@ export const SIGN = {
 };
 const GEAR = { bandages: SIGN.medic, ammo: SIGN.support, flare: '<svg viewBox="0 0 20 20"><path d="M10 0l2 6 6-3-4 5 6 2-6 2 4 5-6-3-2 6-2-6-6 3 4-5-6-2 6-2-4-5 6 3z"/></svg>' };
 export const ORDERS = [['Take this flag', 'attack'], ['Hold this place', 'hold'], ['On me', 'follow'], ['Medic!', 'medic'], ['Ammunition!', 'ammo'], ...(MAP.powers ? [['Artillery here', 'strike']] : [])];
-import { keyGroups, padSwitch, PAD_TIP } from '../pad.js';
 import { Chart, Table, View, tell, INK, PAPER, OURS, THEIRS, SQUAD, ME } from './bigmap.js';
 import { unit } from '../fit.js';
-const KEYS = [
+export const KEYS = [
   ['Moving', [['WASD', 'Walk'], ['Shift', 'Run'], ['C or Space', 'Crouch; hides you in wheat and corn'], ['Z', 'Lie down'], ['Run or Space', 'Over a low wall or fence'], ['B', 'Roll'], ['C while running', 'Slide']]],
   ['Fighting', [['Mouse', 'Aim and shoot, right button for the sights: hold it, or tap it and they stay up'], ['R', 'Reload'], ['1 2 3, Q', 'Change weapon'], ['V', 'Knife'], ['G', 'Hold to aim a throw, let go to throw'], ['F', 'Grenade or smoke'], ['H', 'What your class carries: bandages, ammunition or a flare'], ['3', 'Rockets against tanks and aircraft. Hold the homing launcher on one until it says locked']]],
   ['Helping and your squad', [['E', 'Hold next to a fallen soldier to revive'], ['R', 'Hold next to a damaged vehicle to repair it (support and medic)'], ['T', 'Give your squad an order'], ['X', 'Point out an enemy or a place']]],
@@ -31,8 +30,7 @@ export class WarHUD {
   constructor(match, icons, input) {
     this.m = match; this.icon = icons; this.el = {}; for (const k of 'hud cross hit blocked hurt marks score flags take feed radio team seats lay rack w bag ammo mag hp note use orders fallen killed banner sub msg pick countries squads land places classes deploy change board sides'.split(' ')) this.el[k] = $(`#${k}`); this.ticks = [...this.el.cross.querySelectorAll('i')]; this.v = V(); this.marks = new Map(); this.rows = []; this.lines = []; this.dirs = []; this.hitT = this.noteT = this.bannerT = 0; this.small = new Chart($('#map')); this.big = new Chart($('#chart')); this.t = 0; this.sheet = new Table(this); this.view = new View(); this.zoom = 1; this.k = 1.15;
     this.bars = [this.el.score, $('#land-score')].map((d) => { const k = [make('b', 'a'), make('i'), make('span', 'clock'), make('i'), make('b', 'z')]; d.replaceChildren(...k); return k; }); this.pips = match.flags.map((f) => { const s = make('span', '', `<b>${f.id}</b>`); this.el.flags.append(s); return s; });
-    const keys = () => { keyGroups($('#keys'), KEYS, input.pad); text($('#pad-tip'), input.pad ? PAD_TIP : ''); }; keys();
-    $('#pad-pause').append(padSwitch(input)); addEventListener('pad', () => { keys(); this.note(input.pad ? 'Touchpad controls' : 'Mouse controls', input.pad ? 'Point near an enemy and hold still' : '', 3); }); addEventListener('amouse', () => this.note('You are using a mouse', 'Touchpad help is off', 5)); addEventListener('maybepad', () => this.note('Playing on a touchpad?', 'Press P for easy controls', 6));
+    addEventListener('pad', () => { this.note(input.pad ? 'Touchpad controls' : 'Mouse controls', input.pad ? 'Point near an enemy and hold still' : '', 3); }); addEventListener('amouse', () => this.note('You are using a mouse', 'Touchpad help is off', 5)); addEventListener('maybepad', () => this.note('Playing on a touchpad?', 'Press P for easy controls', 6));
     this.items = { frag: make('div', 'item', `<img alt="Grenade" src="${icons.items.frag}"><b></b>`), smoke: make('div', 'item', `<img alt="Smoke" src="${icons.items.smoke}"><b></b>`), gear: make('div', 'item', '<span></span><i></i>') }; this.items.gear.dataset.key = 'H'; this.el.bag.append(...Object.values(this.items));
     this.el.orders.replaceChildren(...ORDERS.map(([n], i) => make('span', '', `<kbd>${i + 1}</kbd>${n}`)));
   }

@@ -10,12 +10,6 @@ export const PAD_TIP = MAC ? 'For lighter clicks: System Settings, Trackpad, tur
 /** The list of keys for the way you play now. */
 export const keyList = (rows, pad) => (pad ? [...PAD_KEYS, ...rows.filter(([k]) => !/^Mouse|^Wheel|^P$/.test(k) && k !== 'C or Space').map(([k, d]) => [k, d.replace('left button', 'Space').replace('right button', 'F').replace('right click cancels', 'two-finger tap cancels').replace(', right click to cancel', ', two-finger tap to cancel')])] : rows);
 
-/** Two buttons, mouse or touchpad. Every page that has one stays in step. */
-export function padSwitch(input) {
-  const d = document.createElement('div'); d.className = 'padswitch'; d.setAttribute('role', 'radiogroup'); d.setAttribute('aria-label', 'Controls'); const b = [['Mouse', false], ['Touchpad', true]].map(([t, v]) => { const o = document.createElement('button'); o.type = 'button'; o.textContent = t; o.setAttribute('role', 'radio'); o.onclick = () => input.setPad(v); o.v = v; return o; });
-  const show = () => b.forEach((o) => { o.setAttribute('aria-checked', String(o.v === input.pad)); o.classList.toggle('on', o.v === input.pad); }); const a = document.createElement('button'); a.type = 'button'; a.className = 'auto'; a.setAttribute('role', 'switch'); a.onclick = () => input.setAuto(!input.auto); const mine = show, all = () => { mine(); a.hidden = !input.pad; a.textContent = `Auto-fire ${input.auto ? 'on' : 'off'}`; a.setAttribute('aria-checked', String(input.auto)); }; d.append(...b, a); addEventListener('pad', all); addEventListener('auto', all); all(); return d;
-}
-
 /**
  * How much the crosshair helps with what you hold. seek: how close to somebody you must point, in pixels of a 810 high screen. pull: how
  * firmly it follows them. settle: seconds on them before it shoots by itself. far: not further than this. No settle: you shoot yourself.

@@ -1,3 +1,6 @@
+import '../lang.js';
+import { prefs } from '../prefs.js';
+import { settings } from '../settings.js';
 import { loadMoves } from '../moves.js';
 import '@fontsource/barlow-condensed/300.css';
 import '@fontsource/barlow-condensed/400.css';
@@ -42,7 +45,7 @@ import { sky } from './plane.js';
 import { events, engines, unheard } from './ride.js';
 import { WarPlayer } from './player.js';
 import { Guest } from './people.js';
-import { WarHUD, ORDERS } from './hud.js';
+import { WarHUD, KEYS, ORDERS } from './hud.js';
 import { Powers, powerOf } from './powers.js';
 import { atlas as drawMap } from './atlas.js';
 import { BigMap, marker, follow } from './bigmap.js';
@@ -237,7 +240,7 @@ async function boot() {
 
   // --- the picture ---------------------------------------------------------------------------------------------------------
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) })); composer.addPass(new RenderPass(scene, camera)); const heat = new HeatPass(scene, camera), thermal = new Thermal(heat, A), lasers = new Lasers(scene, map.solids); if (MODERN) composer.addPass(heat); lasers.visible = MODERN; const model = new Diorama(renderer, map), table = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); table.addPass(new RenderPass(model.scene, model.cam)); table.addPass(new OutputPass()); composer.addPass(new AirPass(camera)); composer.addPass(new Glow(new THREE.Vector2(4, 4), 0.45, 0.42, 1.05)); composer.addPass(new OutputPass());
-  composer.renderTarget1.samples = 0; composer.renderTarget1.depthTexture = null; composer.renderTarget1.depthBuffer = false; let PR = 0; const pace = new Pace(), gfx = new Picture(renderer), look = () => { const L = gfx.level; sharpen(composer, L.samples); mood.detail(L.shadow, L.every); pace.value = 1; pace.times.length = 0; war.W = 0; }; const resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 1.75, Math.sqrt(gfx.level.pixels / Math.max(1, w * h))) * pace.value; if (!w || !h || (w === war.W && h === war.H && pr === PR)) return; war.W = w; war.H = h; PR = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); { const c = renderer.domElement; composer.setPixelRatio(1); composer.setSize(c.width, c.height); } table.setPixelRatio(pr); table.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); gfx.changed = look; look(); resize(); $('#picture').replaceChildren(...gfx.rows());
+  composer.renderTarget1.samples = 0; composer.renderTarget1.depthTexture = null; composer.renderTarget1.depthBuffer = false; let PR = 0; const pace = new Pace(), gfx = new Picture(renderer), look = () => { const L = gfx.level; sharpen(composer, L.samples); mood.detail(L.shadow, L.every); pace.value = 1; pace.times.length = 0; war.W = 0; }; const resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 1.75, Math.sqrt(gfx.level.pixels / Math.max(1, w * h))) * pace.value; if (!w || !h || (w === war.W && h === war.H && pr === PR)) return; war.W = w; war.H = h; PR = pr; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); { const c = renderer.domElement; composer.setPixelRatio(1); composer.setSize(c.width, c.height); } table.setPixelRatio(pr); table.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); gfx.changed = look; look(); resize(); $('#settings').append(settings({ input, picture: gfx, keys: KEYS })); { const use = () => { audio.level(prefs.volume, prefs.ambience); input.speed = prefs.mouse; player.shakeMul = prefs.shake; }; use(); addEventListener('prefs', use); }
   // How far from the middle of the screen the corners are, on the ground. Everything that comes and goes does so outside of that.
   // `mid` is the point on the ground in the middle of the screen: from a plane that is far ahead of the plane itself.
   const corner = V(), mid = V(), seen = (at) => { const gy = Math.min(at.y - 0.9, Math.max(0, terrain.at(at.x, at.z))); mid.copy(at).sub(camera.position).normalize(); mid.multiplyScalar(mid.y < -0.2 ? (at.y - 0.9 - gy) / -mid.y : 0).add(at); let far = 0; for (const x of [-1, 1]) for (const y of [-1, 1]) { corner.set(x, y, 0.5).unproject(camera).sub(camera.position).normalize(); if (corner.y > -0.12) return 400; const t = (gy - 2 - camera.position.y) / corner.y; far = Math.max(far, Math.hypot(camera.position.x + corner.x * t - mid.x, camera.position.z + corner.z * t - mid.z)); } return Math.min(400, far); }, SUNS = [74, 100, 140, 200, 280, 380, 500]; let sunK = 0;
