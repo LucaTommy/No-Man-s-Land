@@ -32,11 +32,11 @@ export class Crew {
     const m = this.m, M = m.M, F = m.map.field, T = d.team, foe = 1 - T, mine = M.owned(T).length; let best = null, bs = -1e9;
     for (const f of M.flags) {
       const busy = m.fleet.list.filter((o) => o !== m && o.side === T && o.brain.goal === f).length, want = f.owner !== T ? 2.6 : f.near[foe] ? 2.3 : -1.5 + Math.max(0, mine - 3) * 0.8;
-      const s = want - F.far(f.wide[this.kind], m.pos.x, m.pos.z) / (m.K.tank ? 130 : 220) - busy * 1.3 + (M.humans.some((h) => h.alive && flat(f, h.pos) < 150) ? 1.1 : 0) + rand(0.8) + (f === this.goal ? 0.7 : 0); if (s > bs) { bs = s; best = f; }
+      const s = want - F.far(f.wide[this.kind], m.pos.x, m.pos.z) / (m.K.tank ? 130 : 220) - busy * 1.3 + (M.humans.some((h) => h.alive && flat(f, h.pos) < 150) ? 1.1 : 0) + rand(0.8) + (f === this.goal ? 0.7 : 0) + (M.rules?.worth(f, T) || 0); if (s > bs) { bs = s; best = f; }
     } if (best !== this.goal) { this.goal = best; this.there = 0; } this.age = 0;
   }
   plan(d) {
-    const m = this.m, M = m.M, K = m.K, g = this.goal; this.age += 0.7; if (!g || this.age > 70 || (g.owner === d.team && !g.near[1 - d.team] && Math.abs(g.hold) >= 1 && this.there > (K.tank ? 8 : 3))) this.choose(d);
+    const m = this.m, M = m.M, K = m.K, g = this.goal; this.age += 0.7; if (!g || g.shut || this.age > 70 || (g.owner === d.team && !g.near[1 - d.team] && Math.abs(g.hold) >= 1 && this.there > (K.tank ? 8 : 3))) this.choose(d);
     if (!M.over && m.health < (K.tank ? 0.13 : 0.22) && M.now - m.hot < 2 && Math.random() < 0.3) { for (const s of m.people) if (!s.human) m.out(s); return; }
     // Repairs: at once when it is bad, and also for smaller damage when nobody is about. Never while somebody is shooting at them.
     const quiet = M.now - m.hot > 7 && !this.foe; if (!K.still && !K.air) { if (m.health < (K.tank ? 0.34 : 0.3) || (quiet && m.health < 0.72)) this.mend = true; else if (m.health > (quiet ? 0.97 : 0.82)) this.mend = false; }
@@ -45,8 +45,8 @@ export class Crew {
   /** Tanks first, then people on foot. */
   look(d) {
     const m = this.m, M = m.M, T = d.team; let best = null, bs = 1e9; if (!m.K.tank) return;
-    for (const v of m.fleet.list) { if (v === m || !v.live || v.K.air || v.side !== 1 - T) continue; const l = flat(v.pos, m.pos), s = l * (v.K.tank ? 0.5 : 0.75) - (v === this.foe ? 12 : 0); if (l < 190 && s < bs && this.notice(v, l) && (m.far || this.sees(v.chest, v))) { bs = s; best = v; } }
-    const near = []; for (const e of M.armies[1 - T]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos); if (l < (e.human ? 100 : 120) && this.notice(e, l)) near.push([l - (e === this.foe ? 10 : 0) - (e.cls === 'assault' ? 5 : 0), e]); }
+    for (const v of m.fleet.list) { if (v === m || !v.live || v.K.air || v.side !== 1 - T) continue; const l = flat(v.pos, m.pos) / (M.murk || 1), s = l * (v.K.tank ? 0.5 : 0.75) - (v === this.foe ? 12 : 0); if (l < 190 && s < bs && this.notice(v, l) && (m.far || this.sees(v.chest, v))) { bs = s; best = v; } }
+    const near = []; for (const e of M.armies[1 - T]) { if (!e.alive || e.hidden) continue; const l = flat(e.pos, m.pos) / (M.murk || 1); if (l < (e.human ? 100 : 120) && this.notice(e, l)) near.push([l - (e === this.foe ? 10 : 0) - (e.cls === 'assault' ? 5 : 0), e]); }
     near.sort((a, b) => a[0] - b[0]); for (let i = 0, n = 0; i < near.length && n < 4; i++, n++) { if (near[i][0] >= bs) break; const e = near[i][1]; if (m.far || this.sees(e.chest, e.ride)) { best = e; break; } }
     if (best !== this.foe) { this.foe = best; this.since = this.now; this.shots = 0; this.wait = rand(0.6, 1.5) * (best?.human ? 1.5 : 1); this.errT = 0; }
   }

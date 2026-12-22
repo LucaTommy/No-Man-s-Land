@@ -23,7 +23,7 @@ export class Pilot extends Crew {
   error(d, l, e) { if (this.errT < this.now) { this.errT = this.now + rand(0.35, 0.8); const k = l * (0.016 + 0.042 * (1 - d.skill)) * (e?.human ? 1.5 : 1) + 0.3; this.err.set(rand(-k, k), rand(-k, k) * 0.35, rand(-k, k)); } return this.err; }
 
   decide(d) {
-    const m = this.m, M = m.M, T = d.team, K = m.K, L = m.fleet.list; if (this.mode === 'home') { if (m.health < 0.85 && this.t < 40) return; this.set('patrol'); } if (m.health < 0.34 && this.mode !== 'home') { this.set('home'); this.foe = this.spot = null; return; }
+    const m = this.m, M = m.M, T = d.team, K = m.K, L = m.fleet.list; if (M.rules?.grounded) { this.foe = this.spot = null; if (this.mode !== 'home') this.set('home'); return; } if (this.mode === 'home') { if (m.health < 0.85 && this.t < 40) return; this.set('patrol'); } if (m.health < 0.34 && this.mode !== 'home') { this.set('home'); this.foe = this.spot = null; return; }
     const planes = L.filter((v) => v.K.air && v.shown && v.side === 1 - T); this.tail = planes.find((v) => v.K.job !== 'bomber' && flat(v.pos, m.pos) < 85 && Math.abs(wrap(Math.atan2(-(m.pos.x - v.pos.x), -(m.pos.z - v.pos.z)) - v.yaw)) < 0.3 && Math.abs(wrap(v.yaw - m.yaw)) < 1.3) || null;
     if (this.tail && this.dodge < this.now && K.job !== 'bomber' && Math.random() < 0.35 + 0.4 * d.skill) { this.dodge = this.now + rand(1, 2.1); this.side = Math.random() < 0.5 ? -1 : 1; this.again = this.dodge + rand(1.5, 4); if (K.load.roll && m.rack.ready && Math.random() < 0.6) this.flip = true; }
     if (this.mode === 'extend') { if (this.t < this.long) return; this.set('patrol'); }

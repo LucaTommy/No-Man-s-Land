@@ -59,7 +59,7 @@ export class Mood {
     const K = this.skyU; K.top.value.copy(c.zenith); K.glow.value.copy(c.sunGlow); K.sun.value.copy(c.dir); K.stars.value = c.stars; K.clouds.value = c.clouds; U.rim.value.copy(c.skyC).multiplyScalar(c.rim); U.zenith.value.copy(c.zenith); U.haze.value.copy(c.fogC).lerp(c.sunGlow, 0.35); U.wet.value = c.wet; U.rain.value = c.rain; U.snow.value = c.snow; U.glow.value = c.lamps; if (this.weather.flake) this.weather.flake.value.copy(c.skyC).lerp(c.sunC, 0.5).lerp(FLASH, 0.5).multiplyScalar(0.35 + 0.65 * clamp01((c.sunI + c.skyI) / 6)); U.wind.value.set(c.wx, c.wz); this.weather.dust.value = c.dust; this.weather.dustCol.value.copy(c.dustC); this.weather.col.value.copy(c.skyC).lerp(FLASH, 0.4); this.fx.P.ambient.value.copy(c.skyC).lerp(c.sunC, 0.35).lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(c.smoke); this.scene.background.copy(c.fogC);
   }
   /** Drift into another mood over `time` seconds (0 = at once). */
-  go(name, time = 9) { if (!MOODS[name] || (name === this.name && this.k >= 1)) return; this.from = this.mix(this.cur, this.cur, 0); this.to = this.read(name); this.name = name; this.k = 0; this.rate = 1 / Math.max(0.001, time); this.next = rand(4, 8); this.audio.ambience(name); }
+  go(name, time = 9) { if (!MOODS[name] || (name === this.name && this.k >= 1)) return; this.from = this.mix(this.cur, this.cur, 0); this.to = this.read(name); this.name = name; this.k = 0; this.rate = 1 / Math.max(0.001, time); this.next = rand(4, 8); this.audio.ambience(MOODS[name].bed || name); }
   get label() { return MOODS[this.name].label; }
 
   /** Gives the few real lights to the nearest lamps. A lamp fades out before it loses its light, so nothing pops. */

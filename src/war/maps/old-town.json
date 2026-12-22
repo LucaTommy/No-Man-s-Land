@@ -1,5 +1,5 @@
 {
-  "id": "old-town",
+  "rule":"front","id": "old-town",
   "name": "Old Town",
   "size": [1280,960],
   "seeds": {"craters":41,"fields":7,"places":77,"country":1944},

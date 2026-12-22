@@ -42,10 +42,11 @@ export class Match {
   /** Works out the quickest way to every flag, and to a few spots beside it for going round. */
   scout() { for (const g of [...this.flags, ...this.bases]) { const o = this.field.open(g.x, g.z, 12); g.flow = this.field.flow(o.x, o.z); if (g.base) continue; const a0 = rand(6.28); for (let i = 0; i < 3; i++) { const a = a0 + i * 2.094, q = this.field.open(g.x + Math.cos(a) * 46, g.z + Math.sin(a) * 46, 12); if (q && this.field.far(g.flow, q.x, q.z) < 200) g.doors.push({ ...q, flow: this.field.flow(q.x, q.z) }); } } }
 
-  start() {
+  /** `half`: the same round goes on with the sides swapped. */
+  start(half) {
     this.round++; this.time = ROUND; this.points = [0, 0]; this.lost = [0, 0]; this.over = null; this.opened = [false, false]; this.beat = 0;
     for (const f of this.flags) { f.owner = -1; f.hold = 0; f.near = [0, 0]; } for (const q of this.squads.flat()) { q.goal = q.via = q.order = null; q.t = rand(0.4); }
-    for (const s of this.all) { if (s.f && !s.human) this.on.free?.(s); s.state = 'dead'; s.hp = 100; s.kills = s.deaths = s.score = 0; s.t = s.human ? 0 : rand(0.2, 5); s.helper = null; if (!s.human) s.roll(); } this.on.start?.(this.round); this.fleet?.reset(); this.friend();
+    for (const s of this.all) { if (s.f && !s.human) this.on.free?.(s); s.state = 'dead'; s.hp = 100; s.kills = s.deaths = s.score = 0; s.t = s.human ? 0 : rand(0.2, 5); s.helper = null; if (!s.human) s.roll(); } this.on.start?.(this.round); this.fleet?.reset(); this.friend(); this.rules?.start(half === true);
   }
 
   // --- people --------------------------------------------------------------------------------------------------------
@@ -70,15 +71,15 @@ export class Match {
   /** Places this soldier may start from: [{ g, name, x, z, kind, ok }]. */
   spawns(s) {
     const foe = 1 - s.team, out = [], B = this.bases[s.team], shut = this.owned(foe).length === this.flags.length; out.push({ kind: 'base', g: B, name: 'Headquarters', x: B.x, z: B.z, ok: !shut });
-    for (const f of this.flags) out.push({ kind: 'flag', g: f, name: f.name, x: f.x, z: f.z, ok: f.owner === s.team && f.near[foe] <= f.near[s.team] + 2 }); if (!shut) for (const m of s.squad.men) if (m !== s && m.alive) out.push({ kind: 'mate', g: m, name: m.name, x: m.pos.x, z: m.pos.z, ok: this.now - (m.hot ?? -9) > 4 }); for (const v of this.fleet?.list || []) if (v.home === s.team && !shut && !v.K.still) out.push({ kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z, ok: v.room(s) && (v.side !== null || v.parked || v.idle > 3) }); const R = this.fleet?.train; if (R && R.side === s.team && !shut) out.push({ kind: 'ride', g: R, name: R.K.name, x: R.pos.x, z: R.pos.z, ok: R.room(s) }, { ...R.door, name: 'Infantry wagon' }); return out;
+    for (const f of this.flags) out.push({ kind: 'flag', g: f, name: f.name, x: f.x, z: f.z, ok: f.owner === s.team && f.near[foe] <= f.near[s.team] + 2 }); if (!shut) for (const m of s.squad.men) if (m !== s && m.alive) out.push({ kind: 'mate', g: m, name: m.name, x: m.pos.x, z: m.pos.z, ok: this.now - (m.hot ?? -9) > 4 }); for (const v of this.fleet?.list || []) if (v.home === s.team && !shut && !v.K.still) out.push({ kind: 'ride', g: v, name: v.K.name, x: v.pos.x, z: v.pos.z, ok: v.room(s) && (v.side !== null || v.parked || v.idle > 3) }); const R = this.fleet?.train; if (R && R.side === s.team && !shut) out.push({ kind: 'ride', g: R, name: R.K.name, x: R.pos.x, z: R.pos.z, ok: R.room(s) }, { ...R.door, name: 'Infantry wagon' }); const U = this.rules; if (U) { out.push(...U.drops(s)); const no = !U.back(s); for (const p of out) if (no || (p.kind === 'ride' && p.g.K.air && !p.g.K.event && p.g.side === null && U.grounded)) p.ok = false; } return out;
   }
   /** Solid ground near a starting place, out of sight of the enemy if possible. */
   landing(at, s) {
-    if (at.kind === 'exact' || at.kind === 'ride') return at;
+    if (at.kind === 'exact' || at.kind === 'ride' || at.kind === 'drop') return at;
     const foes = this.armies[1 - s.team].filter((e) => e.alive), r = at.kind === 'wagon' ? [2, 9] : at.kind === 'rear' ? [38, 48] : at.kind === 'mate' ? [2, 6] : at.kind === 'flag' ? [9, 26] : [6, 26], flow = at.g.flow || this.flags[0].flow; let best = null, bs = -1e9;
     for (let i = 0; i < 16; i++) { const a = rand(6.28), d = rand(...r), q = this.field.open(at.x + Math.cos(a) * d, at.z + Math.sin(a) * d, 3); if (!q || this.field.far(flow, q.x, q.z) > 400) continue; let sc = rand(); for (const e of foes) { const l = Math.hypot(e.pos.x - q.x, e.pos.z - q.z); if (l < 40) sc -= (40 - l) / 6; } if (sc > bs) { bs = sc; best = q; } } return best || this.field.open(at.x, at.z, 20) || at;
   }
-  spawn(s, at) { const q = this.landing(at, s), g = this.flags.find((f) => f.owner !== s.team) || this.flags[2]; s.pos.set(q.x, this.map.land.at(q.x, q.z), q.z); s.yaw = Math.atan2(-(g.x - q.x), -(g.z - q.z)); s.vel.set(0, 0, 0); s.hp = 100; s.state = 'alive'; s.frags = CLASSES[s.cls].frags; s.smokes = CLASSES[s.cls].smokes; s.helper = s.foe = null; s.fired = s.hot = -9; s.born = this.now; s.giving = 0; s.revived = false; s.job = null; s.rockets = s.cls === 'assault' ? 2 : Math.random() < (MODERN ? { support: 0.6, scout: 0.35, medic: 0.15 }[s.cls] : 0.2) ? 1 : 0; for (const v of [...(this.fleet?.list || []), ...(this.fleet?.chutes || [])]) v.drop(s); this.on.spawn?.(s); if (at.kind === 'ride' && !at.g.board(s)) { const B = this.bases[s.team], o = this.landing({ kind: 'base', g: B, x: B.x, z: B.z }, s); s.pos.set(o.x, this.map.land.at(o.x, o.z), o.z); } if (s.human && !s.ride?.K.air) this.follow(s); }
+  spawn(s, at) { const q = this.landing(at, s), g = this.flags.find((f) => f.owner !== s.team) || this.flags[2]; s.pos.set(q.x, this.map.land.at(q.x, q.z), q.z); s.yaw = Math.atan2(-(g.x - q.x), -(g.z - q.z)); s.vel.set(0, 0, 0); s.hp = 100; s.state = 'alive'; s.frags = CLASSES[s.cls].frags; s.smokes = CLASSES[s.cls].smokes; s.helper = s.foe = null; s.fired = s.hot = -9; s.born = this.now; s.giving = 0; s.revived = false; s.job = null; s.rockets = s.cls === 'assault' ? 2 : Math.random() < (MODERN ? { support: 0.6, scout: 0.35, medic: 0.15 }[s.cls] : 0.2) ? 1 : 0; for (const v of [...(this.fleet?.list || []), ...(this.fleet?.chutes || [])]) v.drop(s); this.on.spawn?.(s); if (at.kind === 'ride' ? !at.g.board(s) : at.kind === 'drop' && !this.rules?.jump(s, at.g)) { const B = this.bases[s.team], o = this.landing({ kind: 'base', g: B, x: B.x, z: B.z }, s); s.pos.set(o.x, this.map.land.at(o.x, o.z), o.z); } if (s.human && !s.ride?.K.air) this.follow(s); }
   /** The squad comes in together with the person in it: whoever is dead or far from a fight joins them. */
   follow(s) { s.squad.men.forEach((m, i) => { if (m.human) return; const gone = Math.hypot(m.pos.x - s.pos.x, m.pos.z - s.pos.z) > 75; if (gone && m.ride && !m.ride.K.air && !m.ride.crew.some((o) => o?.human)) m.ride.drop(m); if (gone && m.f) this.on.free?.(m); if (m.f || m.ride || (m.state === 'down' && !gone)) return; if (m.alive && Math.hypot(m.pos.x - s.pos.x, m.pos.z - s.pos.z) < 60) return; const flow = this.flags[0].flow; for (let k = 0; k < 10; k++) { const a = i * 1.3 + rand(0.8), d = rand(3, 8), q = this.field.open(s.pos.x + Math.cos(a) * d, s.pos.z + Math.sin(a) * d, 2); if (!q || this.field.far(flow, q.x, q.z) > 5000) continue; m.cls = m.alive ? m.cls : this.pickClass(m); this.spawn(m, { kind: 'exact', ...q }); m.yaw = s.yaw; break; } }); }
 
@@ -90,7 +91,7 @@ export class Match {
     for (const q of this.squads.flat()) if ((q.t -= dt) < 0) { q.t = rand(1.4, 2.4); this.think(q); }
     for (const s of this.all) {
       if (s.state === 'down') { s.t -= dt; if (s.f?.ragdoll) s.pos.copy(s.f.ragdoll.p.H.x); if (s.t < 0) this.pass(s); else if (!s.f && !s.human && Math.random() < dt * 0.06) this.revive(s, null); continue; }
-      if (s.state === 'dead') { if (s.human || this.over) continue; s.t -= dt; if (s.t < 0) this.back(s); continue; }
+      if (s.state === 'dead') { if (s.human || this.over) continue; s.t -= dt; if (s.t < 0) { if (this.rules?.back(s) === false) s.t = 3; else this.back(s); } continue; }
       if (s.ride || s.f) s.trail = null; if (s.ride) { if (s.hp < 100 && this.now - (s.hot ?? -9) > 7) s.hp = Math.min(100, s.hp + 13 * dt); } else if (s.f) { s.pos.copy(s.f.pos); s.vel.copy(s.f.vel); s.yaw = s.f.yaw; s.hp = s.f.hp; if (s.hp < 100 && this.now - (s.hot ?? -9) > 7) s.f.hp = s.hp = Math.min(100, s.hp + 13 * dt); } else if (!s.human) this.distant(s, dt);
     }
     this.fleet?.update(dt); if ((this.beat -= dt) < 0) { this.beat = 0.2; this.lend(); }
@@ -99,13 +100,13 @@ export class Match {
   hold(dt) {
     for (const f of this.flags) {
       f.near[0] = f.near[1] = 0; f.men = []; for (const s of this.all) if (s.alive && !s.ride?.K.air && Math.hypot(s.pos.x - f.x, s.pos.z - f.z) < REACH) { f.near[s.team]++; f.men.push(s); }
-      const d = clamp(f.near[1] - f.near[0] + (this.tug?.(f) || 0), -4, 4); f.pull = d; if (d) f.hold = clamp(f.hold + (Math.sign(d) * Math.abs(d) ** 0.6 * dt) / 13, -1, 1); else if (!f.near[0] && f.owner >= 0) f.hold = clamp(f.hold + (f.owner ? 1 : -1) * dt * 0.05, -1, 1);
+      if (this.rules?.hold(f, dt)) continue; const d = clamp(f.near[1] - f.near[0] + (this.tug?.(f) || 0), -4, 4); f.pull = d; if (d) f.hold = clamp(f.hold + (Math.sign(d) * Math.abs(d) ** 0.6 * dt) / 13, -1, 1); else if (!f.near[0] && f.owner >= 0) f.hold = clamp(f.hold + (f.owner ? 1 : -1) * dt * 0.05, -1, 1);
       const was = f.owner; if (f.owner === 0 && f.hold >= 0) f.owner = -1; else if (f.owner === 1 && f.hold <= 0) f.owner = -1; if (f.hold <= -1) f.owner = 0; else if (f.hold >= 1) f.owner = 1;
       if (f.owner !== was) { const by = f.owner >= 0 ? f.owner : d > 0 ? 1 : 0; for (const s of f.men) if (s.team === by) s.score += f.owner >= 0 ? 200 : 100; if (f.owner >= 0) this.opened[f.owner] = true; this.on.flag?.(f, was, by); for (const q of this.squads.flat()) if (q.goal === f) q.t = Math.min(q.t, rand(1, 5)); }
     }
   }
   judge(dt) {
-    for (const t of [0, 1]) this.points[t] += this.owned(t).length * dt * 0.28;
+    if (this.rules?.judge(dt)) return; for (const t of [0, 1]) this.points[t] += this.owned(t).length * dt * 0.28 * (this.rules?.late || 1);
     for (const t of [0, 1]) { const none = this.owned(1 - t).length === this.flags.length; if (!none) { this.lost[t] = 0; continue; } if (!this.lost[t]) this.on.cornered?.(t); this.lost[t] += dt; if (this.lost[t] > GRACE || !this.armies[t].some((s) => s.alive || s.state === 'down')) return this.finish(1 - t, 'flags'); }
     if (this.time <= 0) { const [a, b] = this.points; this.finish(Math.abs(a - b) < 1 ? -1 : a > b ? 0 : 1, 'time'); }
   }
@@ -118,14 +119,14 @@ export class Match {
     if (by && by.team !== s.team) { by.kills++; by.score += 100; } this.on.kill?.(s, by, cause, final); if (final) this.pass(s);
   }
   /** Gone for this life. */
-  pass(s) { s.state = 'dead'; s.t = s.human ? 0 : rand(4, 10) * (this.haste?.(s.team) || 1) * clamp(1 + 0.16 * this.lead(s.team), 0.35, 1.8) * PACE[s.team]; s.helper = null; this.on.pass?.(s); }
+  pass(s) { s.state = 'dead'; s.t = s.human ? 0 : rand(4, 10) * (this.haste?.(s.team) || 1) * (this.rules?.hurry() || 1) * clamp(1 + 0.16 * this.lead(s.team), 0.35, 1.8) * PACE[s.team]; s.helper = null; this.rules?.passed(s); this.on.pass?.(s); }
   revive(s, by) { if (s.state !== 'down' || s.revived) return false; s.state = 'alive'; s.revived = true; s.hp = 55; s.helper = null; s.hot = this.now; if (by) by.score += 100; this.on.revive?.(s, by); return true; }
   hurt(s, n, by, cause) { if (!s.alive) return; s.hp -= n; s.hot = this.now; if (s.hp <= 0) this.kill(s, by, cause); }
 
   /** A bot comes back: next to a squad mate, at the flag closest to the fight, or at headquarters. */
   back(s) {
     const L = s.squad.leader; if (L?.alive && !s.squad.order && !L.ride) { s.cls = this.pickClass(s); s.roll(); this.spawn(s, { kind: 'rear', g: this.flags[0], x: L.pos.x, z: L.pos.z }); return; }
-    const g = s.squad.goal || this.flags[2], list = this.spawns(s).filter((p) => p.ok && !(p.kind === 'ride' && !p.g.people.length) && this.away(p) > (p.kind === 'mate' ? 46 : 8)); if (!list.length) { s.t = 2; return; }
+    const g = s.squad.goal || this.flags[2], list = this.spawns(s).filter((p) => p.ok && p.kind !== 'drop' && !(p.kind === 'flag' && g.flow && this.field.far(g.flow, p.x, p.z) > 5000) && !(p.kind === 'ride' && !p.g.people.length) && this.away(p) > (p.kind === 'mate' ? 46 : 8)); if (!list.length) { s.t = 2; return; }
     const at = list.map((p) => ({ p, d: Math.hypot(p.x - g.x, p.z - g.z) * (p.kind === 'mate' ? 0.8 : 1) + rand(60) })).sort((a, b) => a.d - b.d)[0].p; s.cls = this.pickClass(s); s.roll(); this.spawn(s, at);
   }
   /** Squads stay mixed: whoever comes back fills the gap. */
@@ -137,8 +138,8 @@ export class Match {
   think(q) {
     const alive = q.alive; if (q.order && (q.order.g?.owner === q.team || (q.order.t -= 2) < 0)) q.order = null; if (q.leader?.alive && !q.order) { q.goal = null; return; }
     if (q.order?.g) { q.goal = q.order.g; q.via = null; return; } if (!alive.length) return; let x = 0, z = 0; for (const s of alive) { x += s.pos.x / alive.length; z += s.pos.z / alive.length; }
-    if (q.via && alive.filter((s) => Math.hypot(q.via.x - s.pos.x, q.via.z - s.pos.z) < 13).length * 2 >= alive.length) q.via = null; q.age = (q.age || 0) + 2; const g = q.goal, foe = 1 - q.team, mine = this.owned(q.team).length, worth = (f) => { const d = this.field.far(f.flow, x, z), hot = this.humans.some((h) => h.alive && Math.hypot(f.x - h.pos.x, f.z - h.pos.z) < 150) ? 1.9 : 0, busy = this.squads[q.team].filter((o) => o !== q && o.goal === f).length; return -d / 70 + (f.owner !== q.team ? 2.6 + (f.owner === foe ? 0.3 : 0) : f.near[foe] ? 2 + Math.min(3, f.near[foe]) * 0.5 : -1.8 + Math.max(0, mine - 2) * 1.05) - busy * (mine < 2 ? 0.5 : 1.15) - (this.perils?.near(f) ? 2 : 0) + hot + (f.value || 0); };
-    if (g && q.age < 60 && !(g.owner === q.team && !g.near[foe] && Math.abs(g.hold) >= 1)) return; const best = this.flags.map((f) => [f, worth(f) + rand(0.9) + (f === g ? 0.5 : 0)]).sort((a, b) => b[1] - a[1])[0][0]; q.age = 0; if (best === g) { if (g.owner === q.team) q.style = 'hold'; return; } q.goal = best; q.style = best.owner === q.team ? 'hold' : pick(['push', 'push', 'flank', 'flank', 'careful']); q.via = null;
+    if (q.via && alive.filter((s) => Math.hypot(q.via.x - s.pos.x, q.via.z - s.pos.z) < 13).length * 2 >= alive.length) q.via = null; q.age = (q.age || 0) + 2; const g = q.goal, foe = 1 - q.team, mine = this.owned(q.team).length, worth = (f) => { const d = this.field.far(f.flow, x, z), hot = this.humans.some((h) => h.alive && Math.hypot(f.x - h.pos.x, f.z - h.pos.z) < 150) ? 1.9 : 0, busy = this.squads[q.team].filter((o) => o !== q && o.goal === f).length; return -d / 70 + (f.owner !== q.team ? 2.6 + (f.owner === foe ? 0.3 : 0) : f.near[foe] ? 2 + Math.min(3, f.near[foe]) * 0.5 : -1.8 + Math.max(0, mine - 2) * 1.05) - busy * (mine < 2 ? 0.5 : 1.15) - (this.perils?.near(f) ? 2 : 0) + hot + (f.value || 0) + (this.rules?.worth(f, q.team) || 0); };
+    if (g && !g.shut && q.age < 60 && !(g.owner === q.team && !g.near[foe] && Math.abs(g.hold) >= 1)) return; const best = this.flags.map((f) => [f, worth(f) + rand(0.9) + (f === g ? 0.5 : 0)]).sort((a, b) => b[1] - a[1])[0][0]; q.age = 0; if (best === g) { if (g.owner === q.team) q.style = 'hold'; return; } q.goal = best; q.style = best.owner === q.team ? 'hold' : pick(['push', 'push', 'flank', 'flank', 'careful']); q.via = null;
     if (q.style === 'flank' && best.doors.length) q.via = best.doors.map((d) => [d, this.field.far(d.flow, x, z) * rand(0.7, 1.5)]).sort((a, b) => a[1] - b[1])[best.doors.length > 1 && Math.random() < 0.5 ? 1 : 0][0];
   }
 
@@ -149,7 +150,7 @@ export class Match {
   distant(s, dt) {
     s.tick += dt; if (s.burst > 0) this.burst(s, dt); if (s.tick < 0.2) return; const d = s.tick; s.tick = 0; const p = s.pos, q = s.squad, lead = q.leader, F = this.field;
     if ((s.look -= d) < 0) {
-      s.look = rand(0.35, 0.8); const reach = s.cls === 'scout' ? 64 : 42, close = this.away(p) < 125; let best = null, bd = reach; for (const e of this.armies[1 - s.team]) { if (!e.alive || e.hidden || this.now - (e.born || 0) < 1.5 || (e.human && !this.fair(p, e))) continue; const l = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) * (e === s.foe ? 0.8 : 1); if (l < bd) { bd = l; best = e; } }
+      s.look = rand(0.35, 0.8); const reach = (s.cls === 'scout' ? 64 : 42) * (this.murk || 1), close = this.away(p) < 125; let best = null, bd = reach; for (const e of this.armies[1 - s.team]) { if (!e.alive || e.hidden || this.now - (e.born || 0) < 1.5 || (e.human && !this.fair(p, e))) continue; const l = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) * (e === s.foe ? 0.8 : 1); if (l < bd) { bd = l; best = e; } }
       if (best && close && !this.on.clear(s, best)) best = null; s.foe = best; if (best) { s.yaw = Math.atan2(-(best.pos.x - p.x), -(best.pos.z - p.z)); if (close) { if (s.burst <= 0) { s.burst = s.gun.mode === 'auto' ? 3 + ((rand(6) | 0)) : 1; s.cool = rand(0.2); } } else { s.fired = this.now; if (Math.random() < (0.09 + s.skill * 0.09) * { assault: 1.25, medic: 1.15, support: 1.35, scout: 0.36 }[s.cls] * EDGE[s.team]) this.hurt(best, rand(25, 70) * (s.cls === 'scout' ? 1.6 : 1), s, { id: s.gun.id, zone: Math.random() < 0.12 ? 'head' : 'body' }); } }
     }
     const T = this.trace(s, d); const g = lead?.alive && !q.order && s.job?.kind === 'raid' ? s.job.g : lead?.alive && !q.order ? { x: lead.pos.x, z: lead.pos.z, flow: this.on.homeward?.(lead, p), r: 6 } : q.via || q.goal; if (!g?.flow) { T.bx = p.x; T.bz = p.z; return; } const far = F.far(g.flow, p.x, p.z), stop = q.via === g ? 4 : 5 + s.slot * 2.2; let sp = s.foe ? (s.nerve > 0.7 ? 2.4 : 0.6) : 4.5;
