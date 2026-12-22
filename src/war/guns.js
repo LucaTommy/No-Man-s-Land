@@ -106,7 +106,20 @@ const COAST_GUNS = [
     hold: rifle([0, 0.145, 0.68]), rhand: { at: [0, 0.078, 0.454], ...FIRE }, lhand: { at: [0, 0.135, -0.03], ...UNDER }, recoil: { back: 0.09, up: 7.5, side: 1.4, cam: 3.8 }, flash: 2, shell: ['brass', 1.6],
     mech: { part: 'Charging_Handle', travel: 0.06 }, cycle: undefined, cycleSnd: undefined, reload: 'ar', magOut: [0, -0.15, 0], chargePart: 'Charging_Handle', charge: 0.06, chargeHand: OVER },
 ];
-if (MAP.desert) NEW_GUNS.push(...COAST_GUNS);
+// Dustline has rifles of its own: one for each army, a rifle worked by hand for the medics, and the heaviest one of all for the scouts.
+const LINE_GUNS = [
+  { ...now('rifle_ak47_akm'), id: 'rifle_akb15', spare: 150, noise: 92, speed: 305, reach: 44, falloff: 48, name: 'Rifle K15', rpm: 650, mag: 30, dmg: 34, spread: 0.32, bloom: 0.2,
+    hold: rifle([0, 0.0, 0.385]), rhand: { at: [0, -0.052, 0.137], ...FIRE }, lhand: { at: [0, -0.006, -0.235], ...UNDER }, recoil: { back: 0.03, up: 2, side: 0.7, cam: 0.48 }, magOut: [0, -0.14, -0.07], chargeHand: OVER },
+  { ...now('rifle_m4a1_sopmod'), id: 'rifle_qbz192', spare: 180, noise: 86, speed: 315, reach: 42, falloff: 42, name: 'Rifle Q19', rpm: 750, mag: 30, dmg: 29, spread: 0.3, bloom: 0.15,
+    hold: rifle([0, 0.0, 0.4]), rhand: { at: [0, -0.06, 0.138], ...FIRE }, lhand: { at: [0, 0.004, -0.2], ...UNDER }, recoil: { back: 0.023, up: 1.5, side: 0.55, cam: 0.38 }, mech: { part: 'Bolt', travel: 0.07 }, magOut: [0, -0.15, -0.03], chargePart: 'Bolt', charge: 0.07, chargeHand: OVER },
+  { ...now('rifle_m4a1_sopmod'), id: 'rifle_troy_par', spare: 60, noise: 90, speed: 340, reach: 50, falloff: 70, name: 'Pump Rifle TR', cls: 'Pump-action rifle', mode: 'semi', rpm: 88, mag: 10, dmg: 68, spread: 0.1, bloom: 0.1,
+    hold: rifle([0, 0.02, 0.385]), rhand: { at: [0, -0.042, 0.126], ...FIRE }, lhand: { part: 'Pump', at: [0, -0.034, -0.08], ...UNDER }, recoil: { back: 0.045, up: 4, side: 0.9, cam: 1.3 }, flash: 1, shell: ['brass', 0.95],
+    mech: {}, cycle: 'pump', cycleSnd: [0.2, 0.42], magOut: [0, -0.14, 0], chargePart: 'Pump', charge: 0.085, chargeHand: { off: [0, -0.034, -0.08], ...UNDER } },
+  { ...now('sniper_ai_awm'), id: 'sniper_ba50', spare: 25, noise: 130, speed: 440, reach: 105, move: 0.88, name: 'Bolt Rifle .50', rpm: 44, mag: 5, dmg: 215, spread: 0.015, hipSpread: 3.8,
+    hold: rifle([0, 0.02, 0.48]), rhand: { at: [0, -0.04, 0.13], ...FIRE }, lhand: { at: [0, 0.0, -0.3], ...UNDER }, recoil: { back: 0.09, up: 7.5, side: 1.3, cam: 3.8 }, flash: 2, shell: ['brass', 1.6],
+    turned: 'Bolt', boltAt: [-0.06, -0.04, 0.09], magOut: [0, -0.15, 0] },
+];
+const LINE = MAP.id === 'dustline'; if (MAP.desert) NEW_GUNS.push(...(LINE ? [...COAST_GUNS.filter((g) => g.id === 'lmg_pkm'), ...LINE_GUNS] : COAST_GUNS));
 const NEW_LAUNCHERS = [{ ...DEPOT.lnch_rpg7, spare: 2, noise: 100, cls: 'Rocket', dmg: 460, arm: ROCKET[0] },
   { ...TUBE, id: 'lnch_fim92_stinger', name: 'Homing Launcher', spare: 1, move: 0.92, dmg: 340, arm: ARMS.stinger, reloadPace: 0.85, magPart: 'Battery_Coolant', hold: { ref: [0, 0, 0.25], hip: [-0.02, 0.1, 0], ads: [-0.03, 0.12, 0], blade: 0.35 }, rhand: { at: [0.005, -0.1, -0.15], ...FIRE }, lhand: { at: [0.005, -0.045, -0.42], ...UNDER }, magOut: [-0.03, -0.14, -0.05] }];
 export const GUNS = MODERN ? NEW_GUNS : OLD_GUNS, LAUNCHERS = MODERN ? NEW_LAUNCHERS : OLD_LAUNCHERS;
@@ -131,6 +144,7 @@ const NEW_CLASSES = {
   scout: { name: 'Scout', gun: ['sniper_ai_awm', 'sniper_ai_awm'], frags: 2, smokes: 1, rockets: 2, gear: 'flare', about: 'Kills from far away. H fires a flare that shows every enemy below it.' },
 };
 if (MAP.desert) for (const [k, id, about] of [['assault', 'rifle_scar_l_mk16', 'A hard-hitting rifle with a laser, grenades, and the heavy rocket: the best against tanks.'], ['medic', 'smg_kriss_vector', 'Very fast, up close. Gets fallen soldiers back on their feet. H drops a medical bag.'], ['support', 'lmg_pkm', 'A heavy belt-fed gun. H drops ammunition. Repairs vehicles.'], ['scout', 'sniper_barrett_m82a1', 'Ten rounds without working a bolt. H fires a flare that shows every enemy below it.']]) Object.assign(NEW_CLASSES[k], { gun: [id, id], about });
+if (LINE) for (const [k, gun, about] of [['assault', ['rifle_akb15', 'rifle_qbz192'], 'Your army’s own rifle with a laser, grenades, and the heavy rocket: the best against tanks.'], ['medic', ['rifle_troy_par', 'rifle_troy_par'], 'A pump rifle: two hits, from far too. Gets fallen soldiers back on their feet. H drops a medical bag.'], ['scout', ['sniper_ba50', 'sniper_ba50'], 'The heaviest bullet there is, one at a time. H fires a flare that shows every enemy below it.']]) Object.assign(NEW_CLASSES[k], { gun, about });
 for (const [k, C] of Object.entries(MODERN ? NEW_CLASSES : OLD_CLASSES)) if (k !== 'assault') C.about += MODERN ? ' Homing missiles against aircraft and tanks.' : ' Two rockets against tanks and planes.';
 export const CLASSES = MODERN ? NEW_CLASSES : OLD_CLASSES;
 export const ORDER = Object.keys(CLASSES);

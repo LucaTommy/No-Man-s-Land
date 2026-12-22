@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Mastery</title><body style="margin:0;background:#4a4036"><!-- Takes the picture public/mastery.webp: every gun and the two helmets, first as they are, then in gold. Open it with `npm run dev`, then save the image. -->
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GUNS, HELMETS, JOBS, finish } from '../src/mastery.js'; import { gunCoat, manCoat } from '../src/war/coat.js';
+const w = 320, h = 180, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(w, h); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.85;
+const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(20, w / h, 0.01, 90), sun = new THREE.DirectionalLight('#fff0d8', 3.1); S.add(sun, sun.target, new THREE.HemisphereLight('#f4f6ff', '#8a7660', 1.5)); S.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.03).texture; S.environmentIntensity = 0.7;
+const G = new GLTFLoader(), load = (n) => G.loadAsync(`/models/${n}.glb`), [men, cars] = await Promise.all([load('soldiers'), load('vehicles')]);
+const shot = (o, D, wide, at = null) => { S.add(o); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o), c = at || b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), W = wide || Math.max(s.z * 1.1, s.y * 1.25 * w / h), d = W / 2 / Math.tan(10 * Math.PI / 180) / (w / h); C.position.copy(c).addScaledVector(D.normalize(), d); C.lookAt(c); sun.position.copy(c).add(new THREE.Vector3(D.x * 3, 4, D.z * 3 + 2)); sun.target.position.copy(c); r.setClearAlpha(0); r.clear(); r.render(S, C); S.remove(o); };
+const man = () => { const g = new THREE.Group(); men.scene.traverse((o) => { if (o.isMesh && (o.name.startsWith('Soldier') || o.parent.name === 'Soldier')) g.add(new THREE.Mesh(o.geometry, o.material)); }); return g; };
+const c = document.createElement('canvas'); c.width = w * 6; c.height = h * 10; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; const bad = [];
+let n = 0; for (const [id] of [...GUNS, ...JOBS]) { for (const gold of [0, 1]) try {
+  if (HELMETS[id]) { const o = man(); if (gold) manCoat(o, null, HELMETS[id]); shot(o, new THREE.Vector3(0.55, 0.3, 0.9), 0.95, new THREE.Vector3(0, 1.66, 0)); }
+  else { const g = new THREE.Group(); if (id === 'lnch_bazooka') { for (const q of ['Bazooka', 'Rocket']) { const o = cars.scene.getObjectByName(q).clone(); o.position.set(0, 0, q === 'Rocket' ? -0.6 : 0); g.add(o); } } else g.add((await load(`guns/${id}`)).scene); if (gold) gunCoat({ group: g, def: { id } }, finish({ m: { [id]: 5 } }, id)); shot(g, new THREE.Vector3(-1, 0.1, -0.16)); }
+  x.drawImage(r.domElement, (n % 6) * w, (Math.floor(n / 6) + gold * 5) * h, w, h);
+} catch (e) { bad.push([id, String(e.stack).slice(0, 200)]); } n++; }
+c.style.cssText = 'width:100%'; document.body.append(c); window.sheet = c; window.bad = bad; window.ready = true;
+</script>

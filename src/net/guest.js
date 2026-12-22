@@ -1,3 +1,4 @@
+import { finish } from '../mastery.js';
 import { V, lerp, clamp, wrap } from '../math.js';
 import { terrain } from '../ground.js';
 import { ALL, LAUNCHERS } from '../war/guns.js';
@@ -28,7 +29,7 @@ export class Puppet {
   tell() {}
   update(dt) {
     const { s, f } = this, n = s.net; if (!n) return; const I = { mx: 0, mz: 0, slot: -1, sprint: n.sprint, crouch: n.crouch, prone: n.prone, aim: n.aim && !n.sprint, tend: STUNTS[n.stunt] === 'revive', at: V(n.ax, n.ay, n.az) }, sp = Math.hypot(n.vx, n.vz), yaw = sp > 0.4 ? Math.atan2(-n.vx, -n.vz) : n.yaw; if (sp > 0.35) { I.mx = n.vx / sp; I.mz = n.vz / sp; }
-    if (n.gun !== undefined && !f.swap) { const id = ALL[n.gun]?.id || 'knife'; let i = f.guns.findIndex((g) => (id === 'knife' ? g.def.melee : g.def.id === id)); if (i < 0) { const g = this.net.coated(this.net.take(id), this.net.world.looks(s)?.gun); g.group.visible = false; g.ammo = g.def.mag; f.guns.push(g); i = f.guns.length - 1; } if (i !== f.idx) { if (this.new) { f.gun.group.visible = false; f.idx = i; f.gun.group.visible = true; f.hands.gun = f.gun; } else I.slot = i; } }
+    if (n.gun !== undefined && !f.swap) { const id = ALL[n.gun]?.id || 'knife'; let i = f.guns.findIndex((g) => (id === 'knife' ? g.def.melee : g.def.id === id)); if (i < 0) { const g = this.net.coated(this.net.take(id), finish(this.net.world.looks(s), id, this.net.world.looks(s)?.gun)); g.group.visible = false; g.ammo = g.def.mag; f.guns.push(g); i = f.guns.length - 1; } if (i !== f.idx) { if (this.new) { f.gun.group.visible = false; f.idx = i; f.gun.group.visible = true; f.hands.gun = f.gun; } else I.slot = i; } }
     this.new = false; const g = f.gun; g.reserve = 999; if (g.ammo < 2 && !f.reloading) g.ammo = g.def.mag;
     if (n.stunt !== this.stunt) { this.stunt = n.stunt; const k = STUNTS[n.stunt], x = -Math.sin(yaw), z = -Math.cos(yaw); if (['roll', 'slide', 'vault'].includes(k) && f.perform(k, x, z) && k === 'vault') Object.assign(f.stunt, { a: f.pos.clone(), b: V(f.pos.x + x * 2.1, 0, f.pos.z + z * 2.1) }); }
     if (n.act !== this.act) { this.act = n.act; const k = ACTS[n.act]; if (k === 'reload' && !f.reloading) { g.ammo = Math.min(g.ammo, g.def.mag - 1); f.reload(); } else if (k === 'throw') f.toss('frag', () => {}); else if (k === 'melee' && f.def.melee) f.slash(); }

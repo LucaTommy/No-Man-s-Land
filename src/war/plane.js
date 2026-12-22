@@ -182,7 +182,7 @@ export class Plane extends Motor {
   facing() { return 1; }
   /** Shot down. It falls burning; whoever is quick can still jump. */
   wreck(by, cause) {
-    if (!this.live) return; this.state = 'fall'; this.hp = 0; this.t = 0; this.killer = by; this.cause = cause; this.flop = Math.random() < 0.5 ? -1 : 1; this.I.fire = this.I.mg = this.I.drop = false; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck'); this.M.did?.(by, 'plane'); by.score += this.K.job === 'bomber' ? 300 : 200; by.planes = (by.planes || 0) + 1; }
+    if (!this.live) return; this.state = 'fall'; this.hp = 0; this.t = 0; this.killer = by; this.cause = cause; this.flop = Math.random() < 0.5 ? -1 : 1; this.I.fire = this.I.mg = this.I.drop = false; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck', 1, cause); this.M.did?.(by, 'plane'); by.score += this.K.job === 'bomber' ? 300 : 200; by.planes = (by.planes || 0) + 1; }
     this.jump = this.K.eject && !cause?.crash ? men.map((s, i) => [s, 0.35 + i * 0.25]) : men.filter((s) => !s.human && Math.random() < 0.55).map((s) => [s, rand(0.3, 1.5)]); this.fleet.on.down?.(this, by, cause, foe);
   }
   fall(dt) {

@@ -117,7 +117,7 @@ export class Match {
   /** `cause`: { id, zone }. Most people are only wounded; a head shot or a direct hit is final. */
   kill(s, by, cause = {}) {
     if (!s.alive) return; const final = s.revived || cause.zone === 'head' || cause.zone === 'back' || (cause.zone === 'blast' && s.hp < -90) || (!s.human && Math.random() < 0.35); s.state = 'down'; s.t = s.human ? BLEED : rand(9, BLEED); s.deaths++; s.helper = null; s.cause = cause; s.by = by; s.run = 0; if (s.ride) if (final && !s.human) s.ride.drop(s); else s.ride.out(s);
-    if (by && by.team !== s.team) { by.kills++; by.score += 100; if (by.human) { this.did?.(by, 'kill'); this.best?.(by, 'row', by.run = (by.run || 0) + 1); if (!by.ride && by.alive && cause.zone !== 'blast') this.best?.(by, 'far', Math.hypot(by.pos.x - s.pos.x, by.pos.z - s.pos.z)); if (this.flags.some((f) => f.owner === by.team && (f.men?.includes(by) || Math.hypot(f.x - s.pos.x, f.z - s.pos.z) < 40))) this.did?.(by, 'guard'); } }
+    if (by && by.team !== s.team) { by.kills++; by.score += 100; if (by.human) { this.did?.(by, 'kill', 1, cause); this.best?.(by, 'row', by.run = (by.run || 0) + 1); if (!by.ride && by.alive && cause.zone !== 'blast') this.best?.(by, 'far', Math.hypot(by.pos.x - s.pos.x, by.pos.z - s.pos.z)); if (this.flags.some((f) => f.owner === by.team && (f.men?.includes(by) || Math.hypot(f.x - s.pos.x, f.z - s.pos.z) < 40))) this.did?.(by, 'guard', 1, cause); } }
     if (s.harm) { for (const [h, t] of s.harm) if (h !== by && h.human && h.team !== s.team && this.now - t < 12) { this.did?.(h, 'assist'); h.score += 50; } s.harm = null; } this.on.kill?.(s, by, cause, final); if (final) this.pass(s);
   }
   /** Gone for this life. */

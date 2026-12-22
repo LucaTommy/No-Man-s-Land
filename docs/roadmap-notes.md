@@ -84,7 +84,7 @@ Open questions: guns for both eras, map sizes, contents, season, lighting, setti
 
 ### Dustline (modern map): inland airbase, hot, midday
 
-**Built 22 Dec** (`tools/make_dustline.py`). Canyons and the AC-130 came the same day. Still missing: the new modern guns. What makes each map its own: `unique-maps.md`.
+**Built 22 Dec** (`tools/make_dustline.py`). Canyons and the AC-130 came the same day. The four new guns (QBZ-192, AKB-15, Troy PAR, BA-50) are in as well (`LINE_GUNS` in `src/war/guns.js`). What makes each map its own: `unique-maps.md`.
 
 - **Setting:** dry inland plateau with an airbase, a radar hill and a highway. Hard overhead sun and haze; dry steppe with rock ridges, so it does not look like Amber Coast. No water.
 - **Size:** large, about 1.5 times Port Meridian, because aircraft need room.

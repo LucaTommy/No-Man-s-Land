@@ -19,6 +19,7 @@ export class Gun {
         if (/glass/i.test(o.name + o.material.name)) { o.material.transparent = true; o.castShadow = false; }
       }
     });
+    if (def.turned) this.parts[def.turned].node.scale.x = -1;      // its handle is on the left: over to the right hand
     this.group.updateMatrixWorld(true);
     for (const n in this.parts) new THREE.Box3().setFromObject(this.parts[n].node).getCenter(this.parts[n].center).sub(this.parts[n].pos);
     // Outline of everything behind the trigger plus the magazine, used to rest the gun against the body.

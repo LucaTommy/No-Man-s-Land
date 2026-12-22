@@ -124,7 +124,7 @@ Built (`src/honours.js`, the models in `src/medal.js`):
 1. XP, levels, ranks and the letter.
 2. Daily orders and medals. Done.
 3. Crates with the 80 items. **Done.** The list and the rules are in `src/crates.js`, how things are painted in `src/war/coat.js`. To add an item: one line at the end of its kind in `src/crates.js`, its name in the four languages, then open `tools/crates.html` through the source server and save the new sheet as `public/crates.webp`.
-4. Mastery and gold versions.
+4. Mastery and gold versions. **Done.** Steps, points and names are in `src/mastery.js`, the rings and the gold in `src/war/coat.js`, the arsenal page in `src/lobby/pages.js`. A new gun: one line in `GUNS` there, its name in the four languages, then open `tools/mastery.html` through the source server and save the new sheet as `public/mastery.webp`.
 
 ## Good to know
 
