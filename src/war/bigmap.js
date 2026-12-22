@@ -112,6 +112,7 @@ export class BigMap {
   show(on, input) { if (on === this.open) return; this.open = on; this.el.hidden = !on; this.hud.el.hud.classList.toggle('mapping', on); this.down = this.right = null; if (on) { this.keep = { x: input.x, y: input.y }; this.view.home(); input.fire = input.aim = false; } else if (this.keep) { input.x = this.keep.x; input.y = this.keep.y; input.fire = input.aim = false; } }
   /** Takes the pointer before your soldier sees it. */
   update(dt, input) {
+    if (input.pad) { input.arrow = null; input.glide(dt); input.dx = input.dy = 0; input.busy = true; }      // the arrow keys move the pointer here too
     const C = this.C, [w, h] = C.size(), side = w > 900 ? 250 : 0; C.wipe(); this.view.frame(C, this.war.picture, side, 64, w - side, h - 108, dt); this.hud.sheet.paint(C, this.war, { r: 4 + Math.min(3, this.view.z * 0.5), me: this.war.player.f.pos }); this.hud.sheet.rim(C, 70, 80, side);
     const u = C.u; this.btn = input.fire; this.rb = input.aim && !input.pad; const a = input.x / u, b = input.y / u, over = [...this.el.querySelectorAll('button')].find((o) => { if (o.hidden) return false; const r = o.getBoundingClientRect(); return input.x >= r.left && input.x <= r.right && input.y >= r.top && input.y <= r.bottom; }); for (const o of this.el.querySelectorAll('button')) o.classList.toggle('over', o === over); if (!over) this.view.zoom(C, a, b, input.zoom);
     const send = () => this.act.send(C.back(a, b), this.hit?.f), turns = input.held('ShiftLeft') || input.held('ShiftRight');

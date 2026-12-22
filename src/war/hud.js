@@ -17,6 +17,7 @@ const GEAR = { bandages: SIGN.medic, ammo: SIGN.support, flare: '<svg viewBox="0
 export const ORDERS = [['Take this flag', 'attack'], ['Hold this place', 'hold'], ['On me', 'follow'], ['Medic!', 'medic'], ['Ammunition!', 'ammo'], ...(MAP.powers ? [['Artillery here', 'strike']] : [])];
 import { Chart, Table, View, tell, INK, PAPER, OURS, THEIRS, SQUAD, ME } from './bigmap.js';
 import { unit } from '../fit.js';
+import { padRide } from '../pad.js';
 export const KEYS = [
   ['Moving', [['WASD', 'Walk'], ['Shift', 'Run'], ['C or Space', 'Crouch; hides you in wheat and corn'], ['Z', 'Lie down'], ['Run or Space', 'Over a low wall or fence'], ['B', 'Roll'], ['C while running', 'Slide']]],
   ['Fighting', [['Mouse', 'Aim and shoot, right button for the sights: hold it, or tap it and they stay up'], ['R', 'Reload'], ['1 2 3, Q', 'Change weapon'], ['V', 'Knife'], ['G', 'Hold to aim a throw, let go to throw'], ['F', 'Grenade or smoke'], ['H', 'What your class carries: bandages, ammunition or a flare'], ['3', 'Rockets against tanks and aircraft. Hold the homing launcher on one until it says locked']]],
@@ -30,7 +31,7 @@ export class WarHUD {
   constructor(match, icons, input) {
     this.m = match; this.icon = icons; this.el = {}; for (const k of 'hud cross hit blocked hurt marks score flags take feed radio team seats lay rack w bag ammo mag hp note use orders fallen killed banner sub msg pick countries squads land places classes deploy change board sides'.split(' ')) this.el[k] = $(`#${k}`); this.ticks = [...this.el.cross.querySelectorAll('i')]; this.v = V(); this.marks = new Map(); this.rows = []; this.lines = []; this.dirs = []; this.hitT = this.noteT = this.bannerT = 0; this.small = new Chart($('#map')); this.big = new Chart($('#chart')); this.t = 0; this.sheet = new Table(this); this.view = new View(); this.zoom = 1; this.k = 1.15;
     this.bars = [this.el.score, $('#land-score')].map((d) => { const k = [make('b', 'a'), make('i'), make('span', 'clock'), make('i'), make('b', 'z')]; d.replaceChildren(...k); return k; }); this.pips = match.flags.map((f) => { const s = make('span', '', `<b>${f.id}</b>`); this.el.flags.append(s); return s; });
-    addEventListener('pad', () => { this.note(input.pad ? 'Touchpad controls' : 'Mouse controls', input.pad ? 'Point near an enemy and hold still' : '', 3); }); addEventListener('amouse', () => this.note('You are using a mouse', 'Touchpad help is off', 5)); addEventListener('maybepad', () => this.note('Playing on a touchpad?', 'Press P for easy controls', 6));
+    addEventListener('pad', () => { this.note(input.pad ? 'Touchpad controls' : 'Mouse controls', input.pad ? 'Rest your finger near an enemy, or press Q' : '', 3); }); addEventListener('amouse', () => this.note('You are using a mouse', 'Touchpad help is off. P turns it on again', 5)); this.input = input;
     this.items = { frag: make('div', 'item', `<img alt="Grenade" src="${icons.items.frag}"><b></b>`), smoke: make('div', 'item', `<img alt="Smoke" src="${icons.items.smoke}"><b></b>`), gear: make('div', 'item', '<span></span><i></i>') }; this.items.gear.dataset.key = 'H'; this.el.bag.append(...Object.values(this.items));
     this.el.orders.replaceChildren(...ORDERS.map(([n], i) => make('span', '', `<kbd>${i + 1}</kbd>${n}`)));
   }
@@ -48,7 +49,7 @@ export class WarHUD {
     put('#kd-kills', d.kills); put('#kd-points', d.score); put('#kd-time', clock(d.time));
   }
   note(t, sub = '', time = 2) { this.el.note.textContent = t; const s = make('small'); s.textContent = sub; this.el.note.append(s); this.noteT = time; }
-  banner(t, sub = '', time = 3) { this.el.banner.textContent = t; this.el.sub.textContent = sub; this.bannerT = time; }
+  banner(t, sub = '', time = 3) { const v = this.input.pad && sub && this.me?.ride; if (v && t === v.K.name) sub = padRide(v) || sub; this.el.banner.textContent = t; this.el.sub.textContent = sub; this.bannerT = time; }
   hurt(dir, n) { const d = make('div', 'dir'); this.el.hurt.append(d); this.dirs.push({ d, a: Math.atan2(-dir.x, -dir.z), t: 0.9 }); if (this.dirs.length > 5) this.dirs.shift().d.remove(); d.style.setProperty('--s', clamp(0.6 + n / 30, 0.6, 1.4)); }
   hit(zone, dead) { this.hitT = 0.22; this.el.hit.className = dead ? 'floor' : zone === 'head' || zone === 'back' ? 'crit' : ''; }
   px(p, cam, w, h) { const v = this.v.copy(p).project(cam); if (v.z > 1) { const k = -3 / Math.max(1e-3, Math.abs(v.x), Math.abs(v.y)); v.x *= k; v.y *= k; }      // behind the camera everything comes out mirrored

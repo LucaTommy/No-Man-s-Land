@@ -53,7 +53,7 @@ export class Player {
 
   update(dt, input, W, H) {
     const f = this.f, w = this.world; const zoom = clamp(this.zoom + input.zoom, 0, 1); if (zoom !== this.zoom) { this.zoom = zoom; clearTimeout(this.save); this.save = setTimeout(() => localStorage.setItem('depot.scroll', zoom.toFixed(3)), 400); }
-    if (input.pad && !f.dead) { const r = input.held('KeyD') - input.held('KeyA'), u = input.held('KeyW') - input.held('KeyS'); this.camera.updateMatrixWorld(); this.guide.update(dt, input, this.camera, W, H, f.pos, w.foes(f).filter((e) => e.shown).map((e) => [e, e.chest]), (e) => w.solids.clear(f.head, e.chest, true), f.def.melee ? 10 : 45, r || u ? [r, u] : null, gripOf(f.def), this.holding || this.sticking || input.held('ShiftLeft') || !!f.action || !!f.swap); } this.padOn = input.pad; const shoot = input.fire || (input.pad && this.guide.shoot && !this.blockedAt);
+    if (input.pad && !f.dead) { const r = input.held('KeyD') - input.held('KeyA'), u = input.held('KeyW') - input.held('KeyS'); this.camera.updateMatrixWorld(); this.guide.update(dt, input, this.camera, W, H, { from: f.pos, list: w.foes(f).filter((e) => e.shown).map((e) => [e, e.chest]), clear: (e) => w.solids.clear(f.head, e.chest, true), reach: f.def.melee ? 10 : 45, ground: this.ground, walk: r || u ? [r, u] : null, run: !!(r || u) && input.held('ShiftLeft'), grip: gripOf(f.def), busy: this.holding || this.sticking || !!f.action || !!f.swap }); } this.padOn = input.pad; const shoot = input.fire || (input.pad && this.guide.shoot && !this.blockedAt);
     this.aim(input, W, H); const I = { mx: 0, mz: 0, slot: -1, at: this.cursor };
     if (!f.dead) {
       const r = (input.held('KeyD') || input.held('ArrowRight') ? 1 : 0) - (input.held('KeyA') || input.held('ArrowLeft') ? 1 : 0), u = (input.held('KeyW') || input.held('ArrowUp') ? 1 : 0) - (input.held('KeyS') || input.held('ArrowDown') ? 1 : 0), l = Math.hypot(r, u) || 1;
@@ -73,7 +73,7 @@ export class Player {
         w.showArc(w.arc(f.hands.target('toss', 'L').pos, to), T.r); I.at = V(to.x, GUN_Y, to.z);
         if (input.tap && input.button === 2) { this.holding = false; input.keys.delete('KeyG'); input.aim = input.latched = false; }                // right click cancels
         else if (!input.held('KeyG')) { const type = this.throwable; if (f.toss(type, (from) => w.throwItem(type, f, from, to))) { this.bag[type]--; this.throwAt = to; } this.holding = false; }
-      } else { w.showArc(null); I.fire = shoot || (input.tap && input.button === 0); I.pulled = (input.tap && input.button === 0) || (input.pad && shoot); if (I.sprint && (r || u)) { input.latched = false; if (input.pad) input.aim = false; } I.aim = input.sights || (input.pad && (shoot || this.guide.lock > 0.3) && !I.sprint && Math.hypot(this.cursor.x - f.pos.x, this.cursor.z - f.pos.z) > 8); }
+      } else { w.showArc(null); I.fire = shoot || (input.tap && input.button === 0); I.pulled = (input.tap && input.button === 0) || (input.pad && shoot); if (I.sprint && (r || u)) { input.latched = false; if (input.pad) input.aim = false; } I.aim = input.sights || (input.pad && (shoot || this.guide.raise) && !I.sprint && Math.hypot(this.cursor.x - f.pos.x, this.cursor.z - f.pos.z) > 8); }
       if (f.planting && f.action.t < 0.9) I.at = f.action.at.p.clone();
       if (f.throwing && this.throwAt && f.action.t < 0.5) I.at = V(this.throwAt.x, GUN_Y, this.throwAt.z);
       if (input.hit('KeyX') && !this.holding) f.plateUp();
@@ -91,7 +91,7 @@ export class Player {
     // Where the shot would really land, if something is in the way of the mouse.
     this.blockedAt = null;
     if (!f.dead && !this.holding) { if (f.def.melee) { this.updateCamera(dt, input); return; } const c = f.chest, m = f.muzzle(), d = this.cursor.clone().sub(m), l = d.length(); d.divideScalar(l || 1); const s = m.clone().sub(c), sl = s.length(), b = w.solids.ray(c.x, c.y, c.z, s.x / sl, s.y / sl, s.z / sl, sl), h = b || w.solids.ray(m.x, m.y, m.z, d.x, d.y, d.z, l - 0.3), rim = h || !terrain.pits.length ? -1 : terrain.ray(m.x, m.y, m.z, d.x, d.y, d.z, l - 0.3, false); if (rim > 0) this.blockedAt = m.clone().addScaledVector(d, rim); if (h && f.ads + f.calm < 99) this.blockedAt = b ? c.clone().addScaledVector(s.divideScalar(sl), b.distance) : m.addScaledVector(d, h.distance); }
-    this.updateCamera(dt, input);
+    this.updateCamera(dt, input); this.guide.draw(input.pad && !f.dead);
   }
 
   updateCamera(dt, input) {
