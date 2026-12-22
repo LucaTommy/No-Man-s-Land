@@ -32,6 +32,7 @@ export class Crew {
   choose(d) {
     const m = this.m, M = m.M, F = m.map.field, T = d.team, foe = 1 - T, mine = M.owned(T).length; let best = null, bs = -1e9;
     for (const f of M.flags) {
+      if (M.rules?.op?.cut(f, T)) continue;                  // no bridge yet
       const busy = m.fleet.list.filter((o) => o !== m && o.side === T && o.brain.goal === f).length, want = f.owner !== T ? 2.6 : f.near[foe] ? 2.3 : -1.5 + Math.max(0, mine - 3) * 0.8;
       const s = want - F.far(f.wide[this.kind], m.pos.x, m.pos.z) / (m.K.tank ? 130 : 220) - busy * 1.3 + (M.humans.some((h) => h.alive && flat(f, h.pos) < 150) ? 1.1 : 0) + rand(0.8) + (f === this.goal ? 0.7 : 0) + (M.rules?.worth(f, T) || 0); if (s > bs) { bs = s; best = f; }
     } if (best !== this.goal) { this.goal = best; this.there = 0; } this.age = 0;

@@ -11,7 +11,7 @@ import { checkedLevel, levelOf, total } from '../rank.js';
 // The computer where the war really happens. It plays everybody who joined through `Guest` (war/people.js) with the keys they send, and
 // tells each of them what is going on: a snapshot of the whole war twenty times a second, and everything that happens once, in order.
 
-export const TALK = 4;                                          // goes up when messages change: two different versions of the game cannot play together
+export const TALK = 5;                                          // goes up when messages change: two different versions of the game cannot play together
 export const HIGH = 60;                                         // how finely the height of a missile travels: up to 540 m
 export const RATE = 1 / 20, SHELLS = 40, GRAIN = 32000 / HX, STUNTS = ['', 'roll', 'slide', 'rise', 'drop', 'vault', 'revive'], ACTS = ['', 'reload', 'throw', 'melee'], STATES = ['gone', 'ready', 'wreck', 'fall'], LIFE = ['dead', 'down', 'alive'], CLS = ['assault', 'medic', 'support', 'scout'];
 export const SEATS = 8;                                         // people in one war, you included

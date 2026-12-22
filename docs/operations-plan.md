@@ -1,10 +1,36 @@
 # Operations
 
-Plan, 22 December 2026. Nothing of this is built yet. All numbers are first values, to be changed after playing.
+Plan, 22 December 2026, changed the same evening after your answer: yes to all four decisions, light supplies, no sheet of rules, good balance, and a map nobody has seen before.
+
+**What exists now:** steps 1 and 2, the machines and **One Day** on Old Town. The rest is still a plan.
+
+## One Day, as it is built
+
+One side attacks, the other defends. A day lasts at most 12 to 15 minutes.
+
+| Part | Length | What happens |
+|---|---|---|
+| **Dawn** | 1:30 | Defenders put up cover at white outlines. Attackers may already raid, but nothing is lost for good yet |
+| **The attack** | up to 10 min | Break two of the three machines, then take the town square |
+| **Dusk** | 1:15 | The attackers hold the square. If they lose it, the attack goes on |
+
+| Machine | What it does | How it breaks | How it comes back |
+|---|---|---|---|
+| **The bridge** | It is gone, so no tank of the attackers gets across | Build it from either end | Blow it up again |
+| **The guns** | Two howitzers fire where the attackers stand together | A charge at each one, or shells from a tank | Repair one |
+| **The radio** | Calls tanks for the defenders and aims the guns | Cut the cable, or blow up the generator | Mend what is broken |
+
+**One rule for all of them:** break it, then keep them from repairing it for 40 seconds. After that it is gone for good.
+
+The attackers have 215 soldiers, and 45 more for every machine they finish. Whoever is revived does not count as lost. The defenders win when the time or the soldiers run out.
+
+**How it explains itself:** the card shows one job, the one that matters where you are. Each machine has a sign with what you can do there. The first time you come close, you hear in one sentence what it is for. Lights run along the cable from the generator to the radio, and stop when it is cut.
+
+**Bot games, 70 whole days:** the attackers win 47 of 100. A day takes 11 and a half minutes on average, the shortest took almost 5. The bridge fell in 69 of the 70 days, the guns in 57, the radio in 43.
 
 ## The idea in short
 
-One side attacks, the other defends, across one long map with three sectors. That was the old idea, and it stays.
+One side attacks, the other defends, over three days. That was the old idea, and it stays.
 
 **What I would change:** you do not win a sector by standing at a flag. You win it by **making the enemy's defence stop working**. A gate has no power because you blew up the generator. A gun is silent because nobody could bring it shells. A tank gets across the river because your squad built the bridge.
 
@@ -17,7 +43,7 @@ An operation is **three days**. Each day is one sector. Between the days it is n
 | Part | Length | What happens |
 |---|---|---|
 | **Night: the plan** | 45 s | The big map. Each side votes for one of three plans |
-| **Dawn: get ready** | 2:30 | Defenders build. Attackers scout, bring supplies forward and raid |
+| **Dawn: get ready** | 2:30 | Defenders build. Attackers scout and raid |
 | **Day: the assault** | up to 9 min | Break two of the three locks, then take the heart of the sector |
 | **Dusk: hold it** | 90 s | The defenders get one counterattack. If the attackers still stand, the day is won |
 
@@ -49,18 +75,19 @@ Every lock is a small machine with parts, so there is always more than one way:
 - Why fixed: it cannot block the road, bots understand it, it is easy to send over the network, and nobody can spoil the game for others.
 - **What there is to build:** trench wall, sandbag nest with a machine gun, anti-tank gun, wire, tank traps, searchlight, field hospital, repair place, forward camp (your side can spawn there), bridge section, generator.
 - Everything can be damaged, destroyed and built again.
-- There are about twice as many places as the defenders have supplies for. **Deciding what not to build** is the interesting part.
+- There are more places than the defenders can finish before the attack. **Deciding where to build first** is the interesting part.
 
-## Supplies, without money
+## Supplies, without a shopping list
 
-You said no currency in a round, and that stays: nobody earns, owns or spends anything.
+Nobody earns, owns or spends anything, and nobody walks around collecting materials. **Building costs nothing but the time you stand there.**
 
-Supplies are **real crates that lie around**. They stand in stacks you can count. Building and returning tanks use them up. New ones have to be brought.
+A crate only appears where it is the fight itself, and there is only one kind:
 
-- They come by **truck, helicopter, landing craft or train**, depending on the map, and bots drive too.
-- One person can carry one crate on foot. It is slow, but always possible.
-- A truck can be ambushed, captured and driven home.
-- An empty depot means: no new tanks, no repairs, no building. Soldiers always come back, so nobody sits and waits.
+- **At most one machine on each day needs crates**, for example a battery that needs shells. A truck brings them on a road everybody can see. Stop the truck, and the battery is silent.
+- Bots drive the truck. You can drive it, guard it or attack it, but nothing waits for you.
+- No counters, no stores, no list on the screen.
+
+If this is not fun when we try it, it goes, and nothing else depends on it.
 
 ## Reserves and the second attempt
 
@@ -101,26 +128,34 @@ The classes stay as they are. They only get more to do.
 |---|---|
 | **Assault** | Plants charges twice as fast, takes captured guns into use |
 | **Medic** | Runs the field hospital, gives soldiers back to the reserve |
-| **Support** | Carries two crates, builds faster, repairs vehicle parts |
+| **Support** | Builds and repairs faster |
 | **Scout** | Draws positions on the map, finds mines, cuts cables quietly |
 
-Your **squad gets one clear job at a time** on the card under the clock: "Build the second bridge section", "Bring shells to the battery". You can always do something else. Doing the job brings experience, as today.
+Your **squad gets one clear job at a time** on the card under the clock: "Build the second bridge section", "Stop the truck to the battery". You can always do something else. Doing the job brings experience, as today.
 
 **Vehicles:** the damage we have just built matters here. A tank without a track in front of the gate is a problem for both sides: repair it there under fire, tow it out, or use it as cover.
 
-## The first operation: Iron Gate
+## The first operation: The Drowned Town
 
-A modern map, because most of what it needs is in the game already, and the **T-62** was kept for this. A dry valley with a river and a dam at its end.
+Years ago a dam was closed and the valley behind it filled up. A whole town lies on the bottom of the lake. Only the tip of the church, a few roofs and the top of a crane stick out of the water.
 
-| Day | Sector | Three locks | The heart |
+**You win the ground you fight on.** The first day is fought on the lake. Whoever wins it opens the dam, and overnight the lake runs out. On the second day you stand in the same place, but now it is a town, and yesterday you were floating above its roofs.
+
+| Day | The battlefield | Three locks | The heart |
 |---|---|---|---|
-| **1** | **The Border:** hills, bunkers, a wall across the road | Minefield · gate · radar | The command bunker on the pass |
-| **2** | **The River:** a town on both banks, a railway | River · battery · railway | The station |
-| **3** | **The Dam:** a fortress in the rock | Power station · rail tunnel · the lift to the top | The control room |
+| **1. The Lake** | Water, boats, roofs as little islands, wooden piers, the shore road | Two sluice gates · the ferry chain · the searchlight tower | The sluice house |
+| **2. The Bottom** | The same place without water: streets full of mud and weed, stranded boats, the church, the wreck of a plane. The **T-62** drives where the boats were | Minefield · battery · radar | The church |
+| **3. The Wall** | At the foot of the dam, through the turbine hall inside it, and up to the top | Power station · steel gate · the lift | The control room |
 
-**The end of day 3:** whoever holds the control room can open the dam. The river from day 2 floods, and everybody sees it from the top of the wall.
+**The end:** whoever holds the control room decides about the water. If the defenders keep it, they close the dam and the lake comes back while everybody runs for the high roofs. If the attackers take it, the valley stays dry, and the town has its streets again.
 
-**Size:** 2048 x 1024 m. That is about 18% more ground than Dustline, our biggest map now. Only the current sector is alive: soldiers, building places and flags in the other two are switched off. So 64 people fight in about 600 m, not in 2 km.
+Why I chose this one:
+
+- I don't know another game where the first day's victory uncovers the second day's battlefield.
+- What you do yesterday is what you see today: the boat you sank on day 1 lies in the street on day 2, and you can take cover behind it.
+- It needs less ground than three separate sectors, because days 1 and 2 share the same place.
+
+**What is difficult:** today the water in the game has one fixed height everywhere. Changing it overnight is the first thing I try, on a small piece of ground, before the map is made. The rising water at the end comes last. If it runs badly on the laptop, the lake rises between two pictures instead.
 
 A second operation in 1944 (landing, bridge, city) comes later and uses the same machines.
 
@@ -128,7 +163,7 @@ A second operation in 1944 (landing, bridge, city) comes later and uses the same
 
 This decides whether the mode works, because most of the 64 are bots.
 
-- Each side has a simple "staff" that gives every squad a job: attack a lock, guard, build, bring supplies, scout.
+- Each side has a simple "staff" that gives every squad a job: attack a lock, guard, build, scout.
 - **Bots can do every step without a person.** A person does it faster and smarter.
 - Bots follow the same rules: they do not know where mines are, and they do not know the enemy's plan until somebody has seen it.
 - Steve gets no bonus and no handicap here either.
@@ -137,7 +172,7 @@ This decides whether the mode works, because most of the 64 are bots.
 
 ## Online
 
-Works like the other modes: the host decides, and friends get the state. Locks, building places and crates are short lists of numbers. A room of eight friends fits: they share a side, or split up. Somebody who joins in the middle gets the whole state at once, as today.
+Works like the other modes: the host decides, and friends get the state. Locks and building places are short lists of numbers. A room of eight friends fits: they share a side, or split up. Somebody who joins in the middle gets the whole state at once, as today.
 
 ## How we know it is good
 
@@ -153,42 +188,40 @@ Seven rules. If a part breaks one, the part goes, not the rule.
 
 ## Building order
 
-Each step can be played by itself. After step 2 you decide whether the idea is fun, **before** the big map is made.
-
-| # | Step | Size |
+| # | Step | State |
 |---|---|---|
-| 1 | **The machines:** things with parts, power and cables, that can be broken and repaired. Building with the shovel. On a small test map | medium |
-| 2 | **One Day on Old Town:** river, battery and gate, with dawn, assault and dusk. First bots. **Then we play and decide** | large |
-| 3 | **Supplies:** crates, depots, trucks that drive, hospital, reserves | medium |
-| 4 | **Plans and night:** the vote, scouting, the second attempt | medium |
-| 5 | **Iron Gate, day 1**, with T-62, minefield and radar | large |
-| 6 | **Iron Gate, days 2 and 3**, the railway, the dam and the flood | large |
-| 7 | **Everything around it:** lobby card, medals, orders of the day, dialogues, letter, languages | medium |
+| 1 | **The machines:** parts, power and a cable, broken and repaired by hand. Building cover | done |
+| 2 | **One Day on Old Town**, with bots that do every job, online too. **Now you play it and decide** | done |
+| 3 | **Water that changes its height**, tried on a small piece of ground | next |
+| 4 | **The Drowned Town, day 1 and 2** | large |
+| 5 | **Night between the days:** the vote for a plan, scouting, the second attempt | medium |
+| 6 | **Day 3**, the wall and the water at the end | large |
+| 7 | **Everything around it:** medals, dialogues, the letter for three days | medium |
 | 8 | **Balance** with many bot games, then with friends | medium |
 | 9 | The 1944 operation | large |
 
 ## What I would need from you
 
-**Models: nothing for steps 1 to 4.** The files of the game already have trucks, a generator, a spotlight, tents, bunkers, gates, towers, supply crates, wire, tank traps, bridge, rails and the T-62. The trucks were made to stand still, so their wheels have to be separated first. I do that.
+**Most of all: play One Day once as attacker and once as defender**, and tell me where you did not know what to do.
 
-For Iron Gate it would be nice to have a dam wall, a big steel door and a ground radar. I look for them in your asset folder first.
+**Models:** the two guns, the radio, the generator and the unfinished bridge are made by the game itself. For The Drowned Town a ground radar and a big steel gate would help. Your asset folder has ships, vehicles and weapons, but I found none of these two in a style that fits. The dam wall I build myself.
 
-**Sounds**, later and step by step in `sounds/NEW_SOUNDS.md`: generator running and dying, gate motor, shovel, hammering, bridge section locking in, mine click, siren, water breaking through.
+**Sounds:** the list is in `sounds/NEW_SOUNDS.md`. Until they are here, sounds you already made are used.
 
 ## What can go wrong
 
 | Risk | What we do |
 |---|---|
 | **Too complicated** | Two locks of three, one job on the card, visible cables. Step 2 is the test |
-| **Bots do nothing useful** | Bot games by the hundred before you play. A lock that bots cannot handle does not go in |
+| **Bots do nothing useful** | Many bot games before you play. A lock that bots cannot handle does not go in |
 | **Too long** | One Day is always there. You can leave and still get your experience for what you did |
-| **The laptop** | Only one sector is alive. Same number of soldiers and vehicles as today |
+| **The laptop** | Same number of soldiers and vehicles as today, and only the ground of the current day is alive |
 | **Getting ready is boring** | The attackers can raid from the first second. If it is still dull, it becomes shorter |
-| **It gets too big and is never finished** | Every step is playable, and after step 2 we can still stop with a good new mode for the maps we have |
+| **It gets too big and is never finished** | Every step is playable. One Day already is a mode of its own |
 
-## Four decisions for you
+## Decided on 22 December
 
-1. **The concept:** machines and locks instead of flags? I recommend yes. It is what makes this mode different from the six we have.
-2. **Supplies as real crates:** is that fine with "no currency"? I recommend yes. If you would rather not have it, step 3 becomes small and only trucks for repairs stay.
-3. **Length:** three days in about 30 minutes, plus the short One Day? I recommend both.
-4. **First map:** modern Iron Gate with the T-62, and 1944 second? I recommend that order.
+1. Machines instead of flags: **yes**.
+2. Supplies as real crates: **yes, but light**. No shopping list.
+3. Three days in about 30 minutes, and the short One Day: **yes, both**.
+4. A modern map with the T-62 first, 1944 second: **yes**, and it has to be something nobody has seen before.

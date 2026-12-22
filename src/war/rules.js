@@ -5,6 +5,7 @@ import { MAP } from './maps/index.js';
 import { MOODS } from '../mood.js';
 import { RACKS } from './arms.js';
 import { Stage, act, brief, goal } from './goals.js';
+import { Operation } from './operation.js';
 
 // What makes a round on one map different from a round on another: which places can be taken right now, who gets points for what, what the
 // bots want, and one big event. MAP.rule names it: front (Old Town), sabotage (Amber Coast), zones (Port Meridian), landing (Cape Anvil).
@@ -23,7 +24,7 @@ const OPEN = {
 };
 
 export class Rules {
-  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky, scene, ground }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } this.stage = new Stage(scene, this, ground); }
+  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky, scene, ground }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } this.stage = new Stage(scene, this, ground); if (this.kind === 'operation') this.op = new Operation(this, scene); }
   fresh() { return { k: this.kind, order: [], open: [], dead: {}, plant: {}, fuse: {}, defuse: {}, next: null, zoneT: 0, att: 0, half: 1, stage: 0, tickets: 0, got: [0, 0], start: null, startT: 0, sky: null, skyT: 0, late: false, shore: null, bridges: {}, jobs: {}, murk: 1 }; }
   tell(t, a, b, s = 3.5) { for (const p of this.people()) if (t === null || p.s?.team === t) p.hud.banner(a, b, s); }
 
@@ -35,7 +36,8 @@ export class Rules {
     else if (this.kind === 'sabotage') { for (const id of ['A', 'B', odd ? 'C' : 'F']) own(id, 0); for (const id of ['D', 'E', odd ? 'F' : 'C']) own(id, 1); S.mine = Object.fromEntries(M.flags.map((f) => [f.id, f.owner])); this.wave = [rand(90, 130), rand(90, 130)]; }
     else if (this.kind === 'zones') { own('A', 0); own('B', 0); own('E', 1); own('F', 1); S.open = ['C', 'D']; S.zoneT = ZONE; S.next = this.pair(S.open); }
     else if (this.kind === 'landing') { S.half = half ? 2 : 1; S.att = half ? 1 - S0.att : odd ? 0 : 1; S.got = half ? S0.got : [0, 0]; S.tickets = TICKETS; for (const f of M.flags) own(f.id, 1 - S.att); own('F', S.att); M.time = HALF; if (half) M.points = [...S.got]; }
-    this.when = rand(0.3, 0.6); if (!half) { const L = Object.keys(OPEN).filter((k) => k !== this.last && !(k === 'grounded' && !this.fleet.list.some((v) => v.K.air))); S.start = this.last = pick(L); S.startT = EARLY; } this.full = M.time; this.dull = false; for (const q of M.squads.flat()) q.goal = q.via = null; this.gates(); if (this.kind === 'landing') this.beach();
+    else if (this.op) this.op.start();
+    this.when = rand(0.3, 0.6); if (!half && !this.op) { const L = Object.keys(OPEN).filter((k) => k !== this.last && !(k === 'grounded' && !this.fleet.list.some((v) => v.K.air))); S.start = this.last = pick(L); S.startT = EARLY; } this.full = M.time; this.dull = false; for (const q of M.squads.flat()) q.goal = q.via = null; this.gates(); if (this.kind === 'landing') this.beach();
   }
   /** Two places to fight over: one close to each side, or two in the middle, and never the same twice running. */
   pair(now) { const L = [['C', 'D'], ['B', 'F'], ['A', 'E'], ['C', 'E'], ['D', 'B'], ['A', 'F']].filter((p) => !p.some((id) => now.includes(id))); return pick(L.length ? L : [['A', 'E']]); }
@@ -43,7 +45,7 @@ export class Rules {
   /** Said to somebody the first time they are on the field in a round. */
   words(p) {
     const S = this.S, A = S.start && OPEN[S.start], we = p.s.team === S.att, say = (a, b, t) => p.hud.banner(a, b, t);
-    if (this.kind === 'front') say('The front line', 'Only the two places at the front can be taken. Push them back one by one', 7);
+    if (this.op) this.op.words(p); else if (this.kind === 'front') say('The front line', 'Only the two places at the front can be taken. Push them back one by one', 7);
     else if (this.kind === 'sabotage') say('Sabotage', 'Blow up their three places before they blow up yours. Stand at one to plant a charge, stand at yours to defuse it', 8);
     else if (this.kind === 'zones') say('Hot zones', 'Only two places count at a time, and they move every three minutes', 7);
     else if (this.kind === 'landing') say(we ? 'You attack' : 'You defend', we ? `Take the beach, then the village and the battery, then the fort. ${S.tickets} soldiers, no more` : 'Hold them until the clock runs out or they have nobody left', 7);
@@ -54,18 +56,19 @@ export class Rules {
   /** Cannot be taken right now. */
   shut(f) { return !!f.shut; }
   gates() {
+    if (this.op) { this.op.gates(); return; }
     const S = this.S, M = this.match; let on = null; if (this.kind === 'front') { const L = S.order.map((id) => this.by[id]); on = [L.find((f) => f.owner !== 0), [...L].reverse().find((f) => f.owner !== 1)].filter(Boolean).map((f) => f.id); if (M.over) on = []; S.open = on; }
     else if (this.kind === 'landing') on = S.open = this.steps()[S.stage] || []; else if (this.kind === 'zones') on = S.open; else if (this.kind === 'sabotage') on = M.flags.filter((f) => !S.dead[f.id]).map((f) => f.id);
     for (const f of M.flags) { f.shut = !!on && !on.includes(f.id); f.ruin = !!S.dead[f.id]; f.lit = S.fuse[f.id] > 0; }
   }
   /** How much more a squad of bots wants to go there than it would anyway. */
   worth(f, T) {
-    if (f.shut) return NO; const S = this.S; if (this.kind === 'plain') return 0; if (this.kind !== 'sabotage') return this.kind === 'landing' && T !== S.att && f.owner === T ? 4 : f.owner === T ? 2.2 : 1.6;
+    if (this.op) return this.op.worth(f, T); if (f.shut) return NO; const S = this.S; if (this.kind === 'plain') return 0; if (this.kind !== 'sabotage') return this.kind === 'landing' && T !== S.att && f.owner === T ? 4 : f.owner === T ? 2.2 : 1.6;
     if (f.owner === T) return S.fuse[f.id] > 0 ? 7 : S.plant[f.id] > 0.1 ? 4 : 1; return S.fuse[f.id] > 0 ? 1.5 : 1;
   }
   /** Aircraft stay away: the opening, or the storm. */
   get grounded() { return (this.S.start === 'grounded' && this.S.startT > 0) || (this.kind === 'sabotage' && this.S.skyT > 0); }
-  swift(v) { return this.S.start === 'steel' && this.S.startT > 0 && !v.K.air && !v.K.boat ? 2 : 1; }
+  swift(v) { return this.op ? this.op.swift(v) : this.S.start === 'steel' && this.S.startT > 0 && !v.K.air && !v.K.boat ? 2 : 1; }
   hurry() { return this.S.start === 'rush' && this.S.startT > 0 ? 0.55 : 1; }
   /** More places to start from: a helicopter over the fight. */
   drops(s) {
@@ -76,17 +79,17 @@ export class Rules {
   jump(s, f) { const C = this.fleet.chutes?.find((c) => !c.up); this.rest.set(s.squad, this.match.now - (s.human ? 0 : DROP - 8)); if (!C) return false; const a = rand(6.28), d = rand(6, 22), x = clamp(f.x + Math.cos(a) * d, 20 - HX, HX - 20), z = clamp(f.z + Math.sin(a) * d, 20 - HZ, HZ - 20); if (s.f && !s.human) this.match.on.free?.(s); C.open(s, { pos: V(x, Math.max(terrain.at(x, z), 0) + rand(62, 74), z), vel: V(), yaw: rand(6.28) }); this.fleet.on.ride?.(s, C, true); return true; }
   /** What to do at a place, and the card and the three steps that say it in words: see goals.js. */
   act(f, T) { return act(this, f, T); }
-  goal(T) { return goal(this, T); }
+  goal(T, me) { return this.op ? this.op.goal(T, me) : goal(this, T); }
   brief(T) { return brief(this, T); }
   /** What else there is to know, under the card. */
   line(T, q) {
-    const S = this.S, out = []; if (S.skyT > 0 && EVENT) out.push(`${EVENT[2]}, ${clock(S.skyT)}`);
+    if (this.op) return this.op.line(T); const S = this.S, out = []; if (S.skyT > 0 && EVENT) out.push(`${EVENT[2]}, ${clock(S.skyT)}`);
     if (this.kind === 'sabotage') { const n = (t) => Object.keys(S.dead).filter((id) => S.mine?.[id] === t).length; out.push(`Destroyed: ${n(1 - T)} of 3 of theirs, ${n(T)} of 3 of ours`); }
     if (S.late) out.push('Everything counts double'); const J = S.jobs[q]; if (J) out.push(`Squad job: ${J}`); return out;
   }
   /** The bar while you stand at a place, where it is not simply being taken. */
   panel(f, T) {
-    const S = this.S; if (f.ruin) return { t: `${f.name} is destroyed`, n: '', k: 1, c: 'var(--red)' }; if (f.shut) return { t: f.name, n: this.kind === 'front' ? 'Behind the front, nobody can take it now' : 'Does not count right now', k: 1, c: f.owner === T ? 'var(--blue)' : 'var(--red)' }; if (this.kind !== 'sabotage') return null;
+    if (this.op) return this.op.panel(f, T); const S = this.S; if (f.ruin) return { t: `${f.name} is destroyed`, n: '', k: 1, c: 'var(--red)' }; if (f.shut) return { t: f.name, n: this.kind === 'front' ? 'Behind the front, nobody can take it now' : 'Does not count right now', k: 1, c: f.owner === T ? 'var(--blue)' : 'var(--red)' }; if (this.kind !== 'sabotage') return null;
     const ours = f.owner === T, n = `${f.near[T]} of ours, ${f.near[1 - T]} of theirs`, t = S.fuse[f.id] || 0; if (t > 0) return ours ? { t: `Defusing, ${Math.ceil(t)} seconds left`, n, k: S.defuse[f.id] || 0, c: 'var(--blue)' } : { t: `It blows up in ${Math.ceil(t)}`, n: 'Keep them away from it', k: 1 - t / FUSE, c: 'var(--red)' };
     return ours && !(S.plant[f.id] > 0) ? null : { t: ours ? 'They are planting a charge' : 'Planting a charge', n, k: S.plant[f.id] || 0, c: ours ? 'var(--red)' : 'var(--blue)' };
   }
@@ -94,7 +97,7 @@ export class Rules {
   // --- the clock and the points -------------------------------------------------------------------------------------------------------
   /** In place of the ordinary way to win. Says whether it took care of it. */
   judge(dt) {
-    const M = this.match, S = this.S; if (this.kind === 'plain' || this.kind === 'front') { this.end(); return false; }
+    if (this.op) return this.op.judge(dt); const M = this.match, S = this.S; if (this.kind === 'plain' || this.kind === 'front') { this.end(); return false; }
     if (this.kind === 'zones') { this.end(); const k = 0.84 * (S.late ? 2 : 1); for (const id of S.open) { const f = this.by[id]; if (f.owner >= 0) M.points[f.owner] += dt * k; } if (M.time <= 0) { const [a, b] = M.points; M.finish(Math.abs(a - b) < 1 ? -1 : a > b ? 0 : 1, 'time'); } return true; }
     if (this.kind === 'sabotage') { const n = [0, 1].map((t) => Object.keys(S.dead).filter((id) => S.mine[id] === 1 - t).length); M.points = n.map((k) => k * 100); for (const t of [0, 1]) if (n[t] >= 3) { M.finish(t, 'sabotage'); return true; } if (M.time <= 0 && !Object.values(S.fuse).some((t) => t > 0)) M.finish(n[0] === n[1] ? -1 : n[0] > n[1] ? 0 : 1, 'time'); M.time = Math.max(0, M.time); return true; }
     const A = S.att, L = this.steps(), done = S.stage >= L.length, now = L.slice(0, S.stage).flat().length + (L[S.stage] || []).filter((id) => this.by[id].owner === A).length; S.got[A] = now * 100 + (done ? 100 + S.tickets : 0); M.points = [...S.got];
@@ -107,12 +110,12 @@ export class Rules {
   end() { const M = this.match, S = this.S, [a, b] = M.points; if (S.late || M.time > 120 || M.time <= 0 || this.dull) return; if (Math.abs(a - b) > Math.max(a, b) * 0.25) { this.dull = true; return; } S.late = true; this.tell(null, 'The last two minutes', 'Everything counts double', 5); for (const p of this.people()) p.audio.play('whistle'); }
   get late() { return this.S.late ? 2 : 1; }
   /** Somebody is gone for this life: the attackers have only so many. */
-  passed(s) { const S = this.S; if (this.kind === 'landing' && s.team === S.att && S.tickets > 0 && --S.tickets % 50 === 0 && S.tickets) this.tell(S.att, `${S.tickets} soldiers left`, '', 2.4); }
+  passed(s) { if (this.op) { this.op.passed(s); return; } const S = this.S; if (this.kind === 'landing' && s.team === S.att && S.tickets > 0 && --S.tickets % 50 === 0 && S.tickets) this.tell(S.att, `${S.tickets} soldiers left`, '', 2.4); }
   /** May this soldier come back? */
-  back(s) { return !(this.kind === 'landing' && s.team === this.S.att && this.S.tickets <= 0); }
+  back(s) { return this.op ? this.op.back(s) : !(this.kind === 'landing' && s.team === this.S.att && this.S.tickets <= 0); }
   /** After the match has moved the flags: keeps shut places as they are, moves charges along. True: this place is dealt with. */
   hold(f, dt) {
-    const S = this.S, M = this.match, id = f.id; if (this.kind === 'plain') return false; if (f.shut) { f.pull = 0; f.hold = f.owner < 0 ? 0 : f.owner ? 1 : -1; return true; } if (this.kind !== 'sabotage') return false;
+    if (this.op) return this.op.hold(f); const S = this.S, M = this.match, id = f.id; if (this.kind === 'plain') return false; if (f.shut) { f.pull = 0; f.hold = f.owner < 0 ? 0 : f.owner ? 1 : -1; return true; } if (this.kind !== 'sabotage') return false;
     f.pull = 0; f.hold = f.owner ? 1 : -1; const T = f.owner, d = f.near[1 - T] - f.near[T], k = Math.min(4, Math.abs(d)) ** 0.6 * dt * (M.time < 120 ? 1.6 : 1);
     if (S.fuse[id] > 0) {
       const was = Math.ceil(S.fuse[id]); S.fuse[id] -= dt; if (d < 0) S.defuse[id] = (S.defuse[id] || 0) + k / DEFUSE; else S.defuse[id] = Math.max(0, (S.defuse[id] || 0) - dt / 6); if (Math.ceil(S.fuse[id]) !== was) this.audio.play('charge_beep', { at: V(f.px, f.y + 1, f.pz) });
@@ -129,7 +132,7 @@ export class Rules {
   // --- time goes by --------------------------------------------------------------------------------------------------------------------
   update(dt) {
     this.show(dt); this.stage.update(dt); if (this.guest()) return; const M = this.match, S = this.S; if (M.over || !M.round) return; for (const p of this.people()) if (p.s?.alive && p.met !== M.round) { p.met = M.round; this.fx.after(1.8, () => { if (this.S === S && p.s?.alive) this.words(p); }); }
-    if (S.startT > 0) S.startT -= dt; this.gates();
+    if (S.startT > 0) S.startT -= dt; this.gates(); if (this.op) { this.op.update(dt); this.shells(dt); return; }
     // The big event, once, somewhere in the middle.
     if (EVENT && S.skyT <= 0 && this.when > 0 && 1 - M.time / this.full > this.when) { this.when = 0; S.sky = EVENT[0]; S.skyT = EVENT[1]; this.tell(null, EVENT[2], EVENT[3], 5); } if (S.skyT > 0 && (S.skyT -= dt) <= 0) { S.sky = null; S.skyT = 0; this.tell(null, `${EVENT[2]} over`, '', 2.6); } S.murk = S.skyT > 0 ? (this.kind === 'zones' ? 0.68 : 0.5) : 1;
     if (this.kind === 'front') this.creep(dt); if (this.kind === 'zones') this.move(dt); if (this.kind === 'landing') this.climb(); if (this.kind === 'zones' || this.kind === 'sabotage') this.airborne(dt); this.shells(dt); this.rebuild(dt);
@@ -165,15 +168,15 @@ export class Rules {
 
   // --- bridges: blown up by big explosions, built again by whoever stands there ---------------------------------------------------------------
   blast(p, o) {
-    if (this.guest() || this.kind !== 'front' || !(o.dmg >= 100)) return; for (const b of this.map.bridges) { const k = `${Math.round(b.x)}`; if (this.S.bridges[k] || flat(b, p) > b.l * 0.8 + 2) continue; const n = (this.hurtB.get(k) || 0) + Math.min(o.dmg, 320); this.hurtB.set(k, n); if (n < DAMAGE) continue; this.hurtB.set(k, 0); this.S.bridges[k] = 0.001; { const w = o.by && (o.by.s || (o.by.match ? o.by : null)); if (w) this.match.did?.(w, 'bridge'); } this.span(b, false); for (const q of this.people()) if (q.s && flat(q.s.pos, b) < 220) q.hud.banner('The bridge is gone', 'Stand beside it to build it again, support is quickest. Or go through the water', 4.5); return; }
+    if (this.op) { this.op.blast(p, o); return; } if (this.guest() || this.kind !== 'front' || !(o.dmg >= 100)) return; for (const b of this.map.bridges) { const k = `${Math.round(b.x)}`; if (this.S.bridges[k] || flat(b, p) > b.l * 0.8 + 2) continue; const n = (this.hurtB.get(k) || 0) + Math.min(o.dmg, 320); this.hurtB.set(k, n); if (n < DAMAGE) continue; this.hurtB.set(k, 0); this.S.bridges[k] = 0.001; { const w = o.by && (o.by.s || (o.by.match ? o.by : null)); if (w) this.match.did?.(w, 'bridge'); } this.span(b, false); for (const q of this.people()) if (q.s && flat(q.s.pos, b) < 220) q.hud.banner('The bridge is gone', 'Stand beside it to build it again, support is quickest. Or go through the water', 4.5); return; }
   }
   rebuild(dt) {
     const S = this.S; for (const b of this.map.bridges || []) { const k = `${Math.round(b.x)}`; if (!S.bridges[k]) continue; let n = 0; for (const s of this.match.all) if (s.alive && !s.ride && flat(s.pos, b) < b.l + 9) n += s.cls === 'support' ? 1 : 0.35; if (n) { S.bridges[k] = Math.min(1, S.bridges[k] + (Math.min(3, n) * dt) / WORK); if (Math.random() < dt * 1.5) this.audio.play('impact_wood', { at: V(b.x, b.y, b.z) }); } if (S.bridges[k] >= 1) { delete S.bridges[k]; this.span(b, true); for (const q of this.people()) if (q.s && flat(q.s.pos, b) < 120) q.hud.note('The bridge stands again', '', 2.4); } }
   }
   /** Puts the deck up or takes it away: the ground under your feet, the walls and what you see. */
-  span(b, up) {
+  span(b, up, quiet = false) {
     if (!!b.down === !up) return; const L = this.map.land; if (!b.mesh) return; b.down = !up; b.mesh.visible = up; for (const o of b.walls || []) o.on = up;
-    if (!up) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); b.was = []; L.each(b.x, b.z, b.l + 7, (i, x, z) => { const u = Math.abs((x - b.x) * c - (z - b.z) * s), v = Math.abs((x - b.x) * s + (z - b.z) * c); if (v > b.w + 1 || u > b.l + 2) return; const k = clamp((b.l + 2 - u) / 5, 0, 1), to = L.h[i] + (WATER - 0.75 - L.h[i]) * k * k * (3 - 2 * k); b.was.push([i, L.h[i]]); if (to < L.h[i]) L.h[i] = to; }); const p = V(b.x, b.y, b.z); this.world.plume?.(p); this.audio.play('tower_collapse', { at: p, vol: 0.7 }); for (let i = 0; i < 40; i++) this.fx.P.add({ p: V(b.x + rand(-b.l, b.l) * c, b.y + rand(0, 1), b.z - rand(-b.l, b.l) * s), v: V(rand(-4, 4), rand(4, 11), rand(-4, 4)), life: rand(1, 2.4), size: [0.4, rand(0.6, 1.6)], col: [0.3, 0.27, 0.23], alpha: 0.7, spr: 5 + ((Math.random() * 3) | 0), drag: 0.9, g: 10 }); }
+    if (!up) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); b.was = []; L.each(b.x, b.z, b.l + 7, (i, x, z) => { const u = Math.abs((x - b.x) * c - (z - b.z) * s), v = Math.abs((x - b.x) * s + (z - b.z) * c); if (v > b.w + 1 || u > b.l + 2) return; const k = clamp((b.l + 2 - u) / 5, 0, 1), to = L.h[i] + (WATER - 0.75 - L.h[i]) * k * k * (3 - 2 * k); b.was.push([i, L.h[i]]); if (to < L.h[i]) L.h[i] = to; }); if (quiet) return; const p = V(b.x, b.y, b.z); this.world.plume?.(p); this.audio.play('tower_collapse', { at: p, vol: 0.7 }); for (let i = 0; i < 40; i++) this.fx.P.add({ p: V(b.x + rand(-b.l, b.l) * c, b.y + rand(0, 1), b.z - rand(-b.l, b.l) * s), v: V(rand(-4, 4), rand(4, 11), rand(-4, 4)), life: rand(1, 2.4), size: [0.4, rand(0.6, 1.6)], col: [0.3, 0.27, 0.23], alpha: 0.7, spr: 5 + ((Math.random() * 3) | 0), drag: 0.9, g: 10 }); }
     else if (b.was) { for (const [i, h] of b.was) L.h[i] = h; b.was = null; L.each(b.x, b.z, b.l + 7, () => {}); }
   }
 
@@ -201,9 +204,10 @@ export class Rules {
 
   // --- what everybody sees, guests too ------------------------------------------------------------------------------------------------------
   show(dt) {
+    this.op?.show(dt);
     const S = this.S, M = this.match; M.murk = S.murk; if (S.sky !== this.skyIs) { this.skyIs = S.sky; if (S.sky && MOODS[S.sky]) this.mood.go(S.sky, this.kind === 'zones' ? 0.7 : 9); else this.mood.go(this.sky(), 7); }
     const E = this.eyes; if (E && (E.t -= dt) > 0) { if ((E.b = (E.b || 0) - dt) < 0 && E.q.leader) { E.b = 0.5; for (const s of M.armies[1 - E.q.team]) if (s.alive && !s.ride && flat(s.pos, E.q.leader.pos) < 130) this.fleet.on.seen?.(s); } }
     for (const id in S.dead) { const f = this.by[id]; if (Math.random() > dt * 11 || M.away(f) > 420) continue; const k = rand(0.02, 0.07); this.fx.P.add({ p: V(f.px + rand(-5, 5), Math.max(f.y, WATER) + 1.5, f.pz + rand(-5, 5)), v: V(rand(0.6, 2), rand(4, 8), rand(-0.4, 0.8)), life: rand(5, 9), size: [2, rand(8, 14)], col: [k, k, k], alpha: 0.62, spr: 5 + ((Math.random() * 3) | 0), drag: 0.22, fadeIn: 0.08, spin: rand(-0.3, 0.3) }); if (Math.random() < 0.5) this.fx.P.add({ p: V(f.px + rand(-4, 4), Math.max(f.y, WATER) + 0.6, f.pz + rand(-4, 4)), v: V(0, rand(1.5, 4), 0), life: rand(0.5, 1), size: [1.8, 0.5], col: [2.6, 1, 0.12], spr: 8, add: 0.4, alpha: 0.9 }); }
   }
-  take(d) { if (!d) return; this.S = d; if (this.kind === 'front') for (const b of this.map.bridges) this.span(b, !d.bridges[`${Math.round(b.x)}`]); this.gates(); }
+  take(d) { if (!d) return; this.S = d; this.op?.take(d.op); if (this.kind === 'front') for (const b of this.map.bridges) this.span(b, !d.bridges[`${Math.round(b.x)}`]); this.gates(); }
 }

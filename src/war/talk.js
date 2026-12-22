@@ -73,7 +73,7 @@ export class Talk {
   /** People in a squad of yours who can answer: close to you, on foot, and not people themselves. */
   men(q, r = 34) { const L = q.leader; return L ? q.men.filter((s) => s.alive && !s.human && !s.ride && s.f && far(s, L) < r) : []; }
   /** The least used talk of a kind, so nobody says the same thing twice in a row. */
-  choose(kind, two) { let L = kind === 'calm' ? [...TALKS.calm, ...(PLACE[MAP.id] || []), ...(PLACE[MAP.id] || [])] : TALKS[kind]; if (!two) L = L.filter((t) => t.every(([w]) => w === 0)); if (!L.length) return null; const n = (t) => this.used.get(t) || 0, least = Math.min(...L.map(n)), t = pick(L.filter((o) => n(o) === least)); this.used.set(t, least + 1); return t; }
+  choose(kind, two) { let L = kind === 'calm' ? [...TALKS.calm, ...(PLACE[MAP.id] || (MAP.op ? PLACE['old-town'] : [])), ...(PLACE[MAP.id] || [])] : TALKS[kind]; if (!two) L = L.filter((t) => t.every(([w]) => w === 0)); if (!L.length) return null; const n = (t) => this.used.get(t) || 0, least = Math.min(...L.map(n)), t = pick(L.filter((o) => n(o) === least)); this.used.set(t, least + 1); return t; }
 
   /** Starts a talk between `a` and `b` (or `a` alone). False when something more important is being said. */
   begin(q, kind, a, b, { m, f } = {}) {

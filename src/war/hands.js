@@ -40,7 +40,7 @@ export class Hands {
 
   /** One moment of this person's life. `input` answers like a keyboard, `calling` means the number keys are giving orders. */
   act(dt, input, war, calling = false) {
-    const V0 = this.s.ride; if (V0) { input.latched = false; this.lock = this.f.lock = null; } this.aimed = input.sights; if (V0 || !this.s.f) { this.near = this.door = this.blockedAt = null; this.help = 0; this.arc(null); this.holding = false; if (V0) { steer(this, input, war, calling); if (this.s.ride) this.sit(); } return; }
+    const V0 = this.s.ride; if (V0) { input.latched = false; this.lock = this.f.lock = null; } this.aimed = input.sights; if (V0 || !this.s.f) { this.task = this.near = this.door = this.blockedAt = null; this.help = 0; this.arc(null); this.holding = false; if (V0) { steer(this, input, war, calling); if (this.s.ride) this.sit(); } return; }
     const f = this.f, w = this.world, s = this.s; this.gear = Math.max(0, this.gear - dt); const I = { mx: 0, mz: 0, slot: -1, at: this.cursor }; this.near = null;
     if (!f.dead) {
       const r = (input.held('KeyD') || input.held('ArrowRight') ? 1 : 0) - (input.held('KeyA') || input.held('ArrowLeft') ? 1 : 0), u = (input.held('KeyW') || input.held('ArrowUp') ? 1 : 0) - (input.held('KeyS') || input.held('ArrowDown') ? 1 : 0), l = Math.hypot(r, u) || 1;
@@ -58,7 +58,9 @@ export class Hands {
       const kit = CLASSES[s.cls].gear; if (kit && input.hit('KeyH') && this.gear <= 0 && !f.dead) { this.gear = WAIT; if (kit === 'flare') w.flare(this.ground, s.team); else w.put(kit, V(f.pos.x - Math.sin(f.yaw) * 0.9, 0, f.pos.z - Math.cos(f.yaw) * 0.9), s.team); }
       // E: someone of your army is lying there.
       let bd = 1.9; for (const m of w.soldiers) if (m.state === 'down' && m.team === s.team && m !== s) { const d = Math.hypot(m.pos.x - f.pos.x, m.pos.z - f.pos.z); if (d < bd) { bd = d; this.near = m; } }
-      this.door = this.near || f.action || this.holding ? null : war.fleet.near(f.pos, 2.4, s); if (this.door && input.hit('KeyE')) { const v = this.door; this.door = null; if (v.board(s)) return; }
+      this.door = this.near || f.action || this.holding ? null : war.fleet.near(f.pos, 2.4, s); if (war.match.rules?.op?.task(s, f.pos)) this.door = null; if (this.door && input.hit('KeyE')) { const v = this.door; this.door = null; if (v.board(s)) return; }
+      // Hold E at a machine or an outline: build, break, repair (operation.js).
+      this.task = this.near || f.action || f.swap || this.holding ? null : war.match.rules?.op?.task(s, f.pos) || null; if (this.task) this.door = null; const busy = this.task && input.held('KeyE') && war.match.now - (s.fired ?? -9) > 0.6; if (busy) { const t = this.task; I.mx = I.mz = 0; I.crouch = I.tend = true; I.fire = I.pulled = I.aim = false; I.at = V(t.x, f.pos.y + 0.6, t.z); war.match.rules.op.work(s, t, dt); } this.busy = busy;
       if (this.near && input.held('KeyE')) { this.help += dt / (s.cls === 'medic' ? 1.1 : 2.4); this.near.helper = s; I.mx = I.mz = 0; I.crouch = I.tend = true; I.fire = I.pulled = I.aim = false; I.at = V(this.near.pos.x, f.pos.y + 0.3, this.near.pos.z); if (this.help >= 1) { war.match.revive(this.near, s); this.help = 0; } } else { if (this.help && this.near?.helper === s) this.near.helper = null; this.help = 0; }
       // Hold R next to a damaged vehicle of yours: support and medics carry tools. A short press still reloads.
       this.fix = null; if (!this.near && (s.cls === 'support' || s.cls === 'medic') && !f.action && !f.swap && !this.holding) { let b = 2.8; for (const v of war.fleet.list) { if (!v.hurtFor(s)) continue; const d = v.reach(f.pos); if (d < b) { b = d; this.fix = v; } } }

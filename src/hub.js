@@ -11,6 +11,7 @@ export const MAPS = [
   { id: 'old-town', era: 'old', name: 'Old Town', url: 'war.html', text: 'Farms, a windmill and a river town. Tanks and planes' },
   { id: 'cape-anvil', era: 'old', name: 'Cape Anvil', url: 'war.html?map=cape-anvil', text: 'Snowy islands, warships and a battleship in the ice' },
   { id: 'fjord', era: 'old', name: 'Operation Fjord', url: 'war.html?map=fjord', text: 'Norway in winter: a town, a railway and a coast battery. Lose too much and the Bismarck comes' },
+  { id: 'one-day', era: 'old', stage: 'old-town', name: 'One Day', url: 'war.html?map=one-day', text: 'An operation in Old Town. One side attacks from dawn to dusk, the other holds on' },
   { id: 'port-meridian', era: 'modern', name: 'Port Meridian', url: 'war.html?era=modern', text: 'A harbour city. Jets, helicopters and tanks' },
   { id: 'amber-coast', era: 'modern', name: 'Amber Coast', url: 'war.html?map=amber-coast', text: 'Desert, burning oil wells and the sea. Missile ships, bombers and tanks' },
   { id: 'dustline', era: 'modern', name: 'Dustline', url: 'war.html?map=dustline', text: 'An airbase on the dry steppe, far from any sea. Tanks, tank hunters and helicopters' },
@@ -46,6 +47,7 @@ export const V = [
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
 export const NEWS = [
+  ['22 Dec', 'Operations: One Day', 'A new way to fight, in Old Town. The attackers have one day. Three machines hold up the defence: a bridge that has to be built, two guns and a radio. Break two of them, keep them from being repaired, and the town square opens. Take it and hold it until night falls. The defenders put up cover at dawn and repair what breaks.'],
   ['22 Dec', 'Vehicles break piece by piece', 'Where you hit a vehicle now matters. From the side a tank loses a track, from behind its engine, from the front its turret jams. You see the damage on it, and holding R brings each part back. A plane that is shot down can still be steered a little: jump, or take somebody with you.'],
   ['22 Dec', '80 new things in the crates', 'There are two crates now, one from 1944 and one from today, and you choose which one to open. Every level brings one. In them are block and splinter paint, titanium, wing tips, new signs, uniforms and smoke. In battle, your friends have their rank in front of their name.'],
   ['22 Dec', 'A room for you and your friends', 'Open a room under Friends and send the code or the link. Your friends stand in your headquarters with their names above them, everybody picks a side and says when they are ready, and you start the battle for all. Afterwards you meet in the same room again.'],

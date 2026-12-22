@@ -7,9 +7,9 @@ import { MAP } from './maps/index.js';
 // take, hold (flags), plant, cover, guard, defuse (sabotage), next (the coming zone), closed, ruin.
 
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`, list = (L, w = 'and') => (L.length > 1 ? `${L.slice(0, -1).join(', ')} ${w} ${L.at(-1)}` : L[0] || '');
-export const WORD = { take: 'Take', hold: 'Hold', plant: 'Blow up', cover: 'Guard', guard: 'Protect', defuse: 'Defuse', next: 'Next' };
+export const WORD = { take: 'Take', hold: 'Hold', plant: 'Blow up', cover: 'Guard', guard: 'Protect', defuse: 'Defuse', next: 'Next', break: 'Break', mend: 'Repair' };
 /** Orange: go and get it. Blue: keep it. Red: at once. */
-export const TINT = { take: '#ffb638', plant: '#ffb638', cover: '#ffb638', next: '#e9dcc0', hold: '#7cb8ea', guard: '#7cb8ea', defuse: '#ff5a3c' };
+export const TINT = { take: '#ffb638', plant: '#ffb638', cover: '#ffb638', next: '#e9dcc0', hold: '#7cb8ea', guard: '#7cb8ea', defuse: '#ff5a3c', break: '#ffb638', mend: '#ff5a3c' };
 
 const STEPS = {
   front: ['Push the front line', ['Only two places are open: theirs at the front, and yours', 'Stand at their flag with more soldiers than they have', 'When it falls, the next one opens. More places, more points']],
@@ -21,13 +21,13 @@ const STEPS = {
 };
 
 export const act = (R, f, T) => {
-  const S = R.S, k = R.kind, own = f.owner === T; if (k === 'plain') return ''; if (f.ruin) return 'ruin';
+  if (R.op) return R.op.act(f, T); const S = R.S, k = R.kind, own = f.owner === T; if (k === 'plain') return ''; if (f.ruin) return 'ruin';
   if (k === 'sabotage') return own ? (S.fuse[f.id] > 0 || S.plant[f.id] > 0.1 ? 'defuse' : 'guard') : S.fuse[f.id] > 0 ? 'cover' : 'plant';
   if (k === 'zones' && f.shut) return S.zoneT < 45 && S.next?.includes(f.id) ? 'next' : 'closed'; return f.shut ? 'closed' : own ? 'hold' : 'take';
 };
 /** Which step of the landing a place belongs to: 1, 2 or 3. */
 export const step = (R, f) => (R.kind === 'landing' ? R.steps().findIndex((L) => L.includes(f.id)) + 1 : 0);
-export const brief = (R, T) => { const [title, steps] = STEPS[R.kind === 'landing' ? (T === R.S.att ? 'attack' : 'defend') : R.kind]; return { title, steps }; };
+export const brief = (R, T) => { if (R.op) return R.op.brief(T); const [title, steps] = STEPS[R.kind === 'landing' ? (T === R.S.att ? 'attack' : 'defend') : R.kind]; return { title, steps }; };
 
 /** The card: { act, head, how }. */
 export function goal(R, T) {
@@ -55,7 +55,7 @@ export function under(C, R, T, small, t) {
 }
 /** The sign of a place. False: draw the ordinary flag. */
 export function sign(C, R, f, T, r, t) {
-  const k = act(R, f, T); if (!k || R.kind === 'front' || k === 'closed') return false; const [a, b] = C.at(f), x = C.x, col = k === 'ruin' ? '#3a332d' : f.owner < 0 ? '#6d6152' : f.owner === T ? OURS : THEIRS, hurry = k === 'defuse' || k === 'cover'; let txt = f.id, R0 = r * 1.35; if (R.kind === 'sabotage' && C.stem) C.stem(f, 15);
+  const k = act(R, f, T); if (!k || R.kind === 'front' || k === 'closed') return false; const [a, b] = C.at(f), x = C.x, col = k === 'ruin' ? '#3a332d' : f.owner < 0 ? '#6d6152' : f.owner === T ? OURS : THEIRS, hurry = k === 'defuse' || k === 'cover' || k === 'mend'; let txt = f.id, R0 = r * 1.35; if (R.kind === 'sabotage' && C.stem) C.stem(f, 15);
   x.save(); x.translate(a, b); x.beginPath();
   if (R.kind === 'sabotage') { if (f.owner === T) { x.moveTo(-R0, -R0); x.quadraticCurveTo(0, -R0 * 0.72, R0, -R0); x.lineTo(R0, R0 * 0.1); x.quadraticCurveTo(R0 * 0.9, R0 * 0.95, 0, R0 * 1.35); x.quadraticCurveTo(-R0 * 0.9, R0 * 0.95, -R0, R0 * 0.1); x.closePath(); } else x.arc(0, 0, R0, 0, 7); }
   else if (R.kind === 'zones') for (let i = 0; i < 6; i++) x.lineTo(Math.cos(i * 1.0472) * R0 * 1.12, Math.sin(i * 1.0472) * R0 * 1.12); else { x.rect(-R0, -R0, R0 * 2, R0 * 2); txt = String(step(R, f) || f.id); }
@@ -67,7 +67,7 @@ export function sign(C, R, f, T, r, t) {
 }
 /** What to do there, on a coloured strip over the sign. */
 export function word(C, R, f, T, r) {
-  const k = act(R, f, T); if (!WORD[k]) return; const S = R.S, n = S.fuse[f.id] > 0 ? ` ${Math.ceil(S.fuse[f.id])}` : k === 'next' ? ` ${clock(S.zoneT)}` : '', [a, b] = C.at(f), x = C.x, t = (WORD[k] + n).toUpperCase(); x.font = '600 17px "Barlow Condensed"'; const w = x.measureText(t).width + 16, y = b - r * 1.4 - (R.kind === 'sabotage' ? 24 : 19); x.fillStyle = INK; x.fillRect(a - w / 2 - 2, y - 13, w + 4, 26); x.fillStyle = TINT[k]; x.fillRect(a - w / 2, y - 11, w, 22); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, y + 1);
+  const k = act(R, f, T); if (!WORD[k]) return; const S = R.S, n = S.fuse[f.id] > 0 ? ` ${Math.ceil(S.fuse[f.id])}` : k === 'next' ? ` ${clock(S.zoneT)}` : R.op && f.lock && R.op.who(f).s === 1 ? ` ${Math.ceil(R.op.who(f).t)}` : '', [a, b] = C.at(f), x = C.x, t = (WORD[k] + n).toUpperCase(); x.font = '600 17px "Barlow Condensed"'; const w = x.measureText(t).width + 16, y = b - r * 1.4 - (R.kind === 'sabotage' ? 24 : 19); x.fillStyle = INK; x.fillRect(a - w / 2 - 2, y - 13, w + 4, 26); x.fillStyle = TINT[k]; x.fillRect(a - w / 2, y - 11, w, 22); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, y + 1);
 }
 
 // --- in the world -------------------------------------------------------------------------------------------------------------------------

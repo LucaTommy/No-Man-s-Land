@@ -49,7 +49,7 @@ Two catches:
 | 9 | New vehicles in groups: ground (Vickers, T-62, BTR-82, Bradley, Gepard), then air (Black Hawk, Ka-52, Warthog, jets), then ships | hard, about a day each | |
 | 10 | Missions, XP, levels and skins (skins need art) | large | |
 | 11 | AC-130 | hard | done (Dustline, 22 Dec) |
-| 12 | Operations | hardest | planned 22 Dec: `operations-plan.md`, waiting for four decisions |
+| 12 | Operations | hardest | 22 Dec: One Day on Old Town is built (`operations-plan.md`). Next: water that changes height, then The Drowned Town |
 
 Multiplayer is not ranked, because we don't know yet what is broken. It should come before Operations and the AC-130, since both are shared between players. Start with a two-browser test, then the gaming PC. A short room code and an invite link would make joining easy.
 

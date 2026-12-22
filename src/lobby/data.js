@@ -5,11 +5,13 @@ export const RULES = {
   plain: ['Hold more flags than they do', ['Stand at a flag with more soldiers than they have', 'Every flag you hold gives points all the time']],
   zones: ['Hold the hot zones', ['Only the two places with orange smoke give points', 'Take them and stay there', 'After three minutes the zones move. Be there first']],
   sabotage: ['Blow up their three sites', ['Go to a site with the bomb sign', 'Stand at it for about 10 seconds to plant the charge', 'Guard it for 35 seconds until it blows up. Protect your own three']],
+  day: ['Break two machines, then take the square', ['Three machines hold up the defence: a bridge, two guns, a radio', 'Hold E to break or build one. If it is not repaired in 40 seconds it is gone for good', 'When two are gone, the town square opens. Hold it until night falls']],
 };
 const plus = (k, s) => [RULES[k][0], [...RULES[k][1], s]];
 /** place: where it is; rule: name and steps; has: what drives, flies and sails there; mark: what no other map has. */
 export const BATTLES = {
   'old-town': { place: 'Farmland, 1944', rule: RULES.front, mark: 'A front line that moves from farm to farm', has: ['Tiger', 'Sherman', 'Stuka', 'P-51 Mustang'] },
+  'one-day': { place: 'Farmland, 1944', rule: RULES.day, mark: 'An operation: attack or defend, from dawn to dusk', has: ['Tiger', 'Sherman', 'Stuka', 'P-51 Mustang'] },
   'cape-anvil': { place: 'Northern islands, 1944', rule: RULES.attack, mark: 'A landing from the sea, up to the fort', has: ['Destroyer', 'Landing boat', 'Submarine', 'Bf 109'] },
   fjord: { place: 'Norway, 1944', rule: plus('plain', 'Drive the armoured train to a station to help take it'), mark: 'An armoured train, and the Bismarck for the side that is losing', has: ['Panzer III', 'Sherman', 'Type XXI', 'Bismarck'] },
   'port-meridian': { place: 'Harbour city, today', rule: RULES.zones, mark: 'Fighting between the towers, zones that move', has: ['Kodiak tank', 'Lancer carrier', 'Hornet', 'Bastion'] },
@@ -27,9 +29,9 @@ export const TIPS = [
   'A flag nobody defends is a flag you can take',
 ];
 /** The picture that goes with each piece of news, in the order of NEWS. */
-export const SLIDES = ['maps/dustline.jpg', 'load/lobby-crates.jpg', 'load/lobby-old.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'load/arsenal.jpg', 'load/arsenal.jpg', 'load/lobby-modern.jpg', 'load/lobby-crates.jpg', 'maps/dustline.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'maps/dustline.jpg', 'maps/port-meridian.jpg', 'maps/fjord.jpg', 'maps/cape-anvil.jpg', 'maps/amber-coast.jpg', 'maps/amber-coast.jpg', 'maps/cape-anvil.jpg'];
+export const SLIDES = ['maps/one-day.jpg', 'maps/dustline.jpg', 'load/lobby-crates.jpg', 'load/lobby-old.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'load/arsenal.jpg', 'load/arsenal.jpg', 'load/lobby-modern.jpg', 'load/lobby-crates.jpg', 'maps/dustline.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'maps/dustline.jpg', 'maps/port-meridian.jpg', 'maps/fjord.jpg', 'maps/cape-anvil.jpg', 'maps/amber-coast.jpg', 'maps/amber-coast.jpg', 'maps/cape-anvil.jpg'];
 /** The two armies of each era, in the order of the war (war/guns.js). */
 export const SIDES = { old: ['Germany', 'United States'], modern: ['Iron Pact', 'Coalition'] };
 /** Planned, and marked as such: none of this is in the game yet. */
-export const PLANNED = [['Operations', 'One side attacks, the other defends, and the battle moves from sector to sector.']];
+export const PLANNED = [['Three days', 'A long operation on a battlefield of its own, where every day begins with what the last one left.']];
 export const PAYS = [['The battle fought', 200], ['The battle won', 150], ['Squad jobs done', 75], ['Places taken', 50], ['A step of mastery', 50], ['Vehicles destroyed', 40], ['Soldiers revived', 25], ['Enemies taken out', 10]];

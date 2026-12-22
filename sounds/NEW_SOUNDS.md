@@ -91,3 +91,16 @@ Everything works without these: until they are here, the game uses the metal hit
 - `break_turret`: heavy steel jams, a short grinding screech, 1 second
 - `break_wing`: thin metal tears in the wind, 1 second
 - `part_fixed`: a last turn with a big wrench and a clunk, 0.7 seconds
+
+## Operations: One Day (22 December)
+
+Everything works without these: until they are here, sounds you already made are used. All of them close by, dry, no music.
+
+- `op_hammer`: hammering on wood, three or four hits, 1.5 seconds (building the bridge and cover)
+- `op_wrench`: a wrench working on steel, 1.5 seconds (repairing)
+- `op_cut`: a thick cable is cut, a snap with a few sparks, 0.8 seconds
+- `op_bridge`: the last part of a wooden bridge falls into place, heavy, 1.5 seconds
+- `op_howitzer`: a field gun fires, deep and dry, 2 seconds
+- `op_generator`: a small diesel generator running, a loop of 4 seconds
+- `op_generator_die`: the same generator coughs and stops, 2 seconds
+- `op_radio`: soft radio noise with voices nobody can understand, a loop of 5 seconds

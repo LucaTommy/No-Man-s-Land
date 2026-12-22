@@ -20,7 +20,7 @@ const begin = () => {
   const cv = document.createElement('canvas'), cut = matchMedia('(prefers-reduced-motion: reduce)').matches; if (cut || !cv.transferControlToOffscreen || !globalThis.Worker) { first(); return; }
   try {
     worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); worker.onerror = () => { stop(); }; worker.onmessage = ({ data }) => { if (data === 'here') first(); else if (data === 'ready') { cv.classList.add('on'); box.classList.add('live'); } else { console.warn(data); stop(); } };
-    $('#load-pic').after(cv); const o = cv.transferControlToOffscreen(); worker.postMessage({ canvas: o, id: map.id, pack: new URL(`models/stage/${map.id}.bin`, location.href).href, at: size() }, [o]); setTimeout(first, 1500); addEventListener('resize', fit);
+    $('#load-pic').after(cv); const o = cv.transferControlToOffscreen(); worker.postMessage({ canvas: o, id: map.stage || map.id, pack: new URL(`models/stage/${map.stage || map.id}.bin`, location.href).href, at: size() }, [o]); setTimeout(first, 1500); addEventListener('resize', fit);
   } catch { stop(); }
 };
 const fit = () => worker?.postMessage({ size: size() }), stop = () => { removeEventListener('resize', fit); worker?.terminate(); worker = null; first(); $('#load canvas')?.remove(); };      // the thread goes, and with it all it had on the graphics card
