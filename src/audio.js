@@ -249,10 +249,10 @@ export class AudioBus {
       vol *= rand(0.86, 1.06); this.emit(c.b, { vol: vol * c.gain, at, rate: rate * rand(1 - w, 1 + w), from: c.from, dur: c.dur || 0, muffle, near, delay: delay0, ...way }); return; }
     for (const [set, v, r, delay] of STAND_IN[ev] || []) this.emit(this.buf[set] && pick(this.buf[set]), { vol: v * vol, rate: r * rate * rand(0.95, 1.05), at, delay: (delay || 0) + delay0, muffle, near, ...way });
   }
-  /** A soldier says something: `tone` is one of VOICE. Everybody keeps their own voice and pitch. Recordings of more people ("voice_b_calm") are used as soon as they are there. */
+  /** A soldier says something: `tone` is one of VOICE. Everybody keeps their own voice and pitch: a is a man, c a woman, and neither is bent so far that it sounds like the other. More people ("voice_b_calm") join in as soon as they are recorded. */
   speak(id, tone, at, vol = 1) {
     const who = ['a', 'b', 'c', 'd'].filter((v) => this.mine[`voice_${v}_${tone}`]?.length); if (!who.length) return;
-    this.play(`voice_${who[id % who.length]}_${tone}`, { at, vol, rate: 0.9 + ((id * 7) % 11) * 0.022, near: /shout|warn|order|cheer|pain/.test(tone) ? 0.7 : 1 });
+    const v = who[id % who.length], low = { a: 0.89, c: 0.96 }[v] ?? 0.93; this.play(`voice_${v}_${tone}`, { at, vol, rate: low + ((id * 7) % 11) * 0.014, near: /shout|warn|order|cheer|pain/.test(tone) ? 0.7 : 1 });
   }
   /** With a suppressor: your "silenced_shot" recording if there is one ("m4a1_silenced_shot" beats it), else the gun's own shot, muffled. */
   shot(id, at, quiet = false) {

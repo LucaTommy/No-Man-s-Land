@@ -216,7 +216,7 @@ async function boot() {
     homeward(s, p) { let h = s.home; if (!h || (match.now - h.t > 1.5 && Math.hypot(h.x - s.pos.x, h.z - s.pos.z) > 5)) { const o = map.field.open(s.pos.x, s.pos.z, 6); if (o) h = s.home = { x: o.x, z: o.z, t: match.now, flow: map.field.flow(o.x, o.z, 800) }; } if (!h) return null; if (map.field.far(h.flow, p.x, p.z) < 5000) return h.flow; let b = null, bd = 1e9; for (const f of match.flags) { const d = map.field.far(f.flow, s.pos.x, s.pos.z); if (d < bd) { bd = d; b = f; } } return b.flow; },
     /** The voice that goes with a line. One person says one thing at a time, and strangers are quieter than your own squad. A cry waits for the fall to be over. */
     voice(s, tone, vol = 1) {
-      if (s.human || (s.spoke_ || -9) > match.now - 1.3) return; s.spoke_ = match.now; const id = s.id + s.team * 5, p = V(s.pos.x, s.pos.y + 1.4, s.pos.z);
+      if (s.human || (s.spoke_ || -9) > match.now - 1.3) return; s.spoke_ = match.now; const id = s.name === 'Steve' ? 0 : s.id + s.team * 5, p = V(s.pos.x, s.pos.y + 1.4, s.pos.z);
       const tell = () => { for (const g of guests) if (!g.out && Math.hypot(p.x - g.s.pos.x, p.z - g.s.pos.z) < 70 && (g.s.squad === s.squad || Math.hypot(p.x - g.s.pos.x, p.z - g.s.pos.z) < 24)) g.audio.speak(id, tone, p, g.s.squad === s.squad ? vol : vol * 0.6); if (hud.me && s.team === hud.me.team) { const mate = s.squad === hud.me.squad; if (mate || (Math.hypot(p.x - me.pos.x, p.z - me.pos.z) < 24 && match.now - (this.loud || -9) > 1.2)) { if (!mate) this.loud = match.now; audio.speak(id, tone, p, mate ? vol : vol * 0.6); } } };
       if (tone === 'pain') setTimeout(tell, 750); else tell();
     },
