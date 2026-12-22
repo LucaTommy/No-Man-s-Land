@@ -6,11 +6,12 @@ import { MAP } from '../war/maps/index.js';
 import { ERA } from '../war/era.js';
 import { CHOICES, HERE } from '../war/vote.js';
 import { Write, pack, xyz, dir, clean } from './wire.js';
+import { checkedLevel, levelOf, total } from '../rank.js';
 
 // The computer where the war really happens. It plays everybody who joined through `Guest` (war/people.js) with the keys they send, and
 // tells each of them what is going on: a snapshot of the whole war twenty times a second, and everything that happens once, in order.
 
-export const TALK = 3;                                          // goes up when messages change: two different versions of the game cannot play together
+export const TALK = 4;                                          // goes up when messages change: two different versions of the game cannot play together
 export const HIGH = 60;                                         // how finely the height of a missile travels: up to 540 m
 export const RATE = 1 / 20, SHELLS = 40, GRAIN = 32000 / HX, STUNTS = ['', 'roll', 'slide', 'rise', 'drop', 'vault', 'revive'], ACTS = ['', 'reload', 'throw', 'melee'], STATES = ['gone', 'ready', 'wreck', 'fall'], LIFE = ['dead', 'down', 'alive'], CLS = ['assault', 'medic', 'support', 'scout'];
 export const SEATS = 8;                                         // people in one war, you included
@@ -50,14 +51,14 @@ export class Host {
   free(n) { const L = [this.name || 'Player 1', ...this.all.map((q) => q.name)]; if (n && !L.includes(n)) return n; for (let i = 2; ; i++) { const o = n ? `${n} ${i}` : `Player ${i}`; if (!L.includes(o)) return o; } }
   drop(q) { const i = this.all.indexOf(q); if (i < 0) return; this.all.splice(i, 1); this.dismiss(q.g); this.war.hud.note(`${q.name} has left`, '', 3); this.changed?.(); }
   enlist(q, team, squad, fresh) {
-    if (q.g) this.dismiss(q.g); const g = this.invite(q.name, team, squad); if (!g) { q.pipe.send({ k: 'full' }); return; } q.g = g; g.s.wear = q.wear || null; this.worn = ''; q.net = null; q.life++; g.feed = () => this.feed(q); g.settle = (dt) => this.settle(q, dt); if (!this.all.includes(q)) this.all.push(q);
+    if (q.g) this.dismiss(q.g); const g = this.invite(q.name, team, squad); if (!g) { q.pipe.send({ k: 'full' }); return; } q.g = g; g.s.wear = q.wear || null; g.s.level = q.level || 0; this.worn = ''; q.net = null; q.life++; g.feed = () => this.feed(q); g.settle = (dt) => this.settle(q, dt); if (!this.all.includes(q)) this.all.push(q);
     const you = { k: 'you', i: this.W.men.indexOf(g.s), life: q.life, round: this.match.round, t: this.match.now }; if (fresh) Object.assign(you, { digs: this.digs, fell: this.map.props.fell, kit: [...this.kits.values()].map((o) => o.what) }); q.pipe.send(you); this.roster([q]);
   }
   /** Everybody goes to another map: the same address as ours, and they find us there again. */
   move(to) { for (const q of this.all) { q.pipe.onclose = null; q.pipe.send({ k: 'next', q: to }); } }
   hear(q, m) {
     if (m.k === 'room') { q.pipe.send(this.all.length >= SEATS - 1 ? { k: 'full' } : { k: 'war', map: MAP.id }); return; }      // from the lobby, with the code of this war: it is on already
-    if (m.k === 'hi') { if (q.g) return; if (m.ver !== TALK) { q.pipe.send({ k: 'old' }); return; } if (m.map && m.map !== `${ERA}/${MAP.id}` && HERE >= 0) { q.pipe.send({ k: 'next', q: CHOICES[HERE].q }); return; } if (this.all.length >= SEATS - 1) { q.pipe.send({ k: 'full' }); return; } const me = this.war.s, { match } = this; q.name = this.free(clean(m.name)); q.wear = this.made(m.wear); const back = [0, 1].includes(m.t) && match.squads[m.t][m.q]; this.enlist(q, back ? m.t : me ? me.team : Math.random() < 0.5 ? 0 : 1, back ? m.q : me ? me.squad.i : 0, true); this.war.audio.play('lobby_phone_ring'); this.war.hud.note(`${q.name} has joined`, g_in(me, q), 4); this.changed?.(); return; }
+    if (m.k === 'hi') { if (q.g) return; if (m.ver !== TALK) { q.pipe.send({ k: 'old' }); return; } if (m.map && m.map !== `${ERA}/${MAP.id}` && HERE >= 0) { q.pipe.send({ k: 'next', q: CHOICES[HERE].q }); return; } if (this.all.length >= SEATS - 1) { q.pipe.send({ k: 'full' }); return; } const me = this.war.s, { match } = this; q.name = this.free(clean(m.name)); q.wear = this.made(m.wear); q.level = checkedLevel(m.level); const back = [0, 1].includes(m.t) && match.squads[m.t][m.q]; this.enlist(q, back ? m.t : me ? me.team : Math.random() < 0.5 ? 0 : 1, back ? m.q : me ? me.squad.i : 0, true); this.war.audio.play('lobby_phone_ring'); this.war.hud.note(`${q.name} has joined`, g_in(me, q), 4); this.changed?.(); return; }
     const g = q.g; if (!g) return; const { war, match } = this, s = g.s;
     if (m.k === 'i') { if (m.n <= q.seq) return; q.seq = m.n; q.net = m; const I = g.input; I.keys = new Set(m.keys); I.fire = !!m.fire; I.aim = !!m.aim; I.pulse = !!m.auto; g.aspect = m.asp; return; }
     if (m.k === 'p') { const I = g.input; for (const c of m.keys) I.press(c); if (m.tap) { I.tap = true; I.button = m.button; } if (m.slot >= 0) I.slot = m.slot; return; }
@@ -97,11 +98,11 @@ export class Host {
     const L = []; this.W.men.forEach((s, i) => { const k = s === this.war.s ? this.kit : s.human ? s.wear : null; if (k && Object.keys(k).length) L.push([i, this.label(k)]); }); const now = JSON.stringify(L); if (now === this.worn) return; this.worn = now; for (const q of this.all) q.pipe.send({ k: 'c', list: L });
   }
   roster(to) {
-    const rows = []; this.W.men.forEach((s, i) => { const n = s === this.war.s && s.name === 'You' ? this.name || 'Player 1' : s.name, r = [i, n, s.kills, s.deaths, s.score, s.human ? 1 : 0], key = r.join(); if (to === this.all && this.row.get(i) === key) return; this.row.set(i, key); rows.push(r); }); if (rows.length) for (const q of to) q.pipe.send({ k: 'w', rows });
+    const rows = []; this.W.men.forEach((s, i) => { const n = s === this.war.s && s.name === 'You' ? this.name || 'Player 1' : s.name, r = [i, n, s.kills, s.deaths, s.score, s.human ? 1 : 0, s === this.war.s ? levelOf(total()).level : s.human ? s.level || 0 : 0], key = r.join(); if (to === this.all && this.row.get(i) === key) return; this.row.set(i, key); rows.push(r); }); if (rows.length) for (const q of to) q.pipe.send({ k: 'w', rows });
   }
   /** What the gauges of their seat show. */
   cockpit(s) {
-    const v = s.ride, A = (g) => g && [g.ammo, g.left === Infinity ? -1 : g.left, +g.load.toFixed(2)], R = (r) => r && [r.left, +r.wait.toFixed(2)]; return { k: 'r', v: this.W.cars.indexOf(v), cannon: A(v.cannon), coax: A(v.coax), arm: A(v.arms[s.seat]), gun: A(v.gun), rack: R(v.rack), bay: R(v.bay), toss: A(v.tossed), mor: A(v.mortar), vls: A(v.vls), bomb: v.bomb && this.match.now - v.bomb.t < v.bomb.T ? [v.bomb.x, v.bomb.z, v.bomb.t, v.bomb.T] : null, puffs: v.puffs, fix: !!v.fixing, edge: !!v.edge, off: v.off || 0, nose: v.nose && xyz(v.nose.clone().sub(v.pos)), sight: v.sight?.isVector3 ? xyz(v.sight) : undefined };
+    const v = s.ride, A = (g) => g && [g.ammo, g.left === Infinity ? -1 : g.left, +g.load.toFixed(2)], R = (r) => r && [r.left, +r.wait.toFixed(2)]; return { k: 'r', v: this.W.cars.indexOf(v), cannon: A(v.cannon), coax: A(v.coax), arm: A(v.arms[s.seat]), gun: A(v.gun), rack: R(v.rack), bay: R(v.bay), toss: A(v.tossed), mor: A(v.mortar), vls: A(v.vls), bomb: v.bomb && this.match.now - v.bomb.t < v.bomb.T ? [v.bomb.x, v.bomb.z, v.bomb.t, v.bomb.T] : null, puffs: v.puffs, parts: v.parts?.list.map((p) => +p.left.toFixed(2)), fix: !!v.fixing, edge: !!v.edge, off: v.off || 0, nose: v.nose && xyz(v.nose.clone().sub(v.pos)), sight: v.sight?.isVector3 ? xyz(v.sight) : undefined };
   }
 
   /** The whole war in numbers; `read` in guest.js takes it apart in the same order. */
@@ -114,7 +115,7 @@ export class Host {
     }
     for (const v of this.W.cars) {
       const K = v.K, here = K.chute ? v.up : v.state !== 'gone' && !(K.air && v.state === 'ready' && !v.up); w.u8(STATES.indexOf(v.state) | (v.up ? 4 : 0) | (v.trick > 0 ? 8 : 0) | (M.now - v.seen[0] < 2.5 ? 16 : 0) | (M.now - v.seen[1] < 2.5 ? 32 : 0) | (here ? 64 : 0) | (v.gear ? 128 : 0)); if (K.chute && !here) continue; w.u8(Math.max(0, Math.min(255, v.t))); if (!here) continue;
-      w.i16(v.pos.x, GRAIN); w.i16(v.pos.y, 100); w.i16(v.pos.z, GRAIN); for (const a of [v.yaw, v.pitch, v.roll, v.ty, v.tp]) w.i16(a % 6.2832, 5000); w.i16(v.v, 100); w.i16(v.spin, 1000); w.i8(v.vy || 0, 3); w.u8(v.health * 255); w.i8(v.I.mx, 100); w.i8(v.I.mz, 100); w.i8(v.I.gas || 0); for (const m of v.mounts) { w.i16((m.yaw || 0) % 6.2832, 5000); w.i16(m.pitch || 0, 5000); w.i8(m.d.x, 127); w.i8(m.d.y, 127); w.i8(m.d.z, 127); } v.pack?.(w);
+      w.i16(v.pos.x, GRAIN); w.i16(v.pos.y, 100); w.i16(v.pos.z, GRAIN); for (const a of [v.yaw, v.pitch, v.roll, v.ty, v.tp]) w.i16(a % 6.2832, 5000); w.i16(v.v, 100); w.i16(v.spin, 1000); w.i8(v.vy || 0, 3); w.u8(v.health * 255); w.u8(v.parts?.bits || 0); w.i8(v.I.mx, 100); w.i8(v.I.mz, 100); w.i8(v.I.gas || 0); for (const m of v.mounts) { w.i16((m.yaw || 0) % 6.2832, 5000); w.i16(m.pitch || 0, 5000); w.i8(m.d.x, 127); w.i8(m.d.y, 127); w.i8(m.d.z, 127); } v.pack?.(w);
     }
     const A = this.flying(); w.u8(A.length); for (const o of A) { w.u16(o.net || 0); w.u8((o.kind === 'shell' ? 1 : 0) | (o.core ? 2 : 0) | (o.core && o.t < o.T * 0.5 ? 4 : 0) | (o.D.id === 'lance' || o.D.beam ? 8 : 0) | (o.pilot ? 16 : 0) | (o.lead ? 32 : 0) | (o.team ? 64 : 0)); w.i16(o.p.x, GRAIN); w.i16(o.p.y, HIGH); w.i16(o.p.z, GRAIN); w.i8(o.d.x, 127); w.i8(o.d.y, 127); w.i8(o.d.z, 127); }
   }

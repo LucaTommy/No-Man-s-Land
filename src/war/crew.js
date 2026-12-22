@@ -40,7 +40,7 @@ export class Crew {
     const m = this.m, M = m.M, K = m.K, g = this.goal; this.age += 0.7; if (!g || g.shut || this.age > 70 || (g.owner === d.team && !g.near[1 - d.team] && Math.abs(g.hold) >= 1 && this.there > (K.tank ? 8 : 3))) this.choose(d);
     if (!M.over && m.health < (K.tank ? 0.13 : 0.22) && M.now - m.hot < 2 && Math.random() < 0.3) { for (const s of m.people) if (!s.human) m.out(s); return; }
     // Repairs: at once when it is bad, and also for smaller damage when nobody is about. Never while somebody is shooting at them.
-    const quiet = M.now - m.hot > 7 && !this.foe; if (!K.still && !K.air) { if (m.health < (K.tank ? 0.34 : 0.3) || (quiet && m.health < 0.72)) this.mend = true; else if (m.health > (quiet ? 0.97 : 0.82)) this.mend = false; }
+    const quiet = M.now - m.hot > 7 && !this.foe; if (!K.still && !K.air) { if (m.health < (K.tank ? 0.34 : 0.3) || (quiet && (m.health < 0.72 || m.parts.worn))) this.mend = true; else if (m.health > (quiet ? 0.97 : 0.82)) this.mend = false; }
     this.look(d);
   }
   /** Tanks first, then people on foot. */

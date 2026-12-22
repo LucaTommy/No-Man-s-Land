@@ -55,14 +55,14 @@ export class Match {
   /** A person takes the place of a bot. If their army has no place left they get the other one. */
   join(team, squad = null, name = 'You') {
     const walker = (L) => L.find((m) => !m.human && !m.ride && !m.steve) || L.find((m) => !m.human); if (this.full(team)) team = 1 - team; let s = squad !== null && walker(this.squads[team][squad].men); s ||= walker(this.armies[team]); if (!s) return null;
-    if (s.ride) s.ride.drop(s); if (s.f) this.on.free?.(s); s.human = true; s.bot = s.steve ? s.real : s.name; s.name = name; s.state = 'dead'; s.t = 0; s.kills = s.deaths = s.score = 0; s.helper = null; s.squad.order = null; s.steve = false; if (this.people(0) + this.people(1) === 1) this.friend(); return s;
+    if (s.ride) s.ride.drop(s); if (s.f) this.on.free?.(s); s.human = true; s.bot = s.steve ? s.real : s.name; s.name = name; s.level = 0; s.state = 'dead'; s.t = 0; s.kills = s.deaths = s.score = 0; s.helper = null; s.squad.order = null; s.steve = false; if (this.people(0) + this.people(1) === 1) this.friend(); return s;
   }
   /** Steve: the body, gun and health of anybody, and a much better head (see `steve` in brain.js). Every round he turns up somewhere else: in your squad, elsewhere in your army, or against you. */
   friend() {
     const me = this.all.find((m) => m.human), old = this.steve, k = rand(3), ok = (m) => !m.human && !m.ride && m !== old; if (old && !old.human) { old.steve = false; old.name = old.real; old.roll(); }
     const L = this.all.filter(ok), side = !me ? L : L.filter((m) => (k < 1 ? m.squad === me.squad : k < 2 ? m.team === me.team && m.squad !== me.squad : m.team !== me.team)), m = pick(side.length ? side : L); if (!m) return; m.real = m.name; m.name = 'Steve'; m.steve = true; this.steve = m; m.roll();
   }
-  leave(s) { if (s.ride) s.ride.drop(s); s.human = false; s.name = s.bot; s.state = 'dead'; s.t = 3; s.f = null; s.roll(); s.squad.order = null; }
+  leave(s) { if (s.ride) s.ride.drop(s); s.human = false; s.level = 0; s.name = s.bot; s.state = 'dead'; s.t = 3; s.f = null; s.roll(); s.squad.order = null; }
 
   // --- flags and points ------------------------------------------------------------------------------------------------
   /** How many more flags this army has than the other. The tide turns by itself: holding a lot takes people, and a cornered army gets its reserves faster. */

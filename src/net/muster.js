@@ -1,6 +1,7 @@
 import { host as stand, join } from './rtc.js';
 import { room, code } from './room.js';
 import { clean } from './wire.js';
+import { checkedLevel, levelOf, total } from '../rank.js';
 
 // The waiting room. Friends meet in the lobby of whoever opened it, before there is a battle: who is here, which side they want, who is ready.
 // When the host starts, everybody goes to the same map with the same code, and the war (host.js) finds them there. Nothing here knows about pages
@@ -23,7 +24,7 @@ export class Muster {
   // --- opening one ---------------------------------------------------------------------------------------------------------------------------
   async open(name, map, old = null) {
     this.close(false); const turn = this.turn; Object.assign(this, { at: 'busy', host: true, code: old?.code || code(map), key: old?.key || code() + code(), map, say: 'Opening the room' }); this.tell();
-    try { const d = await this.door(this.code, true, this.key); if (turn !== this.turn) { d.close(); return; } this.gate = d; stand(d, (pipe) => this.come(pipe)); this.at = 'in'; this.say = ''; this.people = [{ name: clean(name) || 'Player 1', team: old?.team === 1 ? 1 : 0, ready: true, host: true, me: true }]; this.save(); }
+    try { const d = await this.door(this.code, true, this.key); if (turn !== this.turn) { d.close(); return; } this.gate = d; stand(d, (pipe) => this.come(pipe)); this.at = 'in'; this.say = ''; this.people = [{ name: clean(name) || 'Player 1', team: old?.team === 1 ? 1 : 0, ready: true, host: true, me: true, level: levelOf(total()).level }]; this.save(); }
     catch { if (turn !== this.turn) return; this.reset(); this.say = 'The room did not open. Check your internet connection and try again.'; }
     this.tell();
   }
@@ -33,12 +34,12 @@ export class Muster {
     let p = null; const gone = () => { const i = this.people.indexOf(p); if (i < 0) return; this.people.splice(i, 1); this.links = this.links.filter((l) => l.p !== p); this.on.left(p.name); this.share(); };
     pipe.onclose = gone; pipe.listen((m) => {
       if (!this.in || !m) return;
-      if (m.k === 'room' && !p) { if (m.ver !== VER) { pipe.send({ k: 'old' }); return; } if (this.people.length >= SEATS) { pipe.send({ k: 'full' }); return; } p = { name: this.free(clean(m.name)), team: m.team === 0 || m.team === 1 ? m.team : this.me.team, ready: false }; this.people.push(p); this.links.push({ p, pipe }); this.on.came(p.name); this.share(); return; }
+      if (m.k === 'room' && !p) { if (m.ver !== VER) { pipe.send({ k: 'old' }); return; } if (this.people.length >= SEATS) { pipe.send({ k: 'full' }); return; } p = { name: this.free(clean(m.name)), team: m.team === 0 || m.team === 1 ? m.team : this.me.team, ready: false, level: checkedLevel(m.level) }; this.people.push(p); this.links.push({ p, pipe }); this.on.came(p.name); this.share(); return; }
       if (!p) return; if (m.k === 'me') { if (m.name !== undefined) p.name = this.free(clean(m.name), p); if (m.team === 0 || m.team === 1) p.team = m.team; if (m.ready !== undefined) p.ready = !!m.ready; this.share(); } else if (m.k === 'bye') { gone(); pipe.end(); }
     });
   }
   /** Everybody sees the same list. */
-  share() { if (this.host) for (const { p, pipe } of this.links) pipe.send({ k: 'all', map: this.map, people: this.people.map((q) => [q.name, q.team, q.ready ? 1 : 0, q.host ? 1 : 0, q === p ? 1 : 0]) }); this.tell(); }
+  share() { if (this.host) for (const { p, pipe } of this.links) pipe.send({ k: 'all', map: this.map, people: this.people.map((q) => [q.name, q.team, q.ready ? 1 : 0, q.host ? 1 : 0, q === p ? 1 : 0, q.level || 0]) }); this.tell(); }
   chose(map) { if (this.host && this.in && map !== this.map) { this.map = map; this.share(); } }
   /** The battle begins. People on one side share a squad, five in each; the others are told where to go, then the door here is closed so nobody knocks at the wrong one. */
   start() {
@@ -56,12 +57,12 @@ export class Muster {
     pipe.onclose = () => { if (turn !== this.turn) return; clearTimeout(quiet); const m = this.me; if (this.in || this.fight) this.enter(c, m?.name || name, { back: true, team: m?.team ?? team }); else this.fail('The connection is gone.'); };
     pipe.listen((m) => {
       if (turn !== this.turn || !m) return; if (m.k === 'old') this.fail('One of you has an older version of the game. Reload the page on both computers.'); else if (m.k === 'full') this.fail('That room is full: eight people are in it already.');
-      else if (m.k === 'all' && Array.isArray(m.people)) { const was = this.people.map((p) => p.name), first = !this.in, map = String(m.map); this.at = 'in'; this.say = ''; this.people = m.people.slice(0, SEATS).map(([n, t, r, h, me]) => ({ name: clean(n), team: t ? 1 : 0, ready: !!r, host: !!h, me: !!me })); if (map !== this.map) { this.map = map; this.on.map(map); } if (!first) { const now = this.people.map((p) => p.name); if (now.length > was.length) this.on.came(now.at(-1)); else if (now.length < was.length) this.on.left(was.find((n) => !now.includes(n)) || ''); } this.save(); this.tell(); }
+      else if (m.k === 'all' && Array.isArray(m.people)) { const was = this.people.map((p) => p.name), first = !this.in, map = String(m.map); this.at = 'in'; this.say = ''; this.people = m.people.slice(0, SEATS).map(([n, t, r, h, me, l]) => ({ name: clean(n), team: t ? 1 : 0, ready: !!r, host: !!h, me: !!me, level: checkedLevel(l) })); if (map !== this.map) { this.map = map; this.on.map(map); } if (!first) { const now = this.people.map((p) => p.name); if (now.length > was.length) this.on.came(now.at(-1)); else if (now.length < was.length) this.on.left(was.find((n) => !now.includes(n)) || ''); } this.save(); this.tell(); }
       else if (m.k === 'go') { this.save(); pipe.onclose = null; this.at = 'busy'; this.on.start({ map: String(m.map), code: c, host: false, name: clean(m.name), team: m.team ? 1 : 0, squad: Math.max(0, Math.min(6, m.squad | 0)) }); }
       else if (m.k === 'end') { keep(null); this.fail('Your friend has closed the room.'); }
       else if (m.k === 'war') { this.fight = { map: String(m.map), code: c, host: false, name: clean(name), ...(team === 0 || team === 1 ? { team, squad: 0 } : {}) }; this.map = this.fight.map; clearTimeout(quiet); keep({ code: c, host: false, team, name: clean(name) }); if (back) { this.say = 'The battle has started'; this.tell(); } else this.follow(); }
     });
-    pipe.send({ k: 'room', ver: VER, name: clean(name), team });
+    pipe.send({ k: 'room', ver: VER, name: clean(name), team, level: levelOf(total()).level });
   }
   /** Into a battle that is going on already. */
   follow() { const f = this.fight; if (!f) return; if (this.pipe) this.pipe.onclose = null; this.at = 'busy'; this.on.start(f); }

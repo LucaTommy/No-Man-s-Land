@@ -45,7 +45,7 @@ Two catches:
 | 5 | Day cycle and weather | medium | done |
 | 6 | Lobby remake: DEPLOY, WAR ROOM, SETTINGS, NEWS, camp changes per era | medium | done (slices 1-2) |
 | 7 | Vehicles page, Records upgrade | medium | done (3D viewer, war records) |
-| 8 | Vehicle damage states: tracks, turret, engine, fixed by holding R | medium to hard | |
+| 8 | Vehicle damage states: tracks, turret, engine, fixed by holding R | medium to hard | done 22 Dec (`src/war/parts.js`; also wings, rotors and front wheels) |
 | 9 | New vehicles in groups: ground (Vickers, T-62, BTR-82, Bradley, Gepard), then air (Black Hawk, Ka-52, Warthog, jets), then ships | hard, about a day each | |
 | 10 | Missions, XP, levels and skins (skins need art) | large | |
 | 11 | AC-130 | hard | done (Dustline, 22 Dec) |
@@ -102,6 +102,6 @@ Open questions: guns for both eras, map sizes, contents, season, lighting, setti
 
 1. **Check that online play works** (done on one computer and published 22 Dec, points 1 and 2; two real computers still to try). Known gaps before the test: a guest cannot use the mortar of a ship or a tank yet (the host has to be told where the bomb goes), and a guest's paints are only seen by themselves.
 2. **A page for invitations.** In the lobby: "Play with friends", a short code to read out or a link to send, who has joined, and a clear message when a code is wrong or the war is full. The link in the pause menu stays.
-3. **Shot-down planes that hit something.** Today a wreck explodes where it lands (8 m, 190 damage) and nobody gets anything for it. Plan: while it falls, the pilot can still pull it a little to one side before jumping; a wreck that lands on a tank wrecks it and counts for the pilot. Bots try it now and then when they are lost anyway.
+3. **Shot-down planes that hit something (done 22 Dec).** Today a wreck explodes where it lands (8 m, 190 damage) and nobody gets anything for it. Plan: while it falls, the pilot can still pull it a little to one side before jumping; a wreck that lands on a tank wrecks it and counts for the pilot. Bots try it now and then when they are lost anyway.
 4. **Cinematic deaths (done 22 Dec, `src/gore.js`).** What hits somebody decides the fall: a last step, knees that give way, thrown by a blast, burning. Settings, Screen, Blood: off, some (standard), full. Full also tears bodies apart, at the user's wish. Not built: dropping over a wall.
 5. **Vehicles standing around the map (done 22 Dec, `src/war/stray.js`: four jeeps on each map; trucks and motorcycles need models).** Jeeps, motorcycles or trucks at farms, stations and crossroads, a few for each map, belonging to nobody. Whoever gets in drives. A bot with more than about 150 m to walk takes one if it stands near, and picks up squad mates. They come back after a while when they are left behind or wrecked.

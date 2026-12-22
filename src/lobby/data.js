@@ -27,7 +27,7 @@ export const TIPS = [
   'A flag nobody defends is a flag you can take',
 ];
 /** The picture that goes with each piece of news, in the order of NEWS. */
-export const SLIDES = ['load/lobby-old.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'load/arsenal.jpg', 'load/arsenal.jpg', 'load/lobby-modern.jpg', 'load/lobby-crates.jpg', 'maps/dustline.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'maps/dustline.jpg', 'maps/port-meridian.jpg', 'maps/fjord.jpg', 'maps/cape-anvil.jpg', 'maps/amber-coast.jpg', 'maps/amber-coast.jpg', 'maps/cape-anvil.jpg'];
+export const SLIDES = ['maps/dustline.jpg', 'load/lobby-crates.jpg', 'load/lobby-old.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'load/arsenal.jpg', 'load/arsenal.jpg', 'load/lobby-modern.jpg', 'load/lobby-crates.jpg', 'maps/dustline.jpg', 'load/lobby-old.jpg', 'maps/old-town.jpg', 'maps/dustline.jpg', 'maps/port-meridian.jpg', 'maps/fjord.jpg', 'maps/cape-anvil.jpg', 'maps/amber-coast.jpg', 'maps/amber-coast.jpg', 'maps/cape-anvil.jpg'];
 /** The two armies of each era, in the order of the war (war/guns.js). */
 export const SIDES = { old: ['Germany', 'United States'], modern: ['Iron Pact', 'Coalition'] };
 /** Planned, and marked as such: none of this is in the game yet. */

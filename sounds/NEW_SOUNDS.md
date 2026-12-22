@@ -80,3 +80,14 @@ Dramatic:
 - `voice_a_weak`: weak, trembling breath and moaning, 2 to 3 seconds
 - `voice_a_comfort`: a soft, warm, slow mumble, somebody calming a wounded friend, 2 to 3 seconds
 - `voice_a_shock`: a broken "no" that is almost only breath, 1 to 1.5 seconds
+
+## Vehicles that break (22 December)
+
+Everything works without these: until they are here, the game uses the metal hit sound you already made. All of them close by, dry, no music.
+
+- `break_track`: a tank track snaps and slaps on the ground, heavy chain, 1.5 seconds
+- `break_engine`: a big engine takes a hit, bangs and coughs, 1.5 seconds
+- `engine_cough`: the same engine running badly, a loop of 3 to 4 seconds
+- `break_turret`: heavy steel jams, a short grinding screech, 1 second
+- `break_wing`: thin metal tears in the wind, 1 second
+- `part_fixed`: a last turn with a big wrench and a clunk, 0.7 seconds

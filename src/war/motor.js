@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Parts } from './parts.js';
 import { V, clamp, clamp01, lerp, damp, rand, wrap, Spring } from '../math.js';
 import { terrain } from '../ground.js';
 import { HX, HZ, WATER } from './land.js';
@@ -99,7 +100,7 @@ const FLEET = MAP.fleet || (MODERN ? [['kodiak_0', 'kodiak_0', 'lancer_0', 'bast
 export const MAKERS = {};
 /** Where a mounted gun sits: on its post, or on the ring of a hatch that turns with the gunner. */
 export const post = (S, yaw, out) => { out.copy(S.mount); if (S.orbit) { out.x -= Math.sin(yaw) * S.orbit; out.z -= Math.cos(yaw) * S.orbit; } return out; };
-const TILT = [-0.42, 0.85], UP = V(0, 1, 0), a = V(), b = V(), c = V(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
+const SLUMP = { track: 0.025, wheel: 0.07 }, TILT = [-0.42, 0.85], UP = V(0, 1, 0), a = V(), b = V(), c = V(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
 
 /** A gun with a belt or a rack of shells. */
 export class Arm {
@@ -118,7 +119,7 @@ export class Motor {
   constructor(fleet, K, i) {
     Object.assign(this, { fleet, K, i, M: fleet.match, map: fleet.map, home: K.team }); this.crew = K.seats.map(() => null); this.pos = V(); this.vel = V(); this.slip = V(); this.q = new THREE.Quaternion(); this.hull = new THREE.Matrix4(); this.top = new THREE.Matrix4(); this.barrel = new THREE.Matrix4(); this.aim = V(); this.I = { mx: 0, mz: 0, fire: false, mg: false, fix: false, face: null };
     this.rock = new Spring(62, 7.5); this.sway = new Spring(70, 8); this.slide = new Spring(95, 17); this.state = 'gone'; this.t = 0; this.seen = [-99, -99]; this.mounts = K.seats.map((s) => (s.mount ? { yaw: 0, pitch: 0, at: V(), fire: false, p: V(), d: V(0, 0, -1) } : { at: V(), fire: false, p: V(), d: V(0, 0, -1) }));
-    this.cannon = K.cannon ? new Arm(ARMS[K.cannon]) : null; this.coax = K.coaxial ? new Arm(ARMS[K.coaxial]) : null; this.arms = K.seats.map((s) => (s.arm ? new Arm(ARMS[s.arm]) : null)); this.mortar = K.tank && K.mortar ? new Arm(ARMS[K.mortar.arm]) : null; this.tossed = K.tank ? new Arm(TOSS) : null; this.brain = new Crew(this);
+    this.cannon = K.cannon ? new Arm(ARMS[K.cannon]) : null; this.coax = K.coaxial ? new Arm(ARMS[K.coaxial]) : null; this.arms = K.seats.map((s) => (s.arm ? new Arm(ARMS[s.arm]) : null)); this.mortar = K.tank && K.mortar ? new Arm(ARMS[K.mortar.arm]) : null; this.tossed = K.tank ? new Arm(TOSS) : null; this.brain = new Crew(this); this.parts = new Parts(this);
     const box = (hw, hd, h) => ({ x: 0, z: 0, hw, hd, h, y: 0, c: 1, s: 0, r: Math.hypot(hw, hd), m: 0, on: false, soft: true, tag: 'vehicle', vehicle: this }); this.box = box(K.wide, K.long, K.tall); this.boxes = [this.box]; if (K.tank) this.boxes.push((this.lid = box(K.head[0], K.head[1], K.head[2]))); fleet.map.solids.movers.push(...this.boxes);
     const r = K.wide * 0.98, l = K.long - r; this.discs = K.tank ? [-l, 0, l] : [-l, -l / 3, l / 3, l]; this.r = r;
   }
@@ -128,12 +129,14 @@ export class Motor {
   /** Flares (V). Today they burn beside the tank and a missile goes after them; in 1944 one goes up over the pointer and shows who is there. */
   toss() { const F = this.tossed; if (!F?.ready || !this.live) return false; F.shot(); if (MODERN) this.flareT = this.M.now + 2.6; this.fleet.on.flares?.(this); return true; }
   /** Either the hands are on the tools or on the guns, never both. */
-  get mending() { return !!this.I.fix && this.hp < this.K.hp && Math.abs(this.v) < 0.5; }
+  get mending() { return !!this.I.fix && !this.sound && Math.abs(this.v) < 0.5; }
   get driver() { return this.crew[0]; }
   get people() { return this.crew.filter(Boolean); }
   /** The army whose people are in it, or null when it is empty. */
   get side() { for (const s of this.crew) if (s) return s.team; return null; }
   get health() { return clamp01(this.hp / this.K.hp); }
+  /** Nothing to repair: whole, and every part works. */
+  get sound() { return this.hp >= this.K.hp && !this.parts.worn; }
   get burning() { return this.K.tank ? this.health < 0.2 : this.health < 0.3; }
   get parked() { return this.pad && !this.side && this.side !== 0 && Math.hypot(this.pos.x - this.pad.x, this.pos.z - this.pad.z) < 9; }
   get chest() { return this.mid.set(this.pos.x, this.pos.y + (this.K.tank ? 1.5 : 0.8), this.pos.z); }
@@ -141,7 +144,7 @@ export class Motor {
 
   /** A new one, standing at headquarters. */
   arrive() {
-    const p = this.pad; this.state = 'ready'; this.hp = this.K.hp; this.pos.set(p.x, 0, p.z); this.yaw = p.yaw; this.v = this.spin = this.ty = this.tp = this.pitch = this.roll = 0; this.rev = false; this.vel.set(0, 0, 0); this.slip.set(0, 0, 0); this.idle = 0; this.by = null; this.fired = -9; this.hot = -9; this.went = 0; this.kick = 0; this.puffs = 2; this.puffAt = -9; this.gunT = -9; this.mortarAt = this.tube_ = this.bomb = null; if (this.K.tank) { this.mortar?.fill(); this.tossed.fill(); } for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
+    const p = this.pad; this.state = 'ready'; this.hp = this.K.hp; this.parts.reset(); this.pos.set(p.x, 0, p.z); this.yaw = p.yaw; this.v = this.spin = this.ty = this.tp = this.pitch = this.roll = 0; this.rev = false; this.vel.set(0, 0, 0); this.slip.set(0, 0, 0); this.idle = 0; this.by = null; this.fired = -9; this.hot = -9; this.went = 0; this.kick = 0; this.puffs = 2; this.puffAt = -9; this.gunT = -9; this.mortarAt = this.tube_ = this.bomb = null; if (this.K.tank) { this.mortar?.fill(); this.tossed.fill(); } for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
     this.cannon?.fill(); this.coax?.fill(); for (const g of this.arms) g?.fill(); for (const m of this.mounts) { m.yaw = m.pitch = 0; m.fire = false; } this.I.mx = this.I.mz = 0; this.I.fire = this.I.mg = this.I.fix = this.I.fwd = false; this.I.face = null; this.brain.start(); this.settle(1); this.place(); for (const b of this.boxes) b.on = true; this.fleet.on.arrive?.(this);
   }
   go() { this.state = 'gone'; for (const b of this.boxes) b.on = false; this.fleet.on.gone?.(this); }
@@ -183,7 +186,7 @@ export class Motor {
   /** Metres from a point on the ground to the hull. */
   reach(p) { const dx = p.x - this.pos.x, dz = p.z - this.pos.z, B = this.box; return Math.hypot(Math.max(0, Math.abs(dx * B.c - dz * B.s) - this.K.wide), Math.max(0, Math.abs(dx * B.s + dz * B.c) - this.K.long)); }
   place() {
-    this.q.setFromEuler(e.set(this.pitch + this.rock.x, this.yaw, this.roll + this.sway.x)); this.hull.compose(this.pos, this.q, c.set(1, 1, 1)); if (this.K.tank) { this.top.multiplyMatrices(this.hull, m1.compose(this.K.ring, q.setFromAxisAngle(UP, this.ty), c)); this.barrel.multiplyMatrices(this.top, m1.compose(this.K.trunnion, q.setFromAxisAngle(a.set(1, 0, 0), this.tp), c)); } else this.top.copy(this.hull);
+    this.q.setFromEuler(e.set(this.pitch + this.rock.x, this.yaw, this.roll + this.sway.x - (this.parts.go?.out ? this.parts.lame * (SLUMP[this.parts.go.D.id] || 0) : 0))); this.hull.compose(this.pos, this.q, c.set(1, 1, 1)); if (this.K.tank) { this.top.multiplyMatrices(this.hull, m1.compose(this.K.ring, q.setFromAxisAngle(UP, this.ty), c)); this.barrel.multiplyMatrices(this.top, m1.compose(this.K.trunnion, q.setFromAxisAngle(a.set(1, 0, 0), this.tp), c)); } else this.top.copy(this.hull);
     const B = this.box; B.x = this.pos.x; B.z = this.pos.z; B.y = this.pos.y; B.c = Math.cos(this.yaw); B.s = Math.sin(this.yaw); if (this.lid) { const L = this.lid, p = a.set(0, 0, this.K.head[3]).applyMatrix4(this.top); L.x = p.x; L.z = p.z; L.y = p.y + 0.45; L.h = this.K.head[2] - 0.45; L.c = Math.cos(this.yaw + this.ty); L.s = Math.sin(this.yaw + this.ty); }
   }
   get muzzle() { const T = this.K.tip; return (T ? V(T[0] * (T[2] && this.cannon.ammo % 2 ? -1 : 1), T[1], -this.K.barrel) : V(0, 0, -this.K.barrel)).applyMatrix4(this.barrel); }      // `tip`: how far the end of the barrel sits off the line through its hinge; two barrels fire in turn
@@ -191,7 +194,7 @@ export class Motor {
 
   // --- driving ---------------------------------------------------------------------------------------------------------------
   drive(dt) {
-    const K = this.K, I = this.I, on = this.driver?.alive, p = this.pos, road = this.map.road(p.x, p.z) < 0.6, deep = WATER - terrain.at(p.x, p.z), m = on ? Math.hypot(I.mx, I.mz) : 0, hurt = this.health < 0.3 ? 0.72 : 1;
+    const K = this.K, I = this.I, on = this.driver?.alive, p = this.pos, road = this.map.road(p.x, p.z) < 0.6, deep = WATER - terrain.at(p.x, p.z), m = on ? Math.hypot(I.mx, I.mz) : 0, P = this.parts, lame = P.go?.out && !this.afloat, weak = P.engine?.out, hurt = (this.health < 0.3 ? 0.72 : 1) * (lame ? 0.45 : 1) * (weak ? 0.55 : 1);
     const wet = this.afloat; let top = wet ? K.swim * hurt : (road ? K.road : K.off) * hurt * (deep > 0.15 ? (K.tank ? 0.55 : 0.4) : 1) * (this.map.snow ? this.map.snow.drag(p.x, p.z, K.tank ? 'tracks' : 'wheels') : 1), want = 0, turn = 0;
     if (I.hand && on) {
       // Your own hands: W is forward for the vehicle, whatever way it faces on the screen. A and D steer, the wheel takes a moment to turn.
@@ -201,7 +204,8 @@ export class Motor {
       let w = wrap(Math.atan2(-I.mx, -I.mz) - this.yaw); if (Math.abs(w) > 2.25 && !I.fwd) this.rev = true; else if (I.fwd) this.rev = false; else if (Math.abs(w) < 1.75) this.rev = false; const back = this.rev; if (back) w = wrap(w + Math.PI); const k = Math.cos(w), side = clamp(w * 2.8, -1, 1);
       want = (back ? -K.back : top) * m * (K.tank ? clamp01((k - 0.25) / 0.7) : Math.max(0.3, k)); turn = K.tank ? side * K.turn * (1 - 0.35 * clamp01(Math.abs(this.v) / K.road)) : side * Math.min(K.turn, Math.abs(this.v) / 4.2, 8.5 / Math.max(1, Math.abs(this.v)));
     } else if (on && I.face && K.tank) turn = clamp(wrap(Math.atan2(-(I.face.x - p.x), -(I.face.z - p.z)) - this.yaw) * 2, -1, 1) * K.turn * 0.8;
-    want *= 1 - clamp(Math.sin(this.pitch) * Math.sign(want || 1), -0.15, 0.6) * (K.tank ? 1 : 1.2); const was = this.v, rate = Math.abs(want) > Math.abs(this.v) && want * this.v >= 0 ? K.gain * (1 - 0.45 * clamp01(Math.abs(this.v) / Math.abs(want || 1))) : I.hand && !want && !I.stop && I.gas >= 0 ? (K.tank ? 3.2 : 4) : K.tank ? 6.5 : on ? (this.map.snow && !K.boat ? 7.5 : 11) : 4;
+    if (lame) turn = turn * 0.6 - P.lame * 0.22 * K.turn * clamp(this.v / 3, -1, 1);
+    want *= 1 - clamp(Math.sin(this.pitch) * Math.sign(want || 1), -0.15, 0.6) * (K.tank ? 1 : 1.2); const was = this.v, rate = Math.abs(want) > Math.abs(this.v) && want * this.v >= 0 ? K.gain * (weak ? 0.5 : 1) * (1 - 0.45 * clamp01(Math.abs(this.v) / Math.abs(want || 1))) : I.hand && !want && !I.stop && I.gas >= 0 ? (K.tank ? 3.2 : 4) : K.tank ? 6.5 : on ? (this.map.snow && !K.boat ? 7.5 : 11) : 4;
     this.v += clamp(want - this.v, -rate * dt, rate * dt); this.spin = damp(this.spin, turn, K.tank ? 5 : 8, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.rock.v += ((this.v - was) / Math.max(dt, 1e-3)) * (K.tank ? 0.02 : 0.013) * dt * 9; if (!K.tank) this.sway.v += this.spin * this.v * 0.02 * dt * 9;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += (fx * this.v + this.slip.x) * dt; p.z += (fz * this.v + this.slip.z) * dt; this.slip.multiplyScalar(Math.exp(-4 * dt)); this.vel.set(fx * this.v + this.slip.x, 0, fz * this.v + this.slip.z); this.went += Math.abs(this.v) * dt; if (!K.swim && this.map.deep?.(p.x, p.z)) { if (this.dry) { p.x = this.dry.x; p.z = this.dry.z; } this.v *= -0.15; } else if (this.dry) { this.dry.x = p.x; this.dry.z = p.z; } else this.dry = { x: p.x, z: p.z }; this.bump(dt); p.x = clamp(p.x, 9 - HX, HX - 9); p.z = clamp(p.z, 9 - HZ, HZ - 9);
   }
@@ -249,7 +253,7 @@ export class Motor {
   // --- guns --------------------------------------------------------------------------------------------------------------------
   lay(dt) {
     const K = this.K; if (!K.tank) return; const s = this.driver, w = a.copy(this.aim).sub(b.copy(K.ring).add(c.set(0, K.trunnion.y, 0)).applyMatrix4(this.hull)).applyQuaternion(q.copy(this.q).invert()), on = !!s?.alive && w.lengthSq() > 4; this.off = on ? wrap(Math.atan2(-w.x, -w.z) - this.ty) : 9;
-    const want = on ? clamp(this.off * 7, -K.lay, K.lay) : 0; this.whirl = damp(this.whirl || 0, want, 14, dt); this.ty = wrap(this.ty + this.whirl * dt); const up = on ? clamp(Math.atan2(w.y, Math.hypot(w.x, w.z)), K.tilt[0], K.tilt[1]) : 0; this.tp += clamp(up - this.tp, -(K.elev || 0.55) * dt, (K.elev || 0.55) * dt); this.aimed = on && Math.abs(this.off) < 0.03 && Math.abs(up - this.tp) < 0.03;
+    const lay = K.lay * (this.parts.turret?.out ? 0.35 : 1), want = on ? clamp(this.off * 7, -lay, lay) : 0; this.whirl = damp(this.whirl || 0, want, 14, dt); this.ty = wrap(this.ty + this.whirl * dt); const up = on ? clamp(Math.atan2(w.y, Math.hypot(w.x, w.z)), K.tilt[0], K.tilt[1]) : 0; this.tp += clamp(up - this.tp, -(K.elev || 0.55) * dt, (K.elev || 0.55) * dt); this.aimed = on && Math.abs(this.off) < 0.03 && Math.abs(up - this.tp) < 0.03;
   }
   /** A big ship's turret: it turns at its own speed (`lay`, radians a second) and only fires when it points at the target (`sure`), never within
    *  its blind arc over the ship's own bridge. */
@@ -261,7 +265,7 @@ export class Motor {
     const K = this.K, I = this.I, s = this.driver, on = this.fleet.on; if (this.cannon) {
       this.tossed?.update(dt); if (this.mending) I.fire = I.mg = false; else if (I.fire || I.mg) this.gunT = this.M.now;
       const R = this.mortar; if (R && K.tank) { R.update(dt); this.still = Math.abs(this.v) < 0.8; const T = this.mortarAt; if (T && (!s?.alive || !this.still || this.mending)) this.mortarAt = null; else if (T && R.ready) { this.mortarAt = null; this.lob(s, R, T); this.rock.v += 0.35; } }
-      const G = this.cannon, full = G.update(dt); if (full) on.loaded?.(this); if (I.fire && s?.alive && G.ready) { G.shot(); const d = this.pointing, from = this.muzzle, k = G.D.kick, l = d.clone().applyQuaternion(q.copy(this.q).invert()); this.fired = s.fired = this.M.now; this.slide.x = 0.42; this.rock.v += -l.z * 0.75 * k; this.sway.v += l.x * 0.6 * k; this.slip.addScaledVector(d, -0.5 * k); on.cannon?.(this, s, from, d, G.D, this.aim); }
+      const G = this.cannon, full = G.update(this.parts.turret?.out ? dt * 0.6 : dt); if (full) on.loaded?.(this); if (I.fire && s?.alive && G.ready) { G.shot(); const d = this.pointing, from = this.muzzle, k = G.D.kick, l = d.clone().applyQuaternion(q.copy(this.q).invert()); this.fired = s.fired = this.M.now; this.slide.x = 0.42; this.rock.v += -l.z * 0.75 * k; this.sway.v += l.x * 0.6 * k; this.slip.addScaledVector(d, -0.5 * k); on.cannon?.(this, s, from, d, G.D, this.aim); }
       const M = this.coax; M.update(dt); if (M.D.salvo) this.salvo(I, s, on); else if (M.D.guided) this.lance(I, s); else if (I.mg && s?.alive && M.ready) { M.shot(); const d = this.pointing, from = K.coax.clone().applyMatrix4(this.barrel); this.fired = s.fired = this.M.now; on.round?.(this, s, from, d, M.D, this.aim); }
     }
     for (let i = K.seats[0].role === 'drive' ? 1 : 0; i < this.crew.length; i++) {
@@ -297,13 +301,13 @@ export class Motor {
   /** Which side a hit from direction `d` lands on: 0 front, 1 side, 2 back. */
   facing(d) { const k = -(d.x * -Math.sin(this.yaw) + d.z * -Math.cos(this.yaw)) / (Math.hypot(d.x, d.z) || 1); return k > 0.72 ? 0 : k < -0.62 ? 2 : 1; }
   /** Something hits the hull: a shell or rocket, or a bullet that only leaves a mark on a tank. Returns the damage done. */
-  struck(d, D, by) { if (!this.live) return 0; if (D.blast) { const n = D.dmg * this.K.face[this.facing(d)] * rand(0.92, 1.08) * (this.K.tank ? 1 : 3); this.rock.v += 0.35 * (Math.random() < 0.5 ? -1 : 1); this.hurt(n, by, { id: D.id }); return n; } if (this.K.tank) return this.peck(d, D, by); const n = D.dmg * (this.K.boat && D.hull ? D.hull : 0.22); this.hurt(n, by, { id: D.id }); return n; }
+  struck(d, D, by) { if (!this.live) return 0; this.hitFace = this.facing(d); if (D.blast) { const n = D.dmg * this.K.face[this.facing(d)] * rand(0.92, 1.08) * (this.K.tank ? 1 : 3); this.rock.v += 0.35 * (Math.random() < 0.5 ? -1 : 1); this.hurt(n, by, { id: D.id }); return n; } if (this.K.tank) return this.peck(d, D, by); const n = D.dmg * (this.K.boat && D.hull ? D.hull : 0.22); this.hurt(n, by, { id: D.id }); return n; }
   /** Bullets on armour: a little gets through, more from behind and more on a light vehicle. They wear it down but never finish it: below a fifth only rockets, shells and bombs count. */
   peck(d, D, by) {
     this.hot = Math.max(this.hot, this.M.now - 5); let n = D.dmg * bite(D) * (this.facing(d) === 2 ? 1.6 : 1) * (this.K.hp < 900 ? 1.4 : 1) * (by?.human ? 1 : 0.4); if (by && this.crew.some((s) => s?.human)) n *= 0.75;
     n = Math.min(n, this.hp - this.K.hp * 0.2); if (n <= 0) return 0; this.hp -= n; return n;
   }
-  hurt(n, by, cause) { if (!this.live) return; if (by && this.crew.some((s) => s?.human)) n *= 0.75; if (by?.human && this.side === 1 - by.team) this.M.did?.(by, 'dent', Math.max(0, Math.min(n, this.hp)) / this.K.hp, cause); this.hp -= n; this.hot = this.M.now; if (by) { this.by = by; this.cause = cause; } this.fleet.on.dent?.(this, n, by); if (this.hp <= 0) this.wreck(by || this.by, cause || this.cause || { id: this.K.id }); }
+  hurt(n, by, cause) { if (!this.live) return; const face = this.hitFace; this.hitFace = null; if (by && this.crew.some((s) => s?.human)) n *= 0.75; if (by?.human && this.side === 1 - by.team) this.M.did?.(by, 'dent', Math.max(0, Math.min(n, this.hp)) / this.K.hp, cause); this.hp -= n; this.hot = this.M.now; if (by) { this.by = by; this.cause = cause; } this.fleet.on.dent?.(this, n, by); const lost = this.hp > 0 && this.parts.hit(n, face, by); if (lost) { if (by && this.side === 1 - by.team) by.score += 25; this.fleet.on.snapped?.(this, lost, by); } if (this.hp <= 0) this.wreck(by || this.by, cause || this.cause || { id: this.K.id }); }
   wreck(by, cause) {
     if (!this.live) return; this.state = 'wreck'; this.hp = 0; this.t = 0; this.v = 0; this.I.mx = this.I.mz = 0; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck', 1, cause); if (this.K.tank || this.K.boat) this.M.did?.(by, this.K.boat ? 'ship' : 'tank'); by.score += this.K.tank ? 300 : 100; by.tanks = (by.tanks || 0) + (this.K.tank ? 1 : 0); }
     this.fleet.on.wreck?.(this, by, cause, foe); for (const s of men) { this.drop(s); s.hp = -100; this.M.kill(s, by, { ...cause, zone: 'blast', crew: this.K.id }); } if (this.lid) this.lid.on = false;
@@ -313,13 +317,13 @@ export class Motor {
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') { this.settle(dt); this.place(); return; }
     this.brain.update(dt); this.drive(dt); this.settle(dt); this.place(); this.lay(dt); this.place(); this.shoot(dt); this.carry();
-    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = (!!B && Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34) || !!this.M.yard?.(this); this.fixing = false; if (this.hp < this.K.hp) { if (slow && base && this.M.now - (this.gunT ?? -9) > 1.5) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { if (this.M.now - (this.gunT ?? -9) > 1.5) { this.mend((this.K.boat ? this.K.hp * 0.034 : this.K.tank ? 42 : 24) * dt); this.fixing = true; } } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
+    const B = this.M.bases[this.side ?? this.home], slow = Math.abs(this.v) < 0.5, base = (!!B && Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 34) || !!this.M.yard?.(this); this.fixing = false; if (!this.sound) { if (slow && base && this.M.now - (this.gunT ?? -9) > 1.5) this.mend(60 * dt); else if (slow && this.I.fix && this.driver?.alive) { if (this.M.now - (this.gunT ?? -9) > 1.5) { this.mend((this.K.boat ? this.K.hp * 0.034 : this.K.tank ? 42 : 24) * dt); this.fixing = true; } } else if (this.burning && this.M.now - this.hot > 1.2) { this.hp -= (this.K.tank ? 11 : 8) * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } } }
     if (base && slow && (this.store = (this.store || 0) - dt) < 0) { this.store = 4; if ((this.cannon && this.cannon.left < this.cannon.D.carry) || this.arms.some((g) => g && g.left < g.D.carry) || (this.K.tank && (this.puffs < 2 || (this.mortar && this.mortar.left < this.mortar.D.carry)))) { this.stock(); this.fleet.on.stock?.(this); } }
   }
   /** Somebody with tools works on it from outside: support is quicker than a medic. Says whether there was anything to do. */
-  hurtFor(s) { return this.live && !this.K.air && this.hp < this.K.hp && ((this.side ?? this.home) === s.team || (this.stray && this.side === null)) && Math.abs(this.v) < 1.2; }
+  hurtFor(s) { return this.live && !this.K.air && !this.sound && ((this.side ?? this.home) === s.team || (this.stray && this.side === null)) && Math.abs(this.v) < 1.2; }
   tend(s, dt) { if (!this.hurtFor(s)) return false; const had = this.hp; this.mend((this.K.tank ? 36 : 22) * (s.cls === 'support' ? 1 : 0.65) * dt); if (s.human) this.M.did?.(s, 'mend', (this.hp - had) / this.K.hp); this.tended = this.M.now; s.wrench = (s.wrench || 0) + dt; if (s.wrench > 3) { s.wrench = 0; s.score += 30; } return true; }
-  mend(n) { this.hp = Math.min(this.K.hp, this.hp + n); if (this.hp >= this.K.hp) this.by = null; }
+  mend(n) { const back = this.parts.mend(n); if (back) this.fleet.on.whole?.(this, back); this.hp = Math.min(this.K.hp, this.hp + n); if (this.hp >= this.K.hp) this.by = null; }
 }
 Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V()); } });
 

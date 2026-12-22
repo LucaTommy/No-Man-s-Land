@@ -10,6 +10,12 @@ export const levelOf = (xp) => { let n = 1, left = Math.max(0, xp | 0); while (n
 const RANKS = [[1, 'Recruit'], [3, 'Private'], [6, 'Private First Class'], [9, 'Corporal'], [12, 'Sergeant'], [15, 'Staff Sergeant'], [18, 'Master Sergeant'], [22, 'Second Lieutenant'], [26, 'First Lieutenant'], [30, 'Captain'], [34, 'Major'], [38, 'Lieutenant Colonel'], [42, 'Colonel'], [46, 'Brigadier General'], [48, 'Major General'], [50, 'General']];
 export const rankOf = (level) => RANKS.findLast(([n]) => level >= n)[1];
 
+/** The same in short, in front of a name. */
+const SHORT = ['Rct.', 'Pvt.', 'Pfc.', 'Cpl.', 'Sgt.', 'SSgt.', 'MSgt.', '2nd Lt.', '1st Lt.', 'Capt.', 'Maj.', 'Lt. Col.', 'Col.', 'Brig. Gen.', 'Maj. Gen.', 'Gen.'];
+export const titleOf = (level) => SHORT[RANKS.findLastIndex(([n]) => level >= n)] || '';
+/** A level that came from another computer: 0 when there is none. */
+export const checkedLevel = (n) => (Number.isFinite(n) ? Math.max(0, Math.min(TOP, Math.floor(n))) : 0);
+
 export const total = () => { try { const n = JSON.parse(localStorage.getItem(KEY))?.xp; return Number.isFinite(n) && n > 0 ? n : 0; } catch { return 0; } };
 export const earn = (xp) => { const was = total(), now = was + Math.max(0, Math.round(xp)); try { localStorage.setItem(KEY, JSON.stringify({ xp: now })); } catch { /* private window: nothing is kept */ } return { was, now }; };
 

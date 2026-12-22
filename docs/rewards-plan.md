@@ -76,10 +76,12 @@ No flashing numbers and no spinning wheels. When the round ends, a letter from h
 
 How many crates there are:
 
-- One for each of the first ten levels, then one for every second level: 30 on the way to level 50.
+- One for each level: 50 on the way to level 50. (Until 22 December: 30. The collection has doubled since.)
 - One for every three days of finished daily orders. The days need not follow each other.
 
-## 5. What is in them: 80 items to start
+## 5. What is in them: 80 items to start, 160 since 22 December
+
+There are two crates: 1944 and modern. You choose which one to open. An item belongs to one of them or to both, and everything can be worn in both eras.
 
 They are mostly colours on the models we have, so no new models are needed.
 

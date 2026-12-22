@@ -112,13 +112,13 @@ export class Plane extends Motor {
   get rolling() { return this.trick > 0; }
 
   arrive() {
-    const B = BASES[this.home]; this.state = 'ready'; this.up = false; this.hp = this.K.hp; this.stuck = false; this.pos.set(B.x, 400, B.z); this.yaw = this.v = this.spin = this.pitch = this.roll = this.ty = this.tp = this.vy = this.trick = this.idle = this.went = this.store = 0; this.vel.set(0, 0, 0); this.by = this.killer = null; this.fired = this.hot = -9; for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
+    const B = BASES[this.home]; this.state = 'ready'; this.up = false; this.hp = this.K.hp; this.parts.reset(); this.stuck = false; this.pos.set(B.x, 400, B.z); this.yaw = this.v = this.spin = this.pitch = this.roll = this.ty = this.tp = this.vy = this.trick = this.idle = this.went = this.store = 0; this.vel.set(0, 0, 0); this.by = this.killer = null; this.fired = this.hot = -9; for (const s of [this.rock, this.sway, this.slide]) s.x = s.v = 0;
     this.gun.fill(); this.rack.fill(); this.bay?.fill(); for (const g of this.arms) g?.fill(); for (const m of this.mounts) { m.yaw = m.pitch = 0; m.fire = false; } this.reset(0); this.brain.start(); this.place(); this.fleet.on.arrive?.(this);
   }
   reset(i) { super.reset(i); if (i === 0) { const I = this.I; I.way = null; I.low = I.drop = I.flare = false; } }
   /** Only your own army flies it, and people may take the stick from a bot. */
   room(s) { return this.live && s.team === this.home && this.crew.some((o) => !o || (s.human && !o.human)); }
-  board(s, seat = -1) { if (!this.room(s) || s.ride || !s.alive) return false; if (s.human && !this.crew.some((o) => o?.human)) { this.hp = this.K.hp; this.by = null; this.stock(); this.up = false; } if (!this.up) this.launch(); this.trade = true; const ok = super.board(s, seat); this.trade = false; return ok; }
+  board(s, seat = -1) { if (!this.room(s) || s.ride || !s.alive) return false; if (s.human && !this.crew.some((o) => o?.human)) { this.hp = this.K.hp; this.parts.reset(); this.by = null; this.stock(); this.up = false; } if (!this.up) this.launch(); this.trade = true; const ok = super.board(s, seat); this.trade = false; return ok; }
   /** Comes in over its own lines. */
   launch() { const B = BASES[this.home], e = Math.sign(B.x), p = this.pos; p.set(e * (HX - 30), 0, clamp(B.z + rand(-110, 110), 60 - HZ, HZ - 60)); p.y = terrain.base(p.x, p.z) + this.K.high + 8; this.yaw = Math.atan2(p.x * 0.7, p.z * 0.4); this.v = this.K.cruise; this.vy = 0; this.up = true; this.floor = p.y; this.look_ = 0; this.pitch = this.roll = this.spin = this.lean = this.trick = this.dip = 0; this.safe = this.M.now + 5; this.place(); }
 
@@ -146,13 +146,13 @@ export class Plane extends Motor {
   level(I, dip) { const K = this.K; return Math.max((this.ground ?? 0) + (I.low ? K.low : K.high - dip) + this.lane, (this.tops ?? -9) + 3.5); }
   get least() { return 3.5; }
   fly(dt) {
-    const K = this.K, I = this.I, p = this.pos, hurt = this.health < 0.25 ? 0.85 : 1; if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
+    const K = this.K, I = this.I, p = this.pos, B = this.parts, torn = B.go?.out, hurt = (this.health < 0.25 ? 0.85 : 1) * (B.engine?.out ? 0.8 : 1); if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
     let way = I.way ?? this.yaw, wheel = I.wheel || 0; const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), ox = Math.abs(p.x) > HX - 45 ? Math.sign(p.x) * fx : 0, oz = Math.abs(p.z) > HZ - 45 ? Math.sign(p.z) * fz : 0; if (ox > 0 || oz > 0) this.home_ = 1.1; this.home_ = (this.home_ || 0) - dt; this.edge = this.home_ > 0; if (this.edge) { way = Math.atan2(p.x, p.z); wheel = 0; }      // the battle is the other way
-    const turn = wheel ? wheel * 1.1 : clamp(wrap(way - this.yaw) * 2.6, -1, 1); this.spin = damp(this.spin, turn * K.turn * hurt, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); const hard = Math.abs(this.spin) / K.turn, top = this.pace(I) * hurt;
+    const turn = wheel ? wheel * 1.1 : clamp(wrap(way - this.yaw) * 2.6, -1, 1); this.spin = damp(this.spin, (turn * (torn ? 0.72 : 1) - (torn ? B.lame * 0.1 : 0)) * K.turn * hurt, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); const hard = Math.abs(this.spin) / K.turn, top = this.pace(I) * hurt;
     this.v = damp(this.v, top * (1 - 0.16 * hard), 0.9, dt) - clamp(this.vy, -30, 20) * 0.28 * dt;
     const dip = this.dip > 0 ? 5 : 0, want = this.level(I, dip); this.floor = damp(this.floor, want, 5, dt); this.vy = damp(this.vy, clamp((this.floor - p.y) * 1.5, -K.dive, K.climb * (TALL ? 2 : 1)), 3.4, dt); this.dip = (this.dip || 0) - dt;
     p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y = Math.max(p.y + this.vy * dt, terrain.at(p.x, p.z) + this.least); this.vel.set(fx * this.v, this.vy, fz * this.v); this.went += this.v * dt;
-    const wob = Math.sin(this.M.now * 1.3 + this.i * 2) * 0.025; if (this.trick > 0) this.trick = Math.max(0, this.trick - dt / 0.8); const t = this.trick, flip = t > 0 ? (1 - t * t * (3 - 2 * t)) * Math.PI * 2 * this.side_ : 0; this.lean = damp(this.lean || 0, clamp(this.spin / K.turn, -1.1, 1.1) * K.bank + wob, 6, dt); this.roll = this.lean + flip;
+    const wob = Math.sin(this.M.now * 1.3 + this.i * 2) * 0.025; if (this.trick > 0) this.trick = Math.max(0, this.trick - dt / 0.8); const t = this.trick, flip = t > 0 ? (1 - t * t * (3 - 2 * t)) * Math.PI * 2 * this.side_ : 0; this.lean = damp(this.lean || 0, clamp(this.spin / K.turn, -1.1, 1.1) * K.bank + wob * (torn ? 3 : 1) - (torn ? B.lame * 0.12 : 0), 6, dt); this.roll = this.lean + flip;
     this.pitch = damp(this.pitch, Math.atan2(this.vy, this.v) * 1.05 + hard * 0.06 - (dip ? 0.12 : 0), 5, dt); this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
   }
   /** Where a bomb would land if it left now. */
@@ -183,11 +183,26 @@ export class Plane extends Motor {
   /** Shot down. It falls burning; whoever is quick can still jump. */
   wreck(by, cause) {
     if (!this.live) return; this.state = 'fall'; this.hp = 0; this.t = 0; this.killer = by; this.cause = cause; this.flop = Math.random() < 0.5 ? -1 : 1; this.I.fire = this.I.mg = this.I.drop = false; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck', 1, cause); this.M.did?.(by, 'plane'); by.score += this.K.job === 'bomber' ? 300 : 200; by.planes = (by.planes || 0) + 1; }
-    this.jump = this.K.eject && !cause?.crash ? men.map((s, i) => [s, 0.35 + i * 0.25]) : men.filter((s) => !s.human && Math.random() < 0.55).map((s) => [s, rand(0.3, 1.5)]); this.fleet.on.down?.(this, by, cause, foe);
+    this.stick = this.driver; this.held = false; this.ram = this.stick && !this.stick.human && !cause?.crash && Math.random() < 0.3 ? this.prey() : null; this.jump = this.ram ? [] : this.K.eject && !cause?.crash ? men.map((s, i) => [s, s.human ? 2.4 : 0.35 + i * 0.25]) : men.filter((s) => !s.human && Math.random() < 0.55).map((s) => [s, rand(0.3, 1.5)]); this.fleet.on.down?.(this, by, cause, foe);
+  }
+  /** An enemy on the ground that a lost aircraft could still reach. */
+  prey() {
+    const T = this.stick.team; let best = null, bs = 1e9; for (const o of this.fleet.list) { if (!o.live || o.K.air || o.K.still || o.hidden || o.side !== 1 - T) continue; const x = o.pos.x - this.pos.x, z = o.pos.z - this.pos.z, l = Math.hypot(x, z); if (l < 25 || l > 110 || Math.abs(wrap(Math.atan2(-x, -z) - this.yaw)) > 0.7) continue; if (l < bs) { bs = l; best = o; } } return best;
+  }
+  /** Whoever stays at the stick of a falling aircraft can still pull it to one side: -1 to 1. */
+  pull() {
+    const s = this.driver, I = this.I, p = this.pos; if (!s?.alive || s !== this.stick || this.stuck) return 0; if (!s.human) { const o = this.ram; return o?.live ? clamp(wrap(Math.atan2(p.x - o.pos.x, p.z - o.pos.z) - this.yaw) * 2, -1, 1) : 0; }
+    const k = clamp((I.wheel || 0) + (I.way === null || I.way === undefined ? 0 : wrap(I.way - this.yaw) * 1.5), -1, 1); if (Math.abs(k) > 0.25) this.held = true; return k;
+  }
+  /** Who jumps now. An ejection seat fires at the last safe moment, also when the aircraft was low already. */
+  leap(dt) { const seat = this.K.eject, last = seat && this.vy < 0 && this.high < 15; for (const j of this.jump) if (j[1] > 0 && ((j[1] -= dt) <= 0 || last) && j[0].ride === this && this.high > (seat ? 3 : 7)) { j[1] = 0; this.out(j[0]); } }
+  /** What it lands on. A vehicle under it is lost, and that counts for a pilot who steered there. */
+  smash() {
+    const by = this.stick && (this.held || this.ram) ? this.stick : null; this.blame = by; for (const o of this.fleet.list) { if (o === this || !o.live || o.K.still || (o.K.air && !o.down) || o.reach(this.pos) > (this.K.heli ? 2 : 2.6) || (by && o.side === by.team)) continue; o.hurt(o.K.boat || o.K.rails || o.K.event ? 700 : o.K.hp * 1.5, by, { id: 'plane' }); if (by?.human) this.fleet.on.rammed?.(this, o, by); }
   }
   fall(dt) {
-    const p = this.pos, I = this.I; this.vy = Math.max(-34, this.vy - 13 * dt); this.v = damp(this.v, this.stuck ? 0 : 24, 0.5, dt); this.spin = damp(this.spin, this.flop * 0.55 + (I.wheel || 0) * 0.5, 1.5, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.roll += this.flop * Math.min(2.6, this.t * 1.6) * dt; this.pitch = damp(this.pitch, -0.75, 1.1, dt); const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y += this.vy * dt; this.vel.set(fx * this.v, this.vy, fz * this.v);
-    for (const j of this.jump) if (j[1] > 0 && (j[1] -= dt) <= 0 && j[0].ride === this && this.high > 7) this.out(j[0]); const y = this.under(p); if (p.y < y + 0.9) { p.y = y + 0.5; this.crash(); } else if (!this.stuck && roof(this.map.solids, p.x, p.z, 1.5)[1] && p.y < roof(this.map.solids, p.x, p.z, 1.5)[0]) { this.v = 0; this.stuck = true; }
+    const p = this.pos, k = this.pull(), own = this.held || this.ram; this.vy = Math.max(own ? -26 : -34, this.vy - (own ? 9 : 13) * dt); this.v = damp(this.v, this.stuck ? 0 : own ? 30 : 24, 0.5, dt); this.spin = damp(this.spin, this.flop * (own ? 0.12 : 0.55) + k * 0.75, own ? 2.4 : 1.5, dt); this.yaw = wrap(this.yaw + this.spin * dt); if (own) this.roll = damp(this.roll, k * 0.9 + this.flop * 0.25 * Math.sin(this.t * 5), 2.5, dt); else this.roll += this.flop * Math.min(2.6, this.t * 1.6) * dt; this.pitch = damp(this.pitch, -0.75, 1.1, dt); const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y += this.vy * dt; this.vel.set(fx * this.v, this.vy, fz * this.v);
+    this.leap(dt); const y = this.under(p); if (p.y < y + 0.9) { p.y = y + 0.5; this.crash(); } else if (!this.stuck && roof(this.map.solids, p.x, p.z, 1.5)[1] && p.y < roof(this.map.solids, p.x, p.z, 1.5)[0]) { this.v = 0; this.stuck = true; }
   }
   /** Flew into a building: it blows up against the wall and drops at its foot, or onto the roof it clipped. */
   bump() {
@@ -197,13 +212,13 @@ export class Plane extends Motor {
   }
   /** The ground under a falling aircraft: the land, or a roof. */
   under(p) { const x = clamp(p.x, 2 - HX, HX - 2), z = clamp(p.z, 2 - HZ, HZ - 2); return Math.max(terrain.at(x, z), roof(this.map.solids, x, z, 0.8)[0]); }
-  crash() { this.state = 'wreck'; this.t = 0; this.v = 0; this.up = false; this.pitch = -0.12; this.roll = this.flop * 0.22; for (const s of this.people) { this.drop(s); s.hp = -100; this.M.kill(s, this.killer, { ...(this.cause || { id: this.K.id }), zone: 'blast', crew: this.K.id }); } this.place(); this.fleet.on.crash?.(this); }
+  crash() { this.smash(); this.state = 'wreck'; this.t = 0; this.v = 0; this.up = false; this.pitch = -0.12; this.roll = this.flop * 0.22; for (const s of this.people) { this.drop(s); s.hp = -100; this.M.kill(s, this.killer, { ...(this.cause || { id: this.K.id }), zone: 'blast', crew: this.K.id }); } this.place(); this.fleet.on.crash?.(this); }
 
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.state === 'wreck') return; if (this.state === 'fall') { this.fall(dt); if (this.state === 'fall') { this.place(); this.carry(); } return; } if (!this.up) return;
     if (!this.people.length) { this.wreck(null, { id: this.K.id }); return; } this.brain.update(dt); this.fly(dt); if (this.bump()) return; this.place(); this.arm(dt); this.shoot(dt); this.carry();
     // Over headquarters the ground crew does its work without a landing.
-    const B = this.M.bases[this.home], home = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 130; this.fixing = home && this.hp < this.K.hp; if (this.fixing) this.mend(this.K.hp * 0.09 * dt); else if (this.burning && this.M.now - this.hot > 1.5) { this.hp -= 5 * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } }
+    const B = this.M.bases[this.home], home = Math.hypot(this.pos.x - B.x, this.pos.z - B.z) < 130; this.fixing = home && !this.sound; if (this.fixing) this.mend(this.K.hp * 0.09 * dt); else if (this.burning && this.M.now - this.hot > 1.5) { this.hp -= 5 * dt; if (this.hp <= 0) { this.hp = 1; this.hurt(5, this.by, this.cause); } }
     if (home && (this.store -= dt) < 0) { this.store = 3; if (this.gun.left < this.gun.D.carry * 0.6 || this.rack.left < this.rack.D.n || (this.bay && !this.bay.left)) { this.stock(); this.fleet.on.stock?.(this); } }
   }
 }
@@ -219,12 +234,12 @@ class Lander extends Plane {
   inside(x, z, pad) { return this.down && Motor.prototype.inside.call(this, x, z, pad); }
   board(s, seat = -1) { if (!this.down) return super.board(s, seat); this.trade = true; const ok = Motor.prototype.board.call(this, s, seat); this.trade = false; return ok; }
   out(s) { if (this.down) Motor.prototype.out.call(this, s); else super.out(s); }
-  hurtFor(s) { return this.live && this.down && this.hp < this.K.hp && s.team === this.home; }
+  hurtFor(s) { return this.live && this.down && !this.sound && s.team === this.home; }
   wreck(by, cause) { if (this.live) { this.stand(false); this.spot = null; } super.wreck(by, cause); }
   /** Standing without anybody in it: the crew is gone, the machine is not. */
   update(dt) {
     if (this.live && this.up && this.down && this.empty) { this.t += dt; this.touch(dt); this.place(); this.I.fire = this.I.mg = this.I.drop = false; this.fixing = false; return; }
-    super.update(dt); if (this.live && this.down && this.hp < this.K.hp && this.M.now - this.hot > 6) this.mend(this.K.hp * 0.02 * dt);
+    super.update(dt); if (this.live && this.down && !this.sound && this.M.now - this.hot > 6) this.mend(this.K.hp * 0.02 * dt);
   }
 }
 
@@ -270,7 +285,7 @@ export class Jet extends Lander {
     const g = (d, w) => terrain.at(p.x + fx * d - fz * w, p.z + fz * d + fx * w), k = 1 - Math.exp(-9 * dt); p.y += (Math.max((g(3, 0) + g(-2, 1.2) + g(-2, -1.2)) / 3, g(0, 0) - 0.3) + K.feet - p.y) * (1 - Math.exp(-14 * dt)); this.vy = 0; this.floor = p.y;
     this.pitch += (Math.atan2(g(3, 0) - g(-3, 0), 6) + (gas > 0 ? clamp01((v - 24) / 9) * 0.1 : 0) - this.pitch) * k; this.lean = damp(this.lean || 0, Math.atan2(g(0, 1.5) - g(0, -1.5), 3), 8, dt); this.roll = this.lean; this.rock.v -= acc * 0.004 * dt * 9; this.rock.update(dt); this.sway.update(dt); this.slide.update(dt);
     // Standing on the tarmac it is made ready again: repairs, bombs, shells.
-    if (paved && v < 1 && s) { if (this.hp < K.hp && this.M.now - this.hot > 3) { this.mend(K.hp * 0.06 * dt); this.fixing = true; } if ((this.served += dt) > 3.5) { this.served = -8; this.stock(); this.fleet.on.stock?.(this); } } else if (v > 3) this.served = 0;
+    if (paved && v < 1 && s) { if (!this.sound && this.M.now - this.hot > 3) { this.mend(K.hp * 0.06 * dt); this.fixing = true; } if ((this.served += dt) > 3.5) { this.served = -8; this.stock(); this.fleet.on.stock?.(this); } } else if (v > 3) this.served = 0;
   }
   bump() { return this.down ? false : super.bump(); }
   arm(dt) { if (this.down) this.I.mg = this.I.drop = this.I.flare = false; super.arm(dt); }
@@ -310,8 +325,8 @@ export class Heli extends Lander {
   }
   fly(dt) {
     if (this.spot && !this.driver) this.spot = null; if (this.down || this.spot) return this.touch(dt);
-    const K = this.K, I = this.I, p = this.pos, hurt = this.health < 0.25 ? 0.8 : 1; if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
-    const way = I.way ?? this.yaw, turn = clamp(wrap(way - this.yaw) * 2.8, -1, 1) + (I.wheel || 0); this.spin = damp(this.spin, clamp(turn, -1.2, 1.2) * K.turn, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt);
+    const K = this.K, I = this.I, p = this.pos, B = this.parts, torn = B.go?.out, hurt = (this.health < 0.25 ? 0.8 : 1) * (B.engine?.out ? 0.7 : 1); if (torn) { this.rock.v += rand(-1, 1) * dt * 3; this.sway.v += rand(-1, 1) * dt * 3; } if ((this.look_ -= dt) < 0) { this.look_ = 0.1; this.survey(); }
+    const way = I.way ?? this.yaw, turn = clamp(wrap(way - this.yaw) * 2.8, -1, 1) + (I.wheel || 0); this.spin = damp(this.spin, (clamp(turn, -1.2, 1.2) * (torn ? 0.6 : 1) - (torn ? B.lame * 0.07 : 0)) * K.turn, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt);
     let mx = this.driver ? I.mx || 0 : 0, mz = this.driver ? I.mz || 0 : 0; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } const top = K.fast * (I.gas > 0 ? 1.3 : 1) * hurt * clamp((p.y - (this.ground ?? -99)) / 6, 0.25, 1);      // off the ground first, then away
     if (Math.abs(p.x) > HX - 40) mx = -Math.sign(p.x) * 0.6; if (Math.abs(p.z) > HZ - 40) mz = -Math.sign(p.z) * 0.6;
     const grip = K.nimble || 1.25; this.vel.x = damp(this.vel.x, mx * top, grip, dt); this.vel.z = damp(this.vel.z, mz * top, grip, dt); if (K.radar && this.driver) this.scan(dt);
@@ -345,8 +360,9 @@ export class Heli extends Lander {
   }
   /** Shot down: it spins and drops. */
   fall(dt) {
-    const p = this.pos; this.vy = Math.max(-26, this.vy - 9 * dt); this.vel.x = damp(this.vel.x, 0, 0.6, dt); this.vel.z = damp(this.vel.z, 0, 0.6, dt); this.vel.y = this.vy; this.spin = damp(this.spin, this.flop * 4.5, 1.4, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.roll = damp(this.roll, this.flop * 0.35, 1, dt); this.pitch = damp(this.pitch, -0.2, 1, dt);
-    p.x += this.vel.x * dt; p.z += this.vel.z * dt; p.y += this.vy * dt; for (const j of this.jump) if (j[1] > 0 && (j[1] -= dt) <= 0 && j[0].ride === this && this.high > 7) this.out(j[0]);
+    const p = this.pos, s = this.driver, I = this.I, own = !!s?.alive && !this.stuck, m = own && !s.human && this.ram?.live ? a.copy(this.ram.pos).sub(p).setY(0).clampLength(0, 1) : own && s.human ? a.set(I.mx || 0, 0, I.mz || 0).clampLength(0, 1) : a.set(0, 0, 0); if (own && s.human && m.lengthSq() > 0.1) this.held = true;      // it spins, but it still drifts the way you push
+    this.vy = Math.max(-26, this.vy - (this.held ? 7 : 9) * dt); this.vel.x = damp(this.vel.x, m.x * 13, 0.7, dt); this.vel.z = damp(this.vel.z, m.z * 13, 0.7, dt); this.vel.y = this.vy; this.spin = damp(this.spin, this.flop * (this.held ? 2.6 : 4.5), 1.4, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.roll = damp(this.roll, this.flop * 0.35, 1, dt); this.pitch = damp(this.pitch, -0.2, 1, dt);
+    p.x += this.vel.x * dt; p.z += this.vel.z * dt; p.y += this.vy * dt; this.leap(dt);
     const y = this.under(p); if (p.y < y + 1) { p.y = y + 0.6; this.crash(); } else if (!this.stuck && p.y < roof(this.map.solids, p.x, p.z, 1.2)[0]) { this.vel.x = this.vel.z = 0; this.stuck = true; }
   }
 }

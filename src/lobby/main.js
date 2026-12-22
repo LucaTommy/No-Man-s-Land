@@ -1,14 +1,14 @@
 import '@fontsource/barlow-condensed/300.css'; import '@fontsource/barlow-condensed/400.css'; import '@fontsource/barlow-condensed/500.css'; import '@fontsource/barlow-condensed/600.css';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import '../lang.js';
+import { say } from '../lang.js';
 import { Pace } from '../fit.js';
 import { FILE, NAMES, PARTS, SHIPS, chosen } from '../hub.js';
 import { face, mine, orders } from '../honours.js';
 import { duty } from '../war/honour.js';
 import { Input } from '../input.js';
 import { Picture } from '../picture.js';
-import { levelOf, rankOf, total } from '../rank.js';
+import { levelOf, rankOf, titleOf, total } from '../rank.js';
 import { MAPS, choose } from '../hub.js';
 import { inside, outfit, waiting } from '../crates.js';
 import { finish } from '../mastery.js';
@@ -122,7 +122,7 @@ const men = {}; async function crowd(e) {
 const line = [], names = $('#names'), np = V();
 function gather() {
   if (!crew || !camp?.key) return; const P = room.in ? room.people : []; crew.men.filter((m) => m.walk).slice(0, 1).forEach((m) => { m.g.visible = !P.length; });
-  for (let i = 0; i < Math.max(P.length, line.length); i++) { const p = P[i], old = line[i], id = p && `${p.team}`; if (old && (old.id !== id || old.crew !== crew)) { if (old.crew === crew) crew.remove(old.man); old.man = null; } if (!p) { old.tag.remove(); continue; } const o = (line[i] = old || { tag: h('div', null, h('b'), h('span')) }); if (!o.man) { const [x, z] = RANKS[i]; o.man = crew.add(camp.root, crew.side(p.team), V(x, ground(x, z), z), 0.06 * (i % 3 - 1), ['belt', 'folded', 'guard', 'stand'][i % 4], { look: 0.25 }); o.id = id; o.crew = crew; } if (!o.tag.isConnected) { o.tag.translate = false; names.append(o.tag); } o.tag.firstChild.textContent = p.name; o.tag.lastChild.textContent = p.ready ? '✓' : ''; o.tag.classList.toggle('me', !!p.me); }
+  for (let i = 0; i < Math.max(P.length, line.length); i++) { const p = P[i], old = line[i], id = p && `${p.team}`; if (old && (old.id !== id || old.crew !== crew)) { if (old.crew === crew) crew.remove(old.man); old.man = null; } if (!p) { old.tag.remove(); continue; } const o = (line[i] = old || { tag: h('div', null, h('small'), h('b'), h('span')) }); if (!o.man) { const [x, z] = RANKS[i]; o.man = crew.add(camp.root, crew.side(p.team), V(x, ground(x, z), z), 0.06 * (i % 3 - 1), ['belt', 'folded', 'guard', 'stand'][i % 4], { look: 0.25 }); o.id = id; o.crew = crew; } if (!o.tag.isConnected) { o.tag.translate = false; names.append(o.tag); } o.tag.firstChild.textContent = p.level ? say(titleOf(p.level)) : ''; o.tag.children[1].textContent = p.name; o.tag.lastChild.textContent = p.ready ? '✓' : ''; o.tag.classList.toggle('me', !!p.me); }
   line.length = P.length; warm = 8;
 }
 function tags() { const on = line.length && !gone && (!at || at === 'friends'); names.hidden = !on; if (!on) return; for (let i = 0; i < line.length; i++) { const o = line[i]; np.copy(o.man.g.position); np.y += i < 3 ? 1.95 : i < 7 ? 2.3 : 2.65; np.project(cam); o.tag.style.transform = `translate(${(np.x * 0.5 + 0.5) * W}px, ${(0.5 - np.y * 0.5) * H}px) translate(-50%, -100%)`; o.tag.style.opacity = np.z < 1 ? 1 : 0; } }
