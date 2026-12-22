@@ -15,7 +15,7 @@ const face = (o, tilt = 0) => V(Math.sin(o.yaw) * Math.cos(tilt), Math.sin(tilt)
 const TOP = 0.72;                                                     // how far the plotting table leans back: 0 stands up, 1.57 lies flat
 export const STATIONS = {
   map: { s: { c: V(TABLE.x, 1.32, TABLE.z), n: face(TABLE, TOP), w: 2.9, h: 1.62 }, tip: V(TABLE.x - 0.1, 2.12, TABLE.z) },
-  board: { s: { c: out(BOARD, 0, 1.62, 0.07), n: face(BOARD), w: 2.7, h: 1.66 }, tip: out(BOARD, 0, 2.62, 0) },
+  board: { s: { c: out(BOARD, 0, 1.62, 0.07), n: face(BOARD), w: 2.7, h: 1.66 }, tip: out(BOARD, 0, 3.05, 0) },
   news: { s: { c: out(SCREEN, 0, 2.42, 0.05), n: face(SCREEN), w: 4.1, h: 2.42 }, tip: out(SCREEN, 0, 3.85, 0) },
   records: { s: { c: V(DESK.x, 0.9, DESK.z), n: face(DESK, 1.18), w: 1.28, h: 0.78 }, tip: V(DESK.x, 1.45, DESK.z) },
   guns: { eye: V(0.5, 2.05, -1.9), to: V(PAD.x, 1.25, PAD.z), tip: V(PAD.x, 3.3, PAD.z), pad: V(PAD.x, 0, PAD.z) },
