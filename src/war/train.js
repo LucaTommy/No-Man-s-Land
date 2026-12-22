@@ -114,6 +114,8 @@ export class Train extends Motor {
   update(dt) {
     if (this.state === 'gone') return; this.t += dt; if (this.ko > 0 && (this.ko -= dt) <= 0) { this.ko = 0; for (const w of this.wagons) { w.hp = w.max; w.broke = false; } this.sum(); this.stock(); this.idle = 0; this.fleet.on.rolls?.(this); }
     this.brain.update(dt); this.drive(dt); this.settle(); this.place(); this.shoot(dt); this.carry(); this.fixing = false; if (this.side === null || this.ko) return;
+    // Into a station: it has to come from somewhere else, and to stop there.
+    if (Math.abs(this.v) < 2) { const f = this.stations.find((q) => Math.abs(q.x - this.pos.x) < 34); if (f && this.halt !== f) { for (const s of this.people) if (s.human) this.M.did?.(s, 'station'); this.halt = f; } } else if (this.halt && Math.abs(this.halt.x - this.pos.x) > 60) this.halt = null;
     if (this.hp < this.K.hp) { const still = Math.abs(this.v) < 1, own = this.works(SHOP) && this.M.now - this.hot > 4, hand = still && this.I.fix && this.driver?.alive; if (own || hand) { this.mend((own ? (still ? 45 : 14) : 0) * dt + (hand ? 30 : 0) * dt); this.fixing = true; } }
     if ((this.help = (this.help || 0) - dt) < 0) { this.help = 0.5; this.serve(); }
   }

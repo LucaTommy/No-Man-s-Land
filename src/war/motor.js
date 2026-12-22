@@ -292,7 +292,7 @@ export class Motor {
   }
   hurt(n, by, cause) { if (!this.live) return; if (by && this.crew.some((s) => s?.human)) n *= 0.75; if (by?.human && this.side === 1 - by.team) this.M.did?.(by, 'dent', Math.max(0, Math.min(n, this.hp)) / this.K.hp); this.hp -= n; this.hot = this.M.now; if (by) { this.by = by; this.cause = cause; } this.fleet.on.dent?.(this, n, by); if (this.hp <= 0) this.wreck(by || this.by, cause || this.cause || { id: this.K.id }); }
   wreck(by, cause) {
-    if (!this.live) return; this.state = 'wreck'; this.hp = 0; this.t = 0; this.v = 0; this.I.mx = this.I.mz = 0; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck'); by.score += this.K.tank ? 300 : 100; by.tanks = (by.tanks || 0) + (this.K.tank ? 1 : 0); }
+    if (!this.live) return; this.state = 'wreck'; this.hp = 0; this.t = 0; this.v = 0; this.I.mx = this.I.mz = 0; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck'); if (this.K.tank || this.K.boat) this.M.did?.(by, this.K.boat ? 'ship' : 'tank'); by.score += this.K.tank ? 300 : 100; by.tanks = (by.tanks || 0) + (this.K.tank ? 1 : 0); }
     this.fleet.on.wreck?.(this, by, cause, foe); for (const s of men) { this.drop(s); s.hp = -100; this.M.kill(s, by, { ...cause, zone: 'blast', crew: this.K.id }); } if (this.lid) this.lid.on = false;
   }
   stock() { this.puffs = 2; this.cannon?.fill(); this.coax?.fill(); for (const g of this.arms) g?.fill(); }

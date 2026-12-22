@@ -23,6 +23,22 @@ For the letter at the end of a round. The game already asks for these, so they w
 - `letter_open`: a wax seal breaking, the envelope opening and paper unfolding, 1.5 to 2 seconds
 - `letter_stamp`: a rubber stamp pressed firmly on paper on a wooden desk, short
 
+For the orders of the day and the medals. The game already asks for these, so they work as soon as they are in the folder:
+
+- `order_done`: a pencil ticking off a line on paper, then a short tap on the table, under 1 second. Quiet: it plays in the middle of a battle
+- `medal`: a heavy medal with its ribbon swinging against a uniform button, one clear, warm ring of metal, about 1.5 seconds. No fanfare
+- `letter_case`: a small leather case with a brass catch: the click, then the lid opening on a stiff hinge, about 1 second
+
+For the lobby. I connect them once they are recorded:
+
+- `lobby_projector`: a loop of an old film projector rattling, 10 to 15 seconds
+- `lobby_paper`: a sheet of paper pinned to a wooden board, short
+- `lobby_teleprinter`: a loop of a teleprinter in a tent next door, 8 to 12 seconds
+- `lobby_guns_far`: artillery very far away, a few dull thuds, 10 to 15 seconds
+- `lobby_canvas`: a loop of tent canvas moving in the wind, 15 to 20 seconds
+- `lobby_radio`: a loop of low, unclear voices over a field radio, 15 to 20 seconds
+- `lobby_fire`: a loop of a small campfire, 10 to 15 seconds
+
 Already recorded, but waiting for the thing that makes the sound (they are not loaded until then, see `LATER` in `src/audio.js`):
 
 - Guns: `akb15`, `qbz192`, `troy_par`, `ba50`, `sks`, `mrad`, `m240b`, `m60`, `rpd`, `rpk`, `ultimax`, `chauchat`, `lewis`, `madsen`, `dp28`, `bren`, `smle`, `panzerfaust3`, and `drum_in`, `drum_out`

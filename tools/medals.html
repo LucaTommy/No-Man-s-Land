@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Medals</title><body style="margin:0;background:#4a4036"><!-- Takes the picture public/medals.webp. Open it with `npm run dev`, then save the image. -->
+<script type="module">
+import * as THREE from 'three'; import { makeMedal, dropMedal } from '../src/medal.js'; import { MEDALS } from '../src/honours.js';
+const w = 180, h = 240, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(w, h); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(24, w / h, 0.1, 10); C.position.set(0, 0, 2.95); const L = new THREE.DirectionalLight('#fff0d8', 2.6); L.position.set(-1.4, 2, 2.4); S.add(L, new THREE.HemisphereLight('#fff', '#6b5a48', 0.9));
+const c = document.createElement('canvas'); c.width = w * 18; c.height = h * 3; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; MEDALS.forEach((m, i) => { for (let k = 0; k < 3; k++) { const o = makeMedal(r, m.id, k + 1); o.rotation.set(-0.06, 0.2, 0); o.position.y = -0.01; S.add(o); r.render(S, C); g.drawImage(r.domElement, i * w, k * h, w, h); S.remove(o); dropMedal(o); } });
+c.style.cssText = 'width:100%'; document.body.append(c); window.sheet = c; window.ready = true;
+</script>

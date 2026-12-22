@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import '../lang.js';
 import { Pace } from '../fit.js';
 import { FILE, NAMES, PARTS, SHIPS, chosen } from '../hub.js';
+import { face, mine, orders } from '../honours.js';
+import { duty } from '../war/honour.js';
 import { Input } from '../input.js';
 import { Picture } from '../picture.js';
 import { levelOf, rankOf, total } from '../rank.js';
@@ -26,9 +28,9 @@ const app = {
   deploy() { if (gone) return; gone = true; const m = chosen(); hushed?.play('latch', 0.35); const o = $('#off'); o.style.backgroundImage = `url(load/${m.id}.jpg)`; body.classList.add('off'); setTimeout(() => { location.href = m.url; }, STILL.matches ? 60 : 620); },
   chose(m) { where(); hushed?.play('page', 0.3); if (camp && camp.era !== m.era) era(m.era); }, go: (k) => go(k), show: (id, kind) => park(id, kind), settings: () => settings({ input: new Input(cv), picture, keys: [] }),
 };
-function where() { const m = chosen(); $('#deploy img').src = `maps/${m.id}.jpg`; $('#deploy span').textContent = `${m.name}, ${NAMES[m.era]}`; const L = levelOf(total()); $('#rank b').textContent = rankOf(L.level); $('#rank span').textContent = `Level ${L.level}`; $('#rank i').style.setProperty('--k', L.need ? L.have / L.need : 1); }
+function where() { const m = chosen(); $('#deploy img').src = `maps/${m.id}.jpg`; $('#deploy span').textContent = `${m.name}, ${NAMES[m.era]}`; const L = levelOf(total()); $('#rank b').textContent = rankOf(L.level); $('#rank span').textContent = `Level ${L.level}`; $('#rank i').style.setProperty('--k', L.need ? L.have / L.need : 1); $('#chest').replaceChildren(...mine().filter((q) => q.n).sort((a, b) => b.grade - a.grade || b.n - a.n).slice(0, 6).map((q) => { const e = h('u'); e.style.cssText = face(q.id, q.grade); return e; })); $('#today').replaceChildren(h('b', 'Orders of the day'), ...orders().map((q) => duty(q))); }
 for (const [k, t] of STOPS) { const b = h('button', null, h('span', t)); b.type = 'button'; b.onclick = () => go(at === k ? null : k); b.onpointerenter = () => hover(k); b.onpointerleave = () => hover(null); b.onfocus = () => { if (b.matches(':focus-visible')) hover(k); }; b.onblur = () => hover(null); links.set(k, b); nav.append(b); }
-$('#deploy').onclick = () => app.deploy(); $('#back').onclick = () => go(null); $('#rank').onclick = () => go('records');
+$('#deploy').onclick = () => app.deploy(); $('#back').onclick = () => go(null); $('#rank').onclick = $('#chest').onclick = () => go('records'); $('#today').onclick = () => go('board');
 function hover(k) { hot = at ? null : k; for (const [id, b] of links) b.classList.toggle('hot', id === hot); }
 function go(k, quiet) {
   if (k === at || gone) return; const was = at; at = k; hover(null); if (!quiet) hushed?.play('latch', 0.2); body.classList.toggle('in', !!k); for (const [id, b] of links) if (id === k) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); $('#back').hidden = $('#title').hidden = !k; $('#logo').hidden = !!k; body.dataset.at = k || '';

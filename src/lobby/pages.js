@@ -1,5 +1,7 @@
 import { KINDS, MAPS, NAMES, NEWS, V, choose, chosen, records } from '../hub.js';
 import { levelOf, rankOf, total } from '../rank.js';
+import { GRADES, PAY, face, mine, orders as today } from '../honours.js';
+import { duty } from '../war/honour.js';
 import { BATTLES, PAYS, PLANNED, SLIDES } from './data.js';
 
 // What you read at each station. It lies exactly over the thing it belongs to (the camera moves so that it fits, see main.js), and it is ordinary
@@ -17,14 +19,15 @@ export const PAGES = {
       const B = BATTLES[m.id]; order.replaceChildren(h('small.stamp', B.place), h('h3', m.name), h('p', m.text), h('h4', B.rule[0]), h('ol', null, B.rule[1].map((s) => h('li', s))), h('p.has', null, ...B.has.flatMap((n, i) => [i ? ' · ' : '', h('span', n)])), press(h('button.go', null, h('b', 'Deploy'), h('span', m.name)), () => app.deploy()));
     };
     const mark = () => { const now = chosen(); for (const [id, b] of cards) b.setAttribute('aria-pressed', String(id === now.id)); fill(now); };
-    const rows = ['old', 'modern'].map((e) => h('div.era', null, h('h3', NAMES[e]), h('div.photos', null, MAPS.filter((m) => m.era === e).map((m) => { const b = press(h('button.photo', null, img(`maps/${m.id}.jpg`), h('b', m.name), h('small', BATTLES[m.id].mark)), () => { choose(m); mark(); app.chose(m); }); b.ondblclick = () => app.deploy(); cards.set(m.id, b); return b; }))));
+    const rows = ['old', 'modern'].map((e) => h('div.era', null, h('h3', NAMES[e]), h('div.photos', null, MAPS.filter((m) => m.era === e).map((m) => { const b = press(h('button.photo', null, img(`maps/${m.id}.jpg`), h('b', m.name), h('small', BATTLES[m.id].mark), today().some((q) => q.map === m.id && !q.done) ? h('em.here', 'Order of the day') : null), () => { choose(m); mark(); app.chose(m); }); b.ondblclick = () => app.deploy(); cards.set(m.id, b); return b; }))));
     sheet.append(h('div.eras', null, rows), order); mark(); return { root: sheet, sheet, open: mark, first: () => cards.get(chosen().id) };
   },
   // Orders for every battle, what pays, and what is planned.
   board: (app) => {
     const sheet = h('div.sheet.wall'), pays = h('div.paper.pays', null, h('h3', 'What pays'), h('p', 'Every round brings experience, whatever you do for your side. The strongest deeds:'), h('dl', null, PAYS.flatMap(([a, b]) => [h('dt', a), h('dd', `+${b}`)])), h('p', 'At the end a letter tells you what you earned.'));
     const orders = MAPS.map((m) => press(h('button.paper.order', null, h('small', NAMES[m.era]), h('h3', m.name), h('b', BATTLES[m.id].rule[0]), h('p', BATTLES[m.id].rule[1][0]), h('span.more', 'See it on the map')), () => { choose(m); app.chose(m); app.go('map'); }));
-    sheet.append(pays, h('div.six', null, orders), h('div.plans', null, PLANNED.map(([t, x]) => h('div.paper.plan', null, h('i', 'Planned'), h('h3', t), h('p', x))))); return { root: sheet, sheet, first: () => orders[0] };
+    const daily = h('div.paper.daily', null, h('h3', 'Orders of the day'), today().map((q) => { const r = duty(q, q.map ? 'button' : 'div'), m = q.map && MAPS.find((o) => o.id === q.map); return m ? press(r, () => { choose(m); app.chose(m); app.go('map'); }) : r; }), h('p', `${PAY.order} experience each, and ${PAY.day} more for all three. New ones every day.`));
+    sheet.append(pays, h('div.six', null, orders), h('div.plans', null, daily, PLANNED.map(([t, x]) => h('div.paper.plan', null, h('i', 'Planned'), h('h3', t), h('p', x))))); return { root: sheet, sheet, first: () => orders[0] };
   },
   // The newsreel.
   news: () => {
@@ -34,10 +37,9 @@ export const PAGES = {
   },
   // Your file on the clerk's desk.
   records: () => {
-    const sheet = h('div.sheet.file'), row = (a, b) => [h('dt', a), h('dd', String(b))], open = () => {
-      const R = records(), xp = total(), L = levelOf(xp), bar = h('div.bar'); bar.style.setProperty('--k', L.need ? L.have / L.need : 1); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${L.have} / ${L.need || L.have}`); let next = L.level; while (next < 50 && rankOf(next) === rankOf(L.level)) next++;
-      sheet.replaceChildren(h('div.leaf', null, h('small.stamp', 'Service record'), h('h3', rankOf(L.level)), h('p.level', null, h('b', `Level ${L.level}`)), bar, h('p', L.need ? `${L.need - L.have} more for level ${L.level + 1}` : 'The highest rank there is'), L.need ? h('p', `Next rank at level ${next}`, h('b', rankOf(next))) : null, h('p.foot', 'Experience never makes anybody stronger. It shows what you did for your side.')),
-        h('div.leaf', null, h('h3', 'War record'), h('dl', null, [row('Rounds played', R.rounds || 0), row('Rounds won', R.wins || 0), row('Kills', R.kills || 0), row('Deaths', R.deaths || 0), row('Most kills in a round', R.bestKills || 0), row('Best score in a round', R.bestScore || 0)].flat()), R.rounds ? null : h('p.foot', 'Nothing yet. Finish a round of war and it is written here.')));
+    const sheet = h('div.sheet.file'), about = h('div.about'), tell = (m) => { about.replaceChildren(h('b', m.name), h('p', m.how), h('p', m.n ? (m.next ? `Earned: ${m.n}. ${GRADES[m.grade + 1]} at ${m.next}` : `Earned: ${m.n}`) : 'Not earned yet')); }, row = (a, b) => [h('dt', a), h('dd', String(b))], open = () => {
+      const R = records(), M = mine(), xp = total(), L = levelOf(xp), bar = h('div.bar'); bar.style.setProperty('--k', L.need ? L.have / L.need : 1); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${L.have} / ${L.need || L.have}`); let next = L.level; while (next < 50 && rankOf(next) === rankOf(L.level)) next++;
+      sheet.replaceChildren(h('div.leaf', null, h('small.stamp', 'Service record'), h('h3', rankOf(L.level)), h('p.level', null, h('b', `Level ${L.level}`)), bar, h('p', L.need ? `${L.need - L.have} more for level ${L.level + 1}` : 'The highest rank there is'), L.need ? h('p', `Next rank at level ${next}`, h('b', rankOf(next))) : null, h('dl', null, [row('Rounds played', R.rounds || 0), row('Rounds won', R.wins || 0), row('Kills', R.kills || 0), row('Deaths', R.deaths || 0), row('Most kills in a round', R.bestKills || 0), row('Best score in a round', R.bestScore || 0)].flat()), R.rounds ? null : h('p.foot', 'Nothing yet. Finish a round of war and it is written here.')), h('div.leaf.honours', null, h('h3', 'Medals', h('small', `${M.filter((m) => m.n).length} / ${M.length}`)), h('div.medals', null, M.map((m) => { const b = press(h(`button.medal${m.n ? '' : '.none'}`), () => tell(m)), i = h('i'); i.style.cssText = face(m.id, m.grade || 1); b.append(i); if (m.n > 1) b.append(h('span', `× ${m.n}`)); b.setAttribute('aria-label', m.name); b.onpointerenter = b.onfocus = () => tell(m); return b; })), about)); tell(M.filter((m) => m.n).sort((a, b) => b.grade - a.grade)[0] || M[0]);
     }; open(); return { root: sheet, sheet, open };
   },
   // The motor pool: the list at the side, the machine itself in the yard.

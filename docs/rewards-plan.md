@@ -112,13 +112,17 @@ Each gun and vehicle has five steps, and points for it come from its own job, no
 
 ## 7. Daily orders and medals
 
-- Three orders a day, made for our maps: "Blow up the bridge in Old Town", "Drive the train into a station", "Sink a ship".
-- Medals for rare moments: a sniper kill over 300 m, a whole squad revived, winning from far behind. They hang on the Records board.
+Built (`src/honours.js`, the models in `src/medal.js`):
+
+- Three orders a day, the same for everybody: one attack or defence, one that helps others, one for a certain map. Progress stays from round to round. 150 experience each, 200 more for all three. Finished days are counted already, for the crates.
+- 18 medals for one round: twelve for deeds (four revives, ten kills in one life, a kill on foot over 70 m, winning from far behind and so on) and one for a victory on each map. Bronze the first time, silver at five, gold at twenty (map medals at fifteen).
+- Where you see them: a card in the battle, the deploy screen, Tab and the pause menu, a case with the real medals beside the letter, the missions board, the service record, the war room and the first picture of the lobby.
+- New medal: a line in `MEDALS` and a look in `LOOK`, then take the picture again with `tools/medals.html`.
 
 ## Order of building
 
 1. XP, levels, ranks and the letter.
-2. Daily orders and medals.
+2. Daily orders and medals. Done.
 3. Crates with the 80 items.
 4. Mastery and gold versions.
 

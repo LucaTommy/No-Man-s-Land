@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { clamp01, lerp } from '../math.js';
+import { say } from '../lang.js';
+import { GRADES } from '../honours.js';
+import { dropMedal, makeMedal } from '../medal.js';
 import { levelOf, rankOf } from '../rank.js';
 
 // What a round brought you, as a letter from headquarters. You look up, it drifts down out of the sky, you catch it, open it and read it. It is
@@ -15,8 +18,8 @@ const paper = (x, w, h, tone = '#e9dfc6') => { x.fillStyle = tone; x.fillRect(0,
 
 export class Letter {
   /** `sky()`: the colour at the horizon. `sleeve(team)`: the colour of your uniform. */
-  constructor({ audio, sky, sleeve }) {
-    Object.assign(this, { audio, sky, sleeve }); this.on = false; this.hint = document.querySelector('#letter'); this.scene = null;
+  constructor({ renderer, audio, sky, sleeve }) {
+    Object.assign(this, { renderer, audio, sky, sleeve }); this.on = false; this.hint = document.querySelector('#letter'); this.scene = null;
     const act = (e) => { if (!this.on || this.t < 0 || !document.querySelector('#pause').hidden) return; if (e.type === 'keydown' && !['KeyE', 'Space', 'Enter'].includes(e.code)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.press(); };
     addEventListener('keydown', act, true); addEventListener('mousedown', act, true); addEventListener('touchstart', act, { capture: true, passive: false });
   }
@@ -52,7 +55,18 @@ export class Letter {
   /** `d`: { place, when, won, lines: [[name, number, xp]], was, now, team, name }. */
   open(d) {
     if (!this.scene) this.build(); this.d = d; this.on = true; this.t = -WAIT; this.caught = this.shut = null; this.rows = -1; this.d.sum = d.lines.reduce((n, l) => n + l[2], 0); this.a = levelOf(d.was); this.b = levelOf(d.now); this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.said = new Set();
-    this.cloth.color.set(this.sleeve(d.team)); this.stars(); this.address(); this.write(0); this.place(0);
+    this.cloth.color.set(this.sleeve(d.team)); this.box(d.medals || []); this.stars(); this.address(); this.write(0); this.place(0);
+  }
+  /** Medals come in a case that your right hand brings up beside the page. `L`: best first. */
+  box(L) {
+    if (this.chest) { this.scene.remove(this.chest); dropMedal(this.chest); this.chest = null; } this.read = null; this.aside = 0; L = L.slice(0, 3); if (!L.length) return;
+    const n = L.length, w = n * 0.36 + 0.1, h = 0.68, g = this.chest = new THREE.Group(), mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true }), slab = (a, b, c, x, y, z, m, to = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); o.position.set(x, y, z); to.add(o); return o; }, hide = mat('#3b2a20'), edge = mat('#a8864a'), felt = mat('#7a2a38');
+    slab(w, h, 0.02, 0, 0, -0.03, hide); slab(w - 0.03, h - 0.03, 0.01, 0, 0, -0.018, felt); for (const s of [-1, 1]) { slab(0.022, h, 0.085, s * (w / 2 - 0.011), 0, 0.005, hide); slab(w, 0.022, 0.085, 0, s * (h / 2 - 0.011), 0.005, hide); slab(0.008, h - 0.036, 0.006, s * (w / 2 - 0.024), 0, 0.046, edge); slab(w - 0.036, 0.008, 0.006, 0, s * (h / 2 - 0.024), 0.046, edge); }
+    this.gems = L.map((m, i) => { const o = makeMedal(this.renderer, m.id, m.grade), p = new THREE.Group(); o.scale.setScalar(0.5); o.position.y = -0.29; p.add(o); p.position.set((i - (n - 1) / 2) * 0.36, 0.29, 0.012); g.add(p); return p; });
+    // Inside the lid, on the satin, it says what they are for.
+    const lid = this.lid = new THREE.Group(), K = 1300, S = sheet(Math.round((w - 0.05) * K), Math.round((h - 0.05) * K)), { x } = S, W1 = S.c.width / n, one = n === 1, wrap = (t, y, size, weight, line, most, color) => { x.font = `${weight} ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`; x.fillStyle = color; const words = say(t).split(' '), out = []; let a = ''; for (const q of words) { const b = a ? `${a} ${q}` : q; if (a && x.measureText(b).width > W1 - 56) { out.push(a); a = q; } else a = b; } out.push(a); for (const q of out.slice(0, most)) { x.fillText(q, cx, y, W1 - 40); y += line; } return y; }; let cx = 0;
+    paper(x, S.c.width, S.c.height, '#e6dcc4'); x.textAlign = 'center'; L.forEach((m, i) => { cx = W1 * (i + 0.5); let y = wrap(m.up ? GRADES[m.grade] : `${m.n} times`, one ? 210 : 220, one ? 52 : 66, 600, 60, 1, RED); y = wrap(m.name, y + 34, one ? 92 : 96, 600, one ? 92 : 92, 2, INK); wrap(m.how, y + 22, one ? 50 : 62, 500, one ? 58 : 66, 5, INK); });
+    lid.position.set(0, h / 2, 0.052); slab(w, h, 0.02, 0, -h / 2, 0.012, hide, lid); slab(w * 0.34, 0.01, 0.004, 0, -h / 2, 0.024, edge, lid); slab(0.05, 0.04, 0.02, 0, -h + 0.02, 0.022, edge, lid); const satin = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshLambertMaterial({ map: S.t })); satin.rotation.x = Math.PI; satin.position.set(0, -h / 2, -0.002); lid.add(satin); g.add(lid); g.wide = w; g.visible = false; this.scene.add(g);
   }
   close() { if (!this.on) return; this.on = false; this.say(null); document.body.classList.remove('letter'); }
   press() { if (this.caught === null) this.caught = Math.max(0, this.t); else if (this.t - this.caught > 1.2 && this.shut === null) { if (this.done) this.shut = this.t; else this.caught = this.t - 60; } }
@@ -73,7 +87,7 @@ export class Letter {
   write(n) {
     const { x, t } = this.text, d = this.d, L = d.lines, all = L.length, l = 104, r = W - 104; paper(x, W, H); x.textBaseline = 'alphabetic'; x.fillStyle = INK; const put = (s, a, y, size, w = 400, align = 'left', fit = 0) => { x.textAlign = align; x.font = `${w} ${size}px ${TYPE}`; if (fit) { const m = x.measureText(s).width; if (m > fit) x.font = `${w} ${size * fit / m}px ${TYPE}`; } x.fillText(s, a, y); }, rule = (y, k = 2) => { x.strokeStyle = 'rgba(43,39,35,.7)'; x.lineWidth = k; x.beginPath(); x.moveTo(l, y); x.lineTo(r, y); x.stroke(); };
     put('HEADQUARTERS', l, 138, 44, 700, 'left', 500); put(d.when, r, 138, 34, 700, 'right', 420); rule(164, 4); put(d.place, l, 262, 62, 700, 'left', r - l); put(d.won, l, 326, 40, 700, 'left', r - l); put('Your service in this battle:', l, 430, 36, 700, 'left', r - l);
-    const step = Math.min(62, 620 / Math.max(1, all)), y0 = 500; L.slice(0, n).forEach(([name, many, xp], i) => { const y = y0 + i * step; put(name, l, y, 36, 700, 'left', 610); if (many) put(`× ${many}`, 800, y, 36, 700, 'left'); put(String(xp), r, y, 36, 700, 'right'); });
+    const step = Math.min(62, 620 / Math.max(1, all)), y0 = 500; L.slice(0, n).forEach(([name, many, xp], i) => { const y = y0 + i * step; put(name, l, y, 36, 700, 'left', many ? 610 : 800); if (many) put(`× ${many}`, 800, y, 36, 700, 'left'); put(String(xp), r, y, 36, 700, 'right'); });
     if (n > all) { const y = 1160; rule(y - 52); put('Experience', l, y, 42, 700); put(String(d.sum), r, y, 42, 700, 'right'); }
     if (n > all + 1) {
       const up = this.b.level > this.a.level, B = this.b, y = 1286, k = B.need ? B.have / B.need : 1; put(rankOf(B.level), l, y, 46, 700, 'left', 620); put(`Level ${B.level}`, r, y, 40, 700, 'right', 330); x.strokeStyle = INK; x.lineWidth = 3; x.strokeRect(l, y + 30, r - l, 26); x.fillStyle = INK; for (let a = 0; a < (r - l - 8) * k; a += 9) x.fillRect(l + 5 + a, y + 35, 5, 16);      // filled in by hand, stroke after stroke
@@ -99,11 +113,19 @@ export class Letter {
     // The hand comes up, closes around it and brings it in front of you, back side first.
     const reach = ease(u / 0.42), turn = ease((u - 0.42) / 0.75), slide = ease((u - 1.5) / 0.7), away = ease((u - 2.15) / 0.55), H0 = this.held; if (reach >= 1) this.sound('letter_grab');
     env.position.lerpVectors(H0.p, V(0, -0.12, -1.75), turn); env.rotation.set(lerp(H0.r.x, -0.12, turn), lerp(H0.r.y, Math.PI, turn), lerp(H0.r.z, 0, turn)); if (u > 1.15) this.sound('letter_open'); this.flap.rotation.x = lerp(0, 2.75, ease((u - 1.1) / 0.45)); env.position.y -= away * 1.5; env.position.x -= away * 0.5; env.rotation.z += away * 0.5; env.visible = away < 1;
-    const far = Math.max(1, 0.8 / this.cam.aspect), Z = -2.02 * far; page.position.set(0, lerp(-0.1, 0.0, slide) + slide * (1 - away) * 0.34 - out * 2, lerp(-1.77, Z, away)); page.rotation.set(-0.05 + Math.sin(T * 1.3) * 0.006, Math.sin(T * 0.9) * 0.012, out * 0.12); const un = ease((u - 2.5) / 0.6), un2 = ease((u - 2.75) / 0.6); this.parts[0].rotation.x = lerp(3.08, 0.05, un); this.parts[2].rotation.x = lerp(-3.02, -0.06, un2); this.parts[2].position.z = lerp(0.004, 0, un2); this.parts[0].position.z = lerp(0.008, 0, un);
+    const far = Math.max(1, 0.8 / this.cam.aspect), Z = -2.02 * far; page.position.set(-(this.aside || 0), lerp(-0.1, 0.0, slide) + slide * (1 - away) * 0.34 - out * 2, lerp(-1.77, Z, away)); page.rotation.set(-0.05 + Math.sin(T * 1.3) * 0.006, Math.sin(T * 0.9) * 0.012, out * 0.12); const un = ease((u - 2.5) / 0.6), un2 = ease((u - 2.75) / 0.6); this.parts[0].rotation.x = lerp(3.08, 0.05, un); this.parts[2].rotation.x = lerp(-3.02, -0.06, un2); this.parts[2].position.z = lerp(0.004, 0, un2); this.parts[0].position.z = lerp(0.008, 0, un);
     // Hands: on the envelope first, then on the lower corners of the page.
     const hold = (h, e) => { const a = V(e * (EW / 2 - 0.02), -0.1, 0.02), up = V(e * 0.5, -1.5, -1.5), b = env.position.clone().add(a.applyEuler(new THREE.Euler(0, 0, env.rotation.z * (turn < 1 ? 1 : 0)))), cc = V(e * (PW / 2 - 0.012), lerp(-0.12, -PH / 2 + 0.12, un2), 0.012).add(page.position); if (away > 0) b.set(e * (EW / 2 - 0.02), -0.22, -1.73); h.position.lerpVectors(up, b, e > 0 ? reach : turn).lerp(cc, away); h.rotation.z = (1 - (e > 0 ? reach : turn)) * -e * 0.4 + page.rotation.z; }; hold(left, -1); hold(right, 1);
     // Then it is read: line after line, as a typewriter wrote it.
-    const n = Math.max(0, Math.floor((u - 3.1) / 0.24)), last = this.d.lines.length + 3; if (n !== this.rows && this.rows !== last) { this.rows = Math.min(n, last); this.write(this.rows); if (this.rows === last && this.b.level > this.a.level) this.sound('letter_stamp'); } this.done = this.rows === last; this.say(this.shut === null && this.done ? 'away' : null, 'Put it away');
+    const n = Math.max(0, Math.floor((u - 3.1) / 0.24)), last = this.d.lines.length + 3; if (n !== this.rows && this.rows !== last) { this.rows = Math.min(n, last); this.write(this.rows); if (this.rows === last && this.b.level > this.a.level) this.sound('letter_stamp'); } this.done = this.rows === last; if (this.chest) this.bring(T, out); this.say(this.shut === null && this.done ? 'away' : null, 'Put it away');
+  }
+  /** The right hand lets go of the page, comes back with the case and it opens. */
+  bring(T, out) {
+    if (!this.done) { this.chest.visible = false; return; } this.read ??= T + 0.35; const u = T - this.read, C = this.chest, hand = this.hands[1], A = this.cam.aspect, wide = A > 1.32, Z = -1.96, halfW = Math.tan(20 * Math.PI / 180) * 1.96 * A, full = wide ? Math.min(0.2, Math.max(0, halfW - PW / 2 - 0.12)) : 0, room = wide ? halfW - PW / 2 * 0.97 - 0.07 + full : halfW * 1.9, s = Math.min(0.88, room / C.wide), X = wide ? PW / 2 - full + 0.01 + room / 2 : 0, go = ease(u / 0.4), up = ease((u - 0.42) / 0.7), open = ease((u - 1.15) / 0.7); this.done = u > 1.5; C.visible = u > 0.4; this.aside = full * ease(u / 0.8);
+    const y = lerp(-1.45, (wide ? -0.32 : -0.42) * (0.5 + s / 2), up) - out * 1.8; C.scale.setScalar(s); C.position.set(X, y, Z); C.rotation.set(-0.06 + Math.sin(T * 1.2) * 0.008, (wide ? -0.1 : 0) + Math.sin(T * 0.8) * 0.014, -out * 0.1); this.lid.rotation.x = -open * 2.98; if (open > 0) this.sound('letter_case');
+    // They hang loose: they swing out when the lid goes up, and catch the light.
+    const loose = Math.exp(-Math.max(0, u - 1.2) * 0.9); this.gems.forEach((g, i) => { g.rotation.z = Math.sin(u * 5.2 + i) * 0.13 * loose * open; g.rotation.y = Math.sin(T * 0.9 + i * 0.8) * 0.34 * open; g.position.z = 0.012 + open * 0.05; });
+    const low = V(0.75, -1.55, -1.6), at = V(X + C.wide * s / 2 - 0.01, y - 0.34 * s - 0.035, Z + 0.05); if (u < 0.42) hand.position.lerp(low, go); else hand.position.lerpVectors(low, at, up); hand.rotation.z = (1 - up) * -0.3;
   }
   render(r) {
     if (!this.on || this.t < 0) return; const c = r.getSize(new THREE.Vector2()), auto = r.autoClear, target = r.getRenderTarget(); this.cam.aspect = c.x / c.y; this.cam.updateProjectionMatrix(); r.setRenderTarget(null); r.autoClear = false; r.clearDepth(); r.render(this.scene, this.cam); r.autoClear = auto; r.setRenderTarget(target);
