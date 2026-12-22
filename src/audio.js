@@ -1,4 +1,5 @@
 import { pick, rand, clamp } from './math.js';
+import { Music } from './music.js';
 
 // Your own recordings. Drop files into /sounds, in any subfolder, named after the events in NEW_SOUNDS.md ("m4a1_shot_1.mp3", "explosion_2.wav"...)
 // and they replace the stand-ins below. A trailing _number marks variations that are picked at random.
@@ -8,6 +9,8 @@ const CUSTOM = import.meta.glob(['/sounds/**/*.{mp3,wav,ogg,m4a,flac}', '!/sound
 const eventOf = (p) => { const n = p.split('/').pop().replace(/\.\w+$/, '').toLowerCase(); return n.startsWith('a10_gau8') ? 'a10_gau8' : n.replace(/[_-]?\d+$/, '').replace(/\+$/, '').replace(/^single_/, '').replace('footstep_concrete', 'footstep').replace('launch_new', 'launch'); };
 /** Recorded for things that are not in the game yet: not even fetched. Take a name out of this list when its gun or vehicle comes. */
 const LATER = /^(bren_|chauchat_|dp28_|drum_|lewis_|m240b_|m60_|madsen_|mrad_|panzerfaust3_|rp[dk]_|sks_|smle_|t62_|ultimax_|wyvern_)/;
+/** Only for the headquarters: the war does not fetch them. */
+const HALL = /^(camp_|crate_|lobby_(?!phone_ring)|ui_(deploy|page|error)$)/;
 /** Voices of single vehicles. Each map fetches only those it needs (`skip`, set by the war); the Depot none. */
 const MACHINES = /^(vickers|bradley|btr82|su30|a10|ka52|blackhawk|m134|panzer3|leichttraktor|bismarck|typexxi|tiger_(engine|gun)|tracks_clank|landing_gear|avalanche|train)/;
 const K = (name, n, from = 0) => [...Array(n)].map((_, i) => `${name}_00${i + from}`);
@@ -88,15 +91,21 @@ Object.assign(LEVEL, {
   avalanche: 0.46, train_engine: 0.12, train_wheels: 0.1, train_whistle: 0.24, train_brakes: 0.17,
   missle_locked_on: 0.16, locked_on: 0.11, looking_lock_on: 0.07, ciws: 0.2, jet_cannon: 0.2, hornet_cannon: 0.2, wasp_minigun: 0.19, aatank: 0.1, jet_engine: 0.13, hornet_engine: 0.13, buzzard_engine: 0.12,
 });
+// The headquarters, buttons and music. Paper and switches are the quietest of all; music stays under the voices of the war, and a blast presses it down.
+Object.assign(LEVEL, {
+  ui_hover: 0.012, ui_click: 0.05, ui_back: 0.045, ui_page: 0.05, ui_switch: 0.035, ui_error: 0.07, ui_deploy: 0.2, lobby_map: 0.08, lobby_projector: 0.06, lobby_radio: 0.045, lobby_phone_up: 0.06, lobby_phone_ring: 0.1, crate_open: 0.16, crate_take: 0.07, rank_up: 0.17,
+  camp_fire: 0.05, camp_rain: 0.03, camp_talk: 0.035, camp_truck: 0.07, camp_plane: 0.06,
+  music_lobby_old: 0.06, music_lobby_modern: 0.06, music_loading: 0.07, music_last_minutes: 0.055, music_victory: 0.12, music_defeat: 0.09,
+});
 /** How loud an event is meant to be, whoever recorded it. "m4a1_mag_in" counts as "mag_in". */
 const levelOf = (ev) => LEVEL[ev] ?? LEVEL[ev.replace(/^[a-z0-9]+_(?=(mag|bolt|shell_insert|latch|dry))/, '')] ?? 0.09;
 /** Big things carry further than small ones: 1 is an ordinary sound, 0.2 is heard across the city. */
-const CARRY = { avalanche: 0.14, train_whistle: 0.3, train_brakes: 0.6, ac130_25mm: 0.5, ac130_40mm: 0.4, ac130_105mm: 0.22, bismarck_main_gun: 0.2, bismarck_secondary: 0.35, tiger_gun: 0.5, panzer3_gun: 0.55, leichttraktor_gun: 0.6, vickers_cannon: 0.5, bradley_cannon: 0.6, btr82_cannon: 0.6, ka52_cannon: 0.6, tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, ba50_shot: 0.55, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
+const CARRY = { camp_truck: 0.2, camp_plane: 0.2, avalanche: 0.14, train_whistle: 0.3, train_brakes: 0.6, ac130_25mm: 0.5, ac130_40mm: 0.4, ac130_105mm: 0.22, bismarck_main_gun: 0.2, bismarck_secondary: 0.35, tiger_gun: 0.5, panzer3_gun: 0.55, leichttraktor_gun: 0.6, vickers_cannon: 0.5, bradley_cannon: 0.6, btr82_cannon: 0.6, ka52_cannon: 0.6, tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, ba50_shot: 0.55, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
 /** Who wins when too much happens at once. 3: blasts, your own gun, what the game tells you. 2: weapons. 1: the rest. 0: steps, shells on the floor, dirt. */
-const rank = (ev, own) => (own || /^(explosion|bismarck_main|tower_collapse|avalanche|leviathan|torpedo_hit|stun_bang|thunder|flag_|whistle|wave_)/.test(ev) ? 3 : /_(shot|launch|projectile|gun|cannon|secondary)$|^ac130_\d|missle|missile|rocket|_guns|flak|fly_?by|whistle|splash|plane_|glass/.test(ev) ? 2 : /^(footstep|shell_drop|shotgun_shell|mag_|prone|debris|grenade_bounce|bullet_whiz)/.test(ev) ? 0 : 1);
+const rank = (ev, own) => (own || /^(explosion|bismarck_main|tower_collapse|avalanche|leviathan|torpedo_hit|stun_bang|thunder|flag_|whistle|wave_|ui_|lobby_|crate_|rank_up)/.test(ev) ? 3 : /_(shot|launch|projectile|gun|cannon|secondary)$|^ac130_\d|missle|missile|rocket|_guns|flak|fly_?by|whistle|splash|plane_|glass/.test(ev) ? 2 : /^(footstep|shell_drop|shotgun_shell|mag_|prone|debris|grenade_bounce|bullet_whiz)/.test(ev) ? 0 : 1);
 const BLAST = /^(explosion_low|tower_collapse|leviathan|torpedo_hit|bismarck_main_gun|avalanche)$/, MOST = 32;      // what presses everything else down, and how many sounds may play at once
 const HANDLING = /(mag_(out|in|drop)|bolt_\w+|shell_insert|latch|dry_fire|weapon_swap|grenade_pin|throw)$|^belt_/;
-const LOOPS = /^(amb|fire_loop|stuka_siren|aatank$)|_(engine|tracks|wheels|rotor|afterburner|clank)$/, BURSTS = /^(ciws|(jet|hornet)_cannon|\w+_minigun|a10_gau8|m134_fire_loop)$/;
+const LOOPS = /^(amb|camp_(fire|rain|talk)$|fire_loop|stuka_siren|aatank$)|_(engine|tracks|wheels|rotor|afterburner|clank)$/, BURSTS = /^(ciws|(jet|hornet)_cannon|\w+_minigun|a10_gau8|m134_fire_loop)$/;
 
 function normLoop(b, ev) {
   const c = b.getChannelData(0); let sq = 0, pk = 0;
@@ -104,6 +113,9 @@ function normLoop(b, ev) {
   const rms = Math.sqrt(sq / (c.length || 1)); if (!(pk > 0.001)) return null;
   return { b, gain: Math.min(16, (LEVEL[ev] ?? 0.16) / (rms || 1), 0.9 / pk) };
 }
+
+/** A loop whose end flows into its beginning: the last second is laid over the first. */
+function seam(b, ev) { const n = Math.round(b.sampleRate * 1.2), L = b.length - n; for (let k = 0; k < b.numberOfChannels; k++) { const c = b.getChannelData(k); for (let i = 0; i < n; i++) c[i] = c[i] * Math.sqrt(i / n) + c[L + i] * Math.sqrt(1 - i / n); } const o = normLoop(b, ev); return o && { ...o, from: 0, to: L / b.sampleRate }; }
 
 /** A recorded burst that plays for as long as they keep firing: the steady part only, cut from one bang to another, so the rhythm goes on. */
 function steady(b, ev) {
@@ -132,34 +144,39 @@ function trim(b, ev) {
     if (at.length > 1 && at[1] - at[0] > 34) { if (!big) end = Math.min(end, at[1] - 3); }                // the second bang comes long after the first: stop before it
     else if (at.length >= 3 && !big) { hit = full[full.length - 1] ?? hit; reach = 1; }
   }
-  let from = hit; if (/fly_?by|tower_collapse|avalanche/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
+  let from = hit; if (/fly_?by|tower_collapse|avalanche|^(camp_|lobby_|crate_|rank_up|ui_(page|deploy))/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
   if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : /^belt_/.test(ev) ? 190 : 100));
   let loud = 0; for (let i = from; i < end; i++) { let s = 0, k = 0; for (; k < 10 && i + k < end; k++) s += q[i + k]; loud = Math.max(loud, s / 10); }
   return { b, from: from * 0.005, dur: Math.max(0.06, (end - from) * 0.005 + 0.03), gain: Math.min(6, levelOf(ev) / Math.sqrt(loud || 1)) };
 }
 
 export class AudioBus {
-  constructor() { this.raw = {}; this.buf = {}; this.mine = {}; this.volume = 0.8; this.listener = { pos: null, right: null }; this.recent = {}; this.voices = []; this.blocked = null; this.skip = () => true; }
+  /** `only`: the names this page needs, when it is not a battle. */
+  constructor({ only = null } = {}) { this.only = only; const tunes = {}; for (const p in CUSTOM) { const ev = eventOf(p); if (ev.startsWith('music_')) (tunes[ev] ||= []).push(CUSTOM[p]); } this.music = new Music(tunes, normLoop); this.raw = {}; this.buf = {}; this.mine = {}; this.volume = 0.8; this.listener = { pos: null, right: null }; this.recent = {}; this.voices = []; this.blocked = null; this.skip = () => true; }
 
-  async load() {
+  load() { return (this.loading ||= this.fetchAll()); }
+  async fetchAll() {
     const get = (bank, key, url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => (bank[key] = bank[key] || []).push(b)).catch(() => {});
-    const jobs = []; for (const k in FILES) for (const f of FILES[k]) jobs.push(get(this.raw, k, `sfx/${f}.ogg`));
+    const jobs = [], one = {}; if (!this.only) for (const k in FILES) for (const f of FILES[k]) jobs.push(get(this.raw, k, `sfx/${f}.ogg`));
     // The wind beds are long: each is fetched when its weather comes, and only then.
-    this.rawMine = {}; this.beds = {}; for (const p in CUSTOM) { const bed = p.match(/\/amb_([a-z]+)[_-]?\d*\.\w+$/i); if (bed) { (this.beds[bed[1].toLowerCase()] ||= []).push(CUSTOM[p]); continue; } const ev = eventOf(p); if (LATER.test(ev) || (MACHINES.test(ev) && this.skip(ev))) continue; jobs.push(get(this.rawMine, ev, CUSTOM[p])); }
+    this.rawMine = {}; this.beds = {}; for (const p in CUSTOM) { const bed = p.match(/\/amb_([a-z]+)[_-]?\d*\.\w+$/i); if (bed) { (this.beds[bed[1].toLowerCase()] ||= []).push(CUSTOM[p]); continue; } const ev = eventOf(p); if (ev.startsWith('music_') || (this.only ? !this.only.test(ev) : HALL.test(ev))) continue; if (this.only && LOOPS.test(ev)) { (one[ev] ||= []).push(CUSTOM[p]); continue; } if (LATER.test(ev) || (MACHINES.test(ev) && this.skip(ev))) continue; jobs.push(get(this.rawMine, ev, CUSTOM[p])); } for (const ev in one) jobs.push(get(this.rawMine, ev, pick(one[ev])));
     await Promise.all(jobs);
   }
 
-  /** Needs a user gesture. */
-  async start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+  /** The way to the loudspeaker. It opens by itself after the first click, or at once if the browser trusts this page already. */
+  open() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' })); this.out = ctx.createGain(); this.out.gain.value = this.volume;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16; this.ear = ctx.createBiquadFilter(); this.ear.type = 'lowpass'; this.ear.frequency.value = 20000; // The loudest moments lean against a soft ceiling instead of crackling.
     const low = ctx.createGain(), roof = ctx.createWaveShaper(); low.gain.value = 1 / 1.8; roof.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = (i / 1024 - 1) * 1.8, a = Math.abs(x); return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); });
     this.out.connect(this.ear).connect(comp).connect(low).connect(roof).connect(ctx.destination);
     // Two ways to the speakers: `top` for blasts, your own gun and messages, `rest` for everything a blast presses down for a moment. The wind goes through `bedF`, which closes when you are inside.
-    this.top = ctx.createGain(); this.rest = ctx.createGain(); this.top.connect(this.out); this.rest.connect(this.out); this.bedIn = ctx.createGain(); this.bedF = ctx.createBiquadFilter(); this.bedF.type = 'lowpass'; this.bedF.frequency.value = 20000; this.bedIn.connect(this.bedF).connect(this.rest);
+    this.top = ctx.createGain(); this.rest = ctx.createGain(); this.top.connect(this.out); this.rest.connect(this.out); this.bedIn = ctx.createGain(); this.bedF = ctx.createBiquadFilter(); this.bedF.type = 'lowpass'; this.bedF.frequency.value = 20000; this.bedIn.connect(this.bedF).connect(this.rest); this.music.attach(ctx, this.rest);
+  }
+  async start() {
+    this.open(); if (this.told) return; this.told = true; const ctx = this.ctx; await this.loading;
     const decode = async (from, to) => { for (const k in from) to[k] = (await Promise.all(from[k].map((b) => ctx.decodeAudioData(b.slice(0)).catch(() => null)))).filter(Boolean); };
-    await decode(this.raw, this.buf); await decode(this.rawMine, this.mine); for (const k in this.mine) this.mine[k] = this.mine[k].map((b) => (LOOPS.test(k) ? normLoop(b, k) : BURSTS.test(k) ? steady(b, k) : trim(b, k))).filter(Boolean);
+    await decode(this.raw, this.buf); await decode(this.rawMine, this.mine); for (const k in this.mine) this.mine[k] = this.mine[k].map((b) => (k.startsWith('camp_') && LOOPS.test(k) ? seam(b, k) : LOOPS.test(k) ? normLoop(b, k) : BURSTS.test(k) ? steady(b, k) : trim(b, k))).filter(Boolean);
     this.ambience(this.scene || 'dusk');
   }
 
@@ -179,7 +196,7 @@ export class AudioBus {
   behind(p, d) { return !!this.blocked && d > 4 && d < 150 && !!this.blocked(p); }
 
   /** Both 0..1; 0.8 is how loud everything was mixed. */
-  level(all, bed) { this.volume = all; this.bedVol = (bed / 0.8) * 0.35; if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(all, t, 0.03); if (this.bed?.g) this.bed.g.gain.setTargetAtTime(this.bedVol * this.bed.gain, t, 0.05); }
+  level(all, bed, music = 0.8) { this.volume = all; this.music.level(music / 0.8); this.bedVol = (bed / 0.8) * 0.35; if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(all, t, 0.03); if (this.bed?.g) this.bed.g.gain.setTargetAtTime(this.bedVol * this.bed.gain, t, 0.05); }
   /** Background loop of a mood ("amb_night"), faded over the last one. Several recordings ("amb_night2"): one of them, never the same twice running. Silent until you add the file. */
   ambience(name) {
     this.scene = name; if (!this.ctx || this.bed?.name === name) return; const old = this.bed, t = this.ctx.currentTime, bed = (this.bed = { name }); if (old?.g) { old.g.gain.setTargetAtTime(0, t, 1.2); old.s.stop(t + 7); }
@@ -216,6 +233,7 @@ export class AudioBus {
 
   /** Plays one event by name: your file when there is one, otherwise its stand-in. */
   play(ev, { vol = 1, at = null, rate = 1, muffle = 0, near = CARRY[ev] ?? 1 } = {}) {
+    if (ev.startsWith('music_')) { this.music.sting(ev); return; }
     if (!this.ctx || this.ctx.state !== 'running') return; const P = this.listener.pos, far = at && P ? Math.hypot(at.x - P.x, at.z - P.z) : 0, own = !at; let loud = (vol * levelOf(ev)) / (1 + far * 0.1 * near); if (loud < 0.0015) return;
     // The same event twice in one moment is heard once, the louder of the two: a far rifle never swallows yours.
     const now = performance.now(), R = this.recent[ev]; if (R && now - R.t < 12 && loud <= R.loud * 1.3) return; this.recent[ev] = { t: now, loud };

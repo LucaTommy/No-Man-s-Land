@@ -1617,4 +1617,10 @@ export default {
   "{} / {} points": "{} / {} points",
   "New rifles on Dustline": "Nouveaux fusils sur Dustline",
   "Each army has a rifle of its own, medics carry a pump rifle, and scouts the heaviest rifle there is.": "Chaque armée a son propre fusil, les médecins portent un fusil à pompe et les éclaireurs le fusil le plus lourd qui soit.",
+  "Music": "Musique",
+  "In the headquarters, on the way to the battle, and in the last two minutes of a close round": "Au quartier général, en route vers la bataille et dans les deux dernières minutes d’une manche serrée",
+  "Music and a living headquarters": "De la musique et un quartier général vivant",
+  "Music in the headquarters, on the way to the battle and in the last minutes of a close round.": "De la musique au quartier général, en route vers la bataille et dans les dernières minutes d’une manche serrée.",
+  "The fire crackles, soldiers talk, trucks and planes pass by.": "Le feu crépite, les soldats parlent, des camions et des avions passent.",
+  "Music has its own volume in the settings.": "La musique a son propre volume dans les réglages.",
 };

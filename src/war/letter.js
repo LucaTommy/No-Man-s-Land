@@ -117,7 +117,7 @@ export class Letter {
     // Hands: on the envelope first, then on the lower corners of the page.
     const hold = (h, e) => { const a = V(e * (EW / 2 - 0.02), -0.1, 0.02), up = V(e * 0.5, -1.5, -1.5), b = env.position.clone().add(a.applyEuler(new THREE.Euler(0, 0, env.rotation.z * (turn < 1 ? 1 : 0)))), cc = V(e * (PW / 2 - 0.012), lerp(-0.12, -PH / 2 + 0.12, un2), 0.012).add(page.position); if (away > 0) b.set(e * (EW / 2 - 0.02), -0.22, -1.73); h.position.lerpVectors(up, b, e > 0 ? reach : turn).lerp(cc, away); h.rotation.z = (1 - (e > 0 ? reach : turn)) * -e * 0.4 + page.rotation.z; }; hold(left, -1); hold(right, 1);
     // Then it is read: line after line, as a typewriter wrote it.
-    const n = Math.max(0, Math.floor((u - 3.1) / 0.24)), last = this.d.lines.length + 3; if (n !== this.rows && this.rows !== last) { this.rows = Math.min(n, last); this.write(this.rows); if (this.rows === last && this.b.level > this.a.level) this.sound('letter_stamp'); } this.done = this.rows === last; if (this.chest) this.bring(T, out); this.say(this.shut === null && this.done ? 'away' : null, 'Put it away');
+    const n = Math.max(0, Math.floor((u - 3.1) / 0.24)), last = this.d.lines.length + 3; if (n !== this.rows && this.rows !== last) { this.rows = Math.min(n, last); this.write(this.rows); if (this.rows === last && this.b.level > this.a.level) { this.sound('letter_stamp'); this.sound('rank_up'); } } this.done = this.rows === last; if (this.chest) this.bring(T, out); this.say(this.shut === null && this.done ? 'away' : null, 'Put it away');
   }
   /** The right hand lets go of the page, comes back with the case and it opens. */
   bring(T, out) {

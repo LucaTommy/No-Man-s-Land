@@ -47,46 +47,4 @@ Already recorded, but waiting for the thing that makes the sound (they are not l
 
 # Lobby, menus and music
 
-Put these in a new folder `sounds/Lobby`. The game does not ask for them yet: I connect them when the files are there. All without voices, unless it says so.
-
-## Music
-
-Instrumental, no singing. Start softly, without a hard first beat. The lobby pieces must loop: the end should lead back into the start.
-
-- `music_lobby_old`: headquarters in 1944. Slow, sad and proud: low strings, a lonely horn, a soft snare drum far away. 2 to 3 minutes, loop
-- `music_lobby_modern`: headquarters today. Dark and tense: deep pulsing synth, low strings, slow heavy drums. 2 to 3 minutes, loop
-- `music_loading`: the way to the battle. Drums and strings that build up and stay tense, 30 to 40 seconds, loop
-- `music_last_minutes`: the last two minutes of a close round. Fast war drums and short, hard strings, no melody, so that shots stay easy to hear. 60 seconds, loop
-- `music_victory`: the end of a won round. Full orchestra, brass and choir "aah", big but dignified, 12 to 15 seconds, fades out
-- `music_defeat`: the end of a lost round. One cello or trumpet over quiet strings, 12 to 15 seconds, fades out
-
-## Buttons and pages
-
-Real objects from a headquarters, no electronic beeps. Dry, close and quiet.
-
-- `ui_hover`: a fingertip brushing over paper, very soft, under 0.1 seconds. Three versions
-- `ui_click`: a small metal switch or typewriter key, under 0.15 seconds. Three versions
-- `ui_back`: the same switch going back, a little lower, under 0.15 seconds
-- `ui_page`: turning one page of a heavy paper file, 0.4 seconds. Three versions
-- `ui_switch`: the click of a turning radio knob, for the settings, under 0.1 seconds
-- `ui_error`: a dull, short knock on wood, for a wrong code, 0.2 seconds
-- `ui_deploy`: the big red button. A heavy lever pulled down, then a deep hit that rings out, 1.5 seconds
-
-## The stations of the headquarters
-
-- `lobby_map`: a big paper map spread out on a wooden table, 0.8 seconds
-- `lobby_projector`: an old film projector starting and clicking on, 1.5 seconds (news)
-- `lobby_radio`: turning through radio static, 1 second (settings)
-- `lobby_phone_up`: picking up the receiver of an old field telephone, 0.6 seconds (friends)
-- `lobby_phone_ring`: a field telephone ringing twice, 2 seconds, when a friend joins your battle
-- `crate_open`: a crowbar opening a nailed wooden crate, the lid creaking and falling back, 2 seconds
-- `crate_take`: lifting a thing out of straw, 0.8 seconds
-- `rank_up`: one deep drum hit and a short, proud brass chord, 2 to 3 seconds, for a new level
-
-## Life in the camp
-
-- `camp_fire`: a small crackling fire, 20 to 30 seconds, loop
-- `camp_rain`: rain on a tent roof, 30 seconds, loop
-- `camp_talk`: a few soldiers talking quietly far away, no words to understand, 20 to 30 seconds, loop
-- `camp_truck`: a truck driving past in the distance, 6 to 8 seconds
-- `camp_plane`: a plane passing high above, 8 to 10 seconds
+All recorded and in the game since 22 December (`src/music.js`, `src/clicks.js`, `src/lobby/sound.js`). A new version of a piece is simply one more file with a number, such as `music_lobby_old5`.
