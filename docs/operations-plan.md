@@ -2,7 +2,7 @@
 
 Plan, 22 December 2026, changed the same evening after your answer: yes to all four decisions, light supplies, no sheet of rules, good balance, and a map nobody has seen before.
 
-**What exists now:** steps 1 and 2, the machines and **One Day** on Old Town. The rest is still a plan.
+**What exists now:** steps 1 and 2, the machines and **One Day** on Old Town. The rest is still a plan. One Day gets a map of its own next, see "Three maps, three ideas".
 
 ## One Day, as it is built
 
@@ -31,6 +31,47 @@ Measured over 48 whole days without a player: the attackers win 42%, a day lasts
 **How it explains itself:** the card shows one job, the one that matters where you are. Each machine has a sign with what you can do there. The first time you come close, you hear in one sentence what it is for. Lights run along the cable from the generator to the radio, and stop when it is cut.
 
 **Bot games, 70 whole days:** the attackers win 47 of 100. A day takes 11 and a half minutes on average, the shortest took almost 5. The bridge fell in 69 of the 70 days, the guns in 57, the radio in 43.
+
+## Three maps, three ideas (waiting for your yes)
+
+Each operation gets a map of its own and **one thing you can do nowhere else**. The rule stays the same everywhere (break it, then keep them from repairing it), so nobody has to learn the mode again.
+
+| Map | When | The one new thing | What you do with it |
+|---|---|---|---|
+| **1. The Loop** (One Day gets its own map) | 1944, dawn to dusk | **Mist** | Attack while nobody can see far, before the sun lifts it |
+| **2. The Drowned Town** | Today, T-62 | **Water** | Raise and lower it: boats become wrecks, roofs become houses |
+| **3. Blackout** | 1944, one night | **Light** | Switch streets on and off: whoever has the power decides who is seen |
+
+### 1. The Loop
+
+A small town on a hill, and a river that runs round it on three sides. The streets climb in steps to the square at the top, so from every place you see where you have to go.
+
+- **The bridge** crosses the narrowest part of the river, right under the town. It is the only way for tanks. On foot you can wade at two shallow places.
+- **The guns** stand in a chalk quarry on the other bank: white walls, one road in, and a path along the edge from above.
+- **The radio** stands in a ruined castle on the ridge. Its generator is down in the watermill, so the cable runs down the whole slope.
+- **New, the mist:** at dawn it lies in the valley. Down there you see about 40 metres, on the hill everything is clear. It lifts slowly during the first minutes. Attackers want to be across before that. Bots see no further in it than you do.
+- The three jobs you know stay as they are. Old Town goes back to being Old Town.
+
+### 2. The Drowned Town
+
+As planned below: day 1 on the lake, day 2 in the same place without water, day 3 in the dam. New on top of the changing water:
+
+- **Boats matter:** you tow a floating pier into place, and a boat sunk on day 1 is cover on day 2.
+- **Mud:** on the lake bed heavy tanks are slow, except on the old streets. Finding the streets is the way in.
+
+### 3. Blackout
+
+A city in 1944, one single night, with an air raid coming. Not a front line, but districts, and each has its own **substation**.
+
+- **Light is the weapon.** With power, the street lamps and searchlights of a district burn and you see whoever crosses. Without it the street is black, and you get close.
+- **Both sides want both.** Attackers cut the light to cross a square, then need it again to hold it. So the same switch changes hands many times.
+- **Noise gives you away.** In the dark, bots notice shots, engines and running, not a walking soldier.
+- **The raid:** three times in the night the sirens sound, and bombers come for the districts that are lit. Everybody then has a reason to switch off and go down into the metro tunnels, which join the districts.
+- **The heart:** the central station, under a glass roof.
+
+**What is difficult here:** many lamps cost a lot on your laptop. Today only a few real lights burn at once, near you, and it would have to stay like that. I would try one lit street first.
+
+**My order:** The Loop first, because its machines already work and only the ground and the mist are new. Then the water. Blackout last.
 
 ## The idea in short
 
