@@ -4,7 +4,7 @@ import { terrain } from '../ground.js';
 import { HX, HZ, WATER } from './land.js';
 import { BASES } from './map.js';
 import { ARMS, RACKS } from './arms.js';
-import { Motor, KINDS, Arm } from './motor.js';
+import { TRY, Motor, KINDS, Arm } from './motor.js';
 import { Pilot, Gunner, Rotor } from './pilot.js';
 import { MODERN } from './era.js';
 import { MAP } from './maps/index.js';
@@ -371,7 +371,7 @@ export class Gunship extends Plane {
   hurt(n, by, cause) { if (!this.off) super.hurt(n, by, cause); }
   update(dt) {
     if (this.state !== 'ready') return super.update(dt); if (!this.up) return; const p = this.pos, K = this.K, C = this.center; if (this.t > 0 || Math.hypot(p.x - C.x, p.z - C.z) < K.orbit * 1.7) this.t += dt;      // the clock starts when she is over the fight
-    if (!this.off) { const c = this.commander; if (c && this.I.circle) this.goal_.copy(this.I.circle); const G = this.goal_; G.x = clamp(G.x, 60 - HX, HX - 60); G.z = clamp(G.z, 60 - HZ, HZ - 60); const dx = G.x - C.x, dz = G.z - C.z, l = Math.hypot(dx, dz), go = Math.min(l, 16 * dt); if (l > 0.1) { C.x += (dx / l) * go; C.z += (dz / l) * go; } C.y = damp(C.y, terrain.base(C.x, C.z), 1, dt); if (this.t > K.stay || (!this.people.length && (this.idle += dt) > 25)) { this.leave(); } }
+    if (!this.off) { const c = this.commander; if (c && this.I.circle) this.goal_.copy(this.I.circle); const G = this.goal_; G.x = clamp(G.x, 60 - HX, HX - 60); G.z = clamp(G.z, 60 - HZ, HZ - 60); const dx = G.x - C.x, dz = G.z - C.z, l = Math.hypot(dx, dz), go = Math.min(l, 16 * dt); if (l > 0.1) { C.x += (dx / l) * go; C.z += (dz / l) * go; } C.y = damp(C.y, terrain.base(C.x, C.z), 1, dt); if (TRY && !this.people.length) { this.t = 0; this.idle = 4; } if (this.t > K.stay || (!this.people.length && (this.idle += dt) > 25)) { this.leave(); } }
     // Round and round with the guns, on the left side, towards the middle: the wanted heading is along the circle, bent in or out towards it.
     const x = p.x - C.x, z = p.z - C.z, l = Math.hypot(x, z) || 1, th = Math.atan2(z, x), bend = clamp((l - K.orbit) / 60, -1.1, 1.35), way = this.off ? Math.atan2(-Math.sign(BASES[this.home].x), 0) : -th + bend; this.spin = damp(this.spin, clamp(wrap(way - this.yaw) * 1.6, -1, 1) * K.turn, K.agile, dt); this.yaw = wrap(this.yaw + this.spin * dt); this.v = damp(this.v || K.cruise, K.cruise * (this.off ? 1.6 : l > K.orbit * 2.6 ? 2.6 : 1), 0.6, dt);
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), want = Math.max(C.y, terrain.base(clamp(p.x + fx * 40, 2 - HX, HX - 2), clamp(p.z + fz * 40, 2 - HZ, HZ - 2)) - 18) + K.high + (this.off ? 20 : 0); this.vy = damp(this.vy, clamp((want - p.y) * 0.5, -K.dive, K.climb), 1.5, dt); p.x += fx * this.v * dt; p.z += fz * this.v * dt; p.y += this.vy * dt; this.vel.set(fx * this.v, this.vy, fz * this.v); this.went += this.v * dt; this.lean = damp(this.lean || 0, (this.spin / K.turn) * K.bank, 2, dt); this.roll = this.lean; this.pitch = damp(this.pitch, this.vy * 0.012, 2, dt); this.edge = false;

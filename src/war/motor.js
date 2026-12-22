@@ -307,7 +307,7 @@ Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V(
 
 /** All the vehicles of both armies: where they stand, who gets in, and when the next one comes. */
 /** For testing on this computer only: ?try calls the giants (AC-130, Bismarck) at once and keeps their seats free. */
-const TRY = /^(localhost|127\.)/.test(globalThis.location?.hostname || '') && /[?&]try\b/.test(location.search);
+export const TRY = /^(localhost|127\.)/.test(globalThis.location?.hostname || '') && /[?&]try\b/.test(location.search);
 export class Fleet {
   constructor(match, map, on = {}, sky = null) { Object.assign(this, { match, map, on }); match.fleet = this; this.missiles = new Missiles(this); this.list = FLEET.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (MAKERS[KINDS[k].make] || Motor)(this, KINDS[k], i))); this.beat = 0; this.chutes = []; this.pads(); if (sky) this.list.push(...sky(this)); }
   /** Parking places: flat and free, close to headquarters and to a road. */
