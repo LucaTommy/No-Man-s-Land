@@ -94,13 +94,13 @@ class Torps {
 }
 
 // Operation Fjord: the Type XXI, faster under water than on it, and the battleship that comes when an army is losing (Fleet.lost). She lies at
-// anchor off the shore: nobody steers her. Whoever sits in fire control aims all four turrets. `hands`: how many bots man her, `event`: flags lost before she comes.
+// anchor off the shore: her bots leave her there, but a person in fire control can sail her. Whoever sits in fire control aims all four turrets. `hands`: how many bots man her, `event`: flags lost before she comes.
 const xxi = () => ({ ...submarine(0), id: 'xxi_0', model: 'typexxi', size: [0.8, 0.8, 0.8], name: 'Type XXI', about: 'Submarine, fastest under water', hp: 2100, wide: 3, long: 22, tall: 3, road: 9, off: 9, under: 11, draft: 1.3, dive: 5.4, torps: { n: 6, load: 13, speed: 29, range: 820, from: [[-0.7, -0.4, -21.5], [0.7, -0.4, -21.5]] },
   seats: [{ name: 'Captain', role: 'drive', shut: true, at: V(0, 4, 0) }, { name: 'Tower gun', role: 'gun', shut: true, at: V(0, 4.6, -3), mount: V(0, 5.2, -3.6), arm: 'flak38', tilt: [-0.3, 1.2], reach: 1.2, range: 300, dry: true }] });
 const bismarck = (t) => grow({
-  id: `bismarck_${t}`, make: 'boat', boat: true, model: 'bismarck', size: [1, 1, 1], name: t ? 'Captured Bismarck' : 'Bismarck', about: 'Battleship at anchor', team: t, tank: false, hp: 16000, wide: 7.3, long: 48, tall: 7, road: 9, off: 9, back: 1, turn: 0.05, gain: 0.3, weight: 900, face: [0.4, 0.4, 0.4], back_in: 1e9, stand: 500, view: [190, 820],
+  id: `bismarck_${t}`, make: 'boat', boat: true, model: 'bismarck', size: [1, 1, 1], name: t ? 'Captured Bismarck' : 'Bismarck', about: 'Battleship with four turrets', team: t, tank: false, hp: 16000, wide: 7.3, long: 48, tall: 7, road: 14, off: 14, back: 5, turn: 0.13, gain: 0.8, weight: 900, face: [0.4, 0.4, 0.4], back_in: 1e9, stand: 500, view: [190, 820],
   mortar: { arm: 'mortar600', at: [0, 5.2, 11.5], big: true }, guards: [[-4.6, 6, -2], [4.6, 6, -2], [-4.6, 6, 8], [4.6, 6, 8]].map((at) => ({ at, range: 250, flak: true })),
-  draft: 3.2, bob: [1.1, 1.4], lift: 0.002, lean: 0.01, yawLag: 0.3, glide: 0.1, smoke: ['Smoke_01'], anchor: true, event: 5, hands: 3,
+  draft: 3.2, bob: [1.1, 1.4], lift: 0.002, lean: 0.01, yawLag: 0.3, glide: 0.35, smoke: ['Smoke_01'], anchor: true, event: 5, hands: 3,
   seats: [{ name: 'Fire control', role: 'drive', shut: true, at: V(0, 10, -8) }, ...[-1, 1].map((s) => ({ name: s < 0 ? 'Flak, port' : 'Flak, starboard', role: 'gun', shut: true, at: V(s * 5, 4, 3), mount: V(s * 5.2, 6, 3), arm: 'flak38', tilt: [-0.3, 1.3], reach: 1.5, range: 320 })),
     ...[['A', 2.5, -25.32], ['B', 4, -18.5], ['C', 3.95, 18.88], ['D', 2.55, 25.82]].map(([n, y, z], i) => ({ name: `Turret ${n}`, role: 'gun', shut: true, at: V(0, y, z), mount: V(0, y, z), arm: 'navy380', bone: [`Bismarck_T${i}`], ...(i > 1 ? { face: Math.PI } : {}), tilt: [-0.12, 0.95], lay: 0.8, arc: 2.35, reach: 9, range: 950 })),
     ...[-1, 1].map((s) => ({ name: s < 0 ? '15 cm, port' : '15 cm, starboard', role: 'gun', shut: true, at: V(s * 5, 4, -4), mount: V(s * 5.6, 4.6, -4), arm: 'navy150', face: -s * Math.PI / 2, tilt: [-0.14, 0.95], lay: 1.1, arc: 1.45, reach: 2.5, range: 700 }))],
@@ -123,7 +123,7 @@ export class Boat extends Motor {
   get chest() { return this.mid.set(this.pos.x, this.pos.y + 1.2, this.pos.z); }
   /** The battleship comes in from the side of the map and drops anchor at her place. */
   steam(dt) { const P = this.pad, p = this.pos, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), left = (P.x - p.x) * fx + (P.z - p.z) * fz; this.v = damp(this.v, clamp(left * 0.14, 0, this.K.road), 0.6, dt); this.yaw = P.yaw; this.spin = this.drift = 0; p.x += fx * this.v * dt; p.z += fz * this.v * dt; this.vel.set(fx * this.v, 0, fz * this.v); this.slip.set(0, 0, 0); this.went += this.v * dt; const x = p.x, z = p.z; this.hulls(dt); p.x = x; p.z = z; }
-  arrive() { if (this.K.event && !this.called) { this.state = 'gone'; for (const b of this.boxes) b.on = false; this.t = 1e9; return; } this.order = null; this.sail(); if (this.K.anchor) { this.pos.x += Math.sin(this.pad.yaw) * 170; this.pos.z += Math.cos(this.pad.yaw) * 170; this.yaw = this.pad.yaw; this.place(); } }
+  arrive() { if (this.K.event && !this.called) { this.state = 'gone'; for (const b of this.boxes) b.on = false; this.t = 1e9; return; } this.order = null; this.free = false; this.sail(); if (this.K.anchor) { this.pos.x += Math.sin(this.pad.yaw) * 170; this.pos.z += Math.cos(this.pad.yaw) * 170; this.yaw = this.pad.yaw; this.place(); } }
   sail() { this.depth = this.ramp = this.drift = 0; this.I.dive = false; Object.assign(this.heave, { y: 0, v: 0, p: 0, pv: 0, r: 0, rv: 0 }); super.arrive(); this.torps?.fill(); this.vls?.fill(); this.mortar?.fill(); this.queue.length = 0; this.mortarAt = null; }
   stock() { super.stock(); this.torps?.fill(); this.vls?.fill(); if (this.mortar) this.mortar.left = this.mortar.D.carry; }
   /** Over headquarters' range a ship is never restocked by the trucks, so her own harbour does it. */
@@ -144,7 +144,7 @@ export class Boat extends Motor {
   under(x, z) { return WATER - this.map.land.keel(x, z); }
 
   drive(dt) {
-    if (this.K.anchor) { this.steam(dt); return; }
+    if (this.K.anchor) { const man = this.driver?.human && this.driver.alive; if (man && (this.I.gas || this.I.wheel)) this.free = true; if (!this.free) { this.steam(dt); return; } if (!man) { this.I.gas = this.I.wheel = 0; this.I.stop = true; } }      // once somebody weighed the anchor she stays wherever they leave her
     const K = this.K, I = this.I, p = this.pos, on = !!this.driver?.alive, hurt = this.health < 0.3 ? 0.7 : 1, sub = !!K.dive;
     if (sub) { this.depth = damp(this.depth, I.dive && on ? K.dive : 0, 0.45, dt); }
     const top = (sub && this.dived ? K.under : K.road) * hurt, gas = on ? I.gas || 0 : 0; this.helm = damp(this.helm || 0, on ? I.wheel || 0 : 0, 1.4, dt);      // the rudder takes its time to come over
@@ -163,7 +163,7 @@ export class Boat extends Motor {
       else { p.x = ox; p.z = oz; if (q > 2) { this.yaw = oyaw; this.spin *= 0.3; } const e = this.v >= 0 ? 1 : -1, lx = p.x + e * fx * K.long * 0.8 - fz * K.wide * 2, lz = p.z + e * fz * K.long * 0.8 + fx * K.wide * 2, gx = p.x + e * fx * K.long * 0.8 + fz * K.wide * 2, gz = p.z + e * fz * K.long * 0.8 - fx * K.wide * 2, k = Math.sign(this.under(gx, gz) - this.under(lx, lz)); p.x += fz * k * 1.8 * dt; p.z -= fx * k * 1.8 * dt; if (q > 6 && !this.knocked) { this.knocked = true; this.hurt((q - 5) * 22, null, { id: K.id }); this.fleet.on.knock?.(this, q); this.heave.pv += 0.6 * Math.sign(this.v); } this.v *= -0.25; this.drift *= 0.3; }
     } else this.knocked = false;
     this.vel.set(fx * this.v + rx * this.drift + this.slip.x, 0, fz * this.v + rz * this.drift + this.slip.z); this.went += q * dt;
-    this.hulls(dt); this.bump(dt); p.x = clamp(p.x, 8 - HX, HX - 8); p.z = clamp(p.z, 8 - HZ, HZ - 8);
+    this.hulls(dt); this.bump(dt); const rim = K.anchor ? 40 : 8; p.x = clamp(p.x, rim - HX, HX - rim); p.z = clamp(p.z, rim - HZ, HZ - rim);
     if (K.beach) this.ramp = damp(this.ramp, this.beached && q < 1.5 ? 1 : 0, 2.2, dt);
     if (this.torps) { this.torps.update(dt); if (I.fire && on && this.torps.ready && !(sub && this.depth > K.dive + 0.5)) this.launch(); }
   }
