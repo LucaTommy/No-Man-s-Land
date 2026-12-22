@@ -2,6 +2,7 @@ import { clamp } from '../math.js';
 import { Solids } from '../nav.js';
 import { terrain } from '../ground.js';
 import { HX, HZ, WATER } from './land.js';
+import { MAP } from './maps/index.js';
 
 // Everything people bump into, hide behind and walk around on the big map. Thousands of things stand here, so they are kept in
 // squares of 8 m and every question only looks at the squares it touches.
@@ -75,6 +76,8 @@ export class Field {
     for (let j = 0; j < WZ; j++) for (let i = 0; i < WX; i++) { const x = i + 0.5 - HX, z = j + 0.5 - HZ, k = j * WX + i, c = Math.abs(x) > HX - 6 || Math.abs(z) > HZ - 6 ? 0 : pace(x, z); this.cost[k] = c || 255; this.block[k] = c ? 0 : 1; }
     for (const b of this.solids.list) this.stamp(b);
   }
+  /** The water stands somewhere else now: how hard every place in the box [x0, z0, x1, z1] is to cross. */
+  recost(pace, [x0, z0, x1, z1]) { for (let j = Math.floor(z0 + HZ); j < z1 + HZ; j++) for (let i = Math.floor(x0 + HX); i < x1 + HX; i++) this.cost[j * WX + i] = pace(i + 0.5 - HX, j + 0.5 - HZ) || 255; this.two = null; }
   /** Blocks the ground under a thing, or opens it again once the thing is gone. */
   stamp(b) {
     const R = 0.36, ex = Math.abs(b.c) * b.hw + Math.abs(b.s) * b.hd + R, ez = Math.abs(b.s) * b.hw + Math.abs(b.c) * b.hd + R;
@@ -100,7 +103,7 @@ export class Field {
   /** Where vehicles can drive, in squares of two metres: { tank, jeep }. A tank flattens fences and trees and only goes round what is really solid. */
   broad(map) {
     const make = (wide, limit, trench, ford) => {
-      const W = new Uint8Array(FX * FZ); for (let j = 0; j < FZ; j++) for (let i = 0; i < FX; i++) { const x = i * 2 + 1 - HX, z = j * 2 + 1 - HZ, w = map.wetness(x, z), n = terrain.normal(x, z, N1).y, h = map.land.at(x, z) - map.land.base(x, z); W[j * FX + i] = Math.abs(x) > HX - 12 || Math.abs(z) > HZ - 12 || map.land.at(x, z) < -1.6 ? 0 : w < 0.5 && map.land.at(x, z) < WATER - 0.1 ? ford : clamp(Math.round((map.road(x, z) < 0 ? 6 : 12) + (1 - n) * 60 + (h < -0.45 ? trench : 0)), 5, 80); }
+      const W = new Uint8Array(FX * FZ); for (let j = 0; j < FZ; j++) for (let i = 0; i < FX; i++) { const x = i * 2 + 1 - HX, z = j * 2 + 1 - HZ, w = map.wetness(x, z), n = terrain.normal(x, z, N1).y, h = map.land.at(x, z) - map.land.base(x, z); W[j * FX + i] = Math.abs(x) > HX - 12 || Math.abs(z) > HZ - 12 || (MAP.lake ? map.moat?.(x, z) || map.deep(x, z) : map.land.at(x, z) < -1.6) ? 0 : MAP.lake && map.land.at(x, z) < WATER - 0.15 ? ford : w < 0.5 && map.land.at(x, z) < WATER - 0.1 ? ford : clamp(Math.round((map.road(x, z) < 0 ? 6 : 12) + (1 - n) * 60 + (h < -0.45 ? trench : 0)), 5, 80); }
       for (const b of this.solids.list) {
         const P = b.prop, soft = P && P.hp < limit && !/Barricade/.test(P.name), R = wide, ex = Math.abs(b.c) * b.hw + Math.abs(b.s) * b.hd + R, ez = Math.abs(b.s) * b.hw + Math.abs(b.c) * b.hd + R;
         for (let j = Math.max(0, Math.floor((b.z - ez + HZ) / 2)); j <= Math.min(FZ - 1, Math.floor((b.z + ez + HZ) / 2)); j++) for (let i = Math.max(0, Math.floor((b.x - ex + HX) / 2)); i <= Math.min(FX - 1, Math.floor((b.x + ex + HX) / 2)); i++) {
@@ -179,7 +182,7 @@ export class Field {
   hide(p, from, r, want = null) {
     let best = null, bs = 1e9; const S = this.solids;
     for (let j = S.q(p.z - r, HZ, QZ); j <= S.q(p.z + r, HZ, QZ); j++) for (let i = S.q(p.x - r, HX, QX); i <= S.q(p.x + r, HX, QX); i++) for (const c of this.nooks[j * QX + i] || []) {
-      if (c.user || (c.b && !c.b.on)) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d > r) continue; const fx = from.x - c.x, fz = from.z - c.z, l = Math.hypot(fx, fz) || 1; if (l < 5) continue;
+      if (c.user || (c.b && !c.b.on) || (MAP.lake && terrain.at(c.x, c.z) < WATER - 0.6)) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d > r) continue; const fx = from.x - c.x, fz = from.z - c.z, l = Math.hypot(fx, fz) || 1; if (l < 5) continue;
       if (!c.any && (c.nx * fx + c.nz * fz) / l > -0.45) continue; const s = d + (c.any ? -2 : 0) + (want ? want(c, d, l) : 0) + Math.random() * 2; if (s < bs) { bs = s; best = c; }
     }
     return best;

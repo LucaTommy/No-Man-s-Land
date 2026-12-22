@@ -12,7 +12,10 @@ import { CANYON, SLICE, cut, rock } from './canyon.js';
 // of ground that nothing ever dug into is drawn with one point every two metres; blocks with a trench or a crater get them all.
 // Because the in-between heights lie exactly on the coarse ones, no gap can open between the two.
 
-export const HX = MAP.size[0] / 2, HZ = MAP.size[1] / 2, WATER = -0.62;              // half the size of the map, height of the river
+export const HX = MAP.size[0] / 2, HZ = MAP.size[1] / 2, LOW = -0.62, HIGH = MAP.lake?.high ?? LOW;              // half the size of the map, height of the river; a lake that can be let in and out goes from LOW to HIGH
+/** How high the water stands right now. Everybody who imports it sees it change. */
+export let WATER = LOW;
+export const setWater = (y) => { WATER = y; U.tide.value = y; };
 const DEEP = 1.5, C = 0.5, NX = (HX * 2) / C + 1, NZ = (HZ * 2) / C + 1, G = 4, MX = (NX - 1) / G + 1, MZ = (NZ - 1) / G + 1, BLOCK = 32, T = BLOCK / C, BX = (HX * 2) / BLOCK, BZ = (HZ * 2) / BLOCK;
 export const GRID = { MX, MZ, STEP: G * C, NX, NZ, C };
 export const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -129,12 +132,14 @@ export class Land {
   }
 }
 
+/** For the shader: this much above the water, wherever that stands. */
+const tide = (d) => (MAP.lake ? `(tide+${d.toFixed(2)})` : (LOW + d).toFixed(2));
 /** Grass, roads, cobbles, ploughed fields, mud and blown-up earth, all from one small picture of the map and the shared noise. */
 function warGround(mat, splat) {
   mat.onBeforeCompile = (s) => {
-    share(s, { splatT: { value: splat }, glow: U.glow, ...(MAP.snow ? { snowT: U.snowT, falling: U.snow } : {}) }); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dug; varying vec2 vDug; varying vec3 vUp;' + (CANYON ? SLICE : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvDug=dug; vUp=normal;' + (CANYON ? ' transformed.y-=slice(position);' : '')); if (CANYON) s.uniforms.cutA = cut;;
+    share(s, { splatT: { value: splat }, glow: U.glow, ...(MAP.lake ? { tide: U.tide } : {}), ...(MAP.snow ? { snowT: U.snowT, falling: U.snow } : {}) }); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dug; varying vec2 vDug; varying vec3 vUp;' + (CANYON ? SLICE : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvDug=dug; vUp=normal;' + (CANYON ? ' transformed.y-=slice(position);' : '')); if (CANYON) s.uniforms.cutA = cut;;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 wPos, vUp; varying vec2 vDug; ${HEAD} uniform float glow; uniform sampler2D splatT${MAP.snow ? ', snowT; uniform float falling' : ''}; float pud, damp, open, snowy=0., tread=0., ripple=0., slick=0.; vec2 groove=vec2(0.);`)
+      varying vec3 wPos, vUp; varying vec2 vDug; ${HEAD} uniform float glow${MAP.lake ? ', tide' : ''}; uniform sampler2D splatT${MAP.snow ? ', snowT; uniform float falling' : ''}; float pud, damp, open, snowy=0., tread=0., ripple=0., slick=0.; vec2 groove=vec2(0.);`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 gp=wPos.xz, mp=gp/vec2(${HX * 2}.,${HZ * 2}.)+.5; vec4 n0=texture2D(noiseT,gp*.0043), n1=texture2D(noiseT,gp*.031), n2=texture2D(noiseT,vec2(gp.x*.94+gp.y*.34,gp.y*.94-gp.x*.34)*.137+.37), n3=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*.53)*.5+texture2D(noiseT,vec2(gp.x*.8-gp.y*.6,gp.x*.6+gp.y*.8)*.197+.2)*.5; n3=clamp((n3-.5)*1.35+.5,0.,1.); float near_=1.-smoothstep(70.,190.,distance(cameraPosition,wPos)); n3=mix(vec4(.5),n3,near_); n2=mix(vec4(.5),n2,.45+.55*near_);      // from a plane the small pattern would show as stripes
         vec4 sp=texture2D(splatT,mp${MAP.city ? '' : '+(n2.rg-.5)*vec2(.0011,.0014)'}); vec4 wx=texture2D(wallT,mp); vec2 wl=wx.rg; float steep=1.-smoothstep(.72,.93,normalize(vUp).y);
@@ -160,7 +165,7 @@ ${MAP.slides ? '        c=mix(c,vec3(.6,.65,.73)*(.8+.3*n2.r),smoothstep(.02,.4,
           float rag=(n3.r-.5)*.5+(n2.b-.5)*.35; open=smoothstep(.36,.5,vDug.x+rag*vDug.x); float lip=smoothstep(.16,.4,vDug.x+rag*vDug.x)*(1.-open); vec4 n4=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*1.1)*.5+texture2D(noiseT,vec2(gp.x*.6-gp.y*.8,gp.x*.8+gp.y*.6)*.43)*.5;
           vec3 earth=mix(vec3(.205,.14,.085),vec3(.12,.084,.056),smoothstep(.25,.75,n2.g))*(.55+.5*n3.g+.5*n4.r); earth=mix(earth,vec3(.3,.27,.235)*(.7+.5*n4.g),smoothstep(.64,.72,n4.b)*.6); ${MAP.snow ? 'float fresh=smoothstep(.6,.95,tread); open*=mix(.22+.5*smoothstep(.5,.7,n2.b),1.,fresh);' : MAP.desert ? 'earth=earth*1.55+vec3(.05,.025,.005);' : ''} c=mix(c,earth,open); c*=1.-.35*lip;
           float so=smoothstep(.06,.75,vDug.y+(n2.g-.5)*.4*step(.02,vDug.y)+(n3.b-.5)*.25*step(.02,vDug.y)); c=mix(c,vec3(.022,.019,.017),so*${MAP.snow ? 'mix(.16,.78,fresh)' : '.78'}); }
-        float shore=smoothstep(${(WATER + (MAP.snow ? 0.5 : 0.75)).toFixed(2)},${(WATER + 0.02).toFixed(2)},wPos.y+(n2.r-.5)*.5); c=mix(c,vec3(.19,.155,.11)*(.6+.6*n3.r),shore*.9);${MAP.naval ? ` float sand=smoothstep(${(WATER + (MAP.snow ? 1.15 : 1.7)).toFixed(2)},${(WATER + (MAP.snow ? 0.55 : 0.6)).toFixed(2)},wPos.y+(n2.g-.5)*.8)*(1.-steep*.8); c=mix(c,${MAP.snow ? 'mix(vec3(.085,.088,.095),vec3(.16,.16,.165),n3.r)' : MAP.desert ? 'mix(vec3(.6,.49,.32),vec3(.47,.36,.215),n3.r)' : 'mix(vec3(.36,.33,.25),vec3(.27,.25,.19),n3.r)'},sand*.85); snowy*=1.-sand; c=mix(c,vec3(.27,.26,.24)*(.55+.7*n3.b),steep*smoothstep(.3,.7,n1.r)*${MAP.snow ? '.45' : MAP.desert ? '0.' : '.9'});` : ''} c*=1.-.45*smoothstep(${(WATER + 0.08).toFixed(2)},${(WATER - 0.05).toFixed(2)},wPos.y);
+        float shore=smoothstep(${tide(MAP.snow ? 0.5 : 0.75)},${tide(0.02)},wPos.y+(n2.r-.5)*.5); c=mix(c,vec3(.19,.155,.11)*(.6+.6*n3.r),shore*.9);${MAP.naval ? ` float sand=smoothstep(${(WATER + (MAP.snow ? 1.15 : 1.7)).toFixed(2)},${(WATER + (MAP.snow ? 0.55 : 0.6)).toFixed(2)},wPos.y+(n2.g-.5)*.8)*(1.-steep*.8); c=mix(c,${MAP.snow ? 'mix(vec3(.085,.088,.095),vec3(.16,.16,.165),n3.r)' : MAP.desert ? 'mix(vec3(.6,.49,.32),vec3(.47,.36,.215),n3.r)' : 'mix(vec3(.36,.33,.25),vec3(.27,.25,.19),n3.r)'},sand*.85); snowy*=1.-sand; c=mix(c,vec3(.27,.26,.24)*(.55+.7*n3.b),steep*smoothstep(.3,.7,n1.r)*${MAP.snow ? '.45' : MAP.desert ? '0.' : '.9'});` : ''} c*=1.-.45*smoothstep(${tide(0.08)},${tide(-0.05)},wPos.y);${MAP.lake ? ' { float bed=smoothstep(' + (HIGH + 0.25).toFixed(2) + ',' + (HIGH - 0.6).toFixed(2) + ',wPos.y+(n2.r-.5)*.5); vec3 slime=mix(vec3(.13,.115,.075),vec3(.085,.105,.05),smoothstep(.45,.62,n2.b))*(.62+.7*n3.r); c=mix(c,slime,bed*.8*(1.-.45*rd)*(1.-.55*pv)); slick=max(slick,bed*smoothstep(.35,.62,n1.b*.6+n2.g*.4)*.8); }' : ''}
         float level=texture2D(noiseT,gp*.026,2.5).b*.8+texture2D(noiseT,gp*.11,2.).g*.2+rd*.1+mud*.12; pud=smoothstep(0.,.012,level-mix(1.04,.6,wet))*step(.01,wet)*(1.-steep)*smoothstep(.96,.985,normalize(vUp).y);
         pud=max(pud,rut*smoothstep(.6,.66,n1.b*.6+n2.g*.4)*(1.-open)*smoothstep(.97,.99,normalize(vUp).y)); damp=wet*(.65+.35*smoothstep(.2,.7,n2.r)); c*=1.-.45*max(damp,pud); c*=wl.r; diffuseColor.rgb=c;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${MAP.city ? '\ntotalEmissiveRadiance+=(diffuseColor.rgb+.015)*vec3(1.,.74,.46)*sp.b*glow*2.6;' : ''}`)      // the light of the street lamps and the shop windows
@@ -189,11 +194,11 @@ export function river(scene, course) {
 
 /** Sea water that moves: the swell lifts the surface (the boats ride the same waves), crests break white, a band of surf runs along the
  *  beach, and the shallows are clear enough to show the sand. One material for the whole sheet, all of it in the shader. */
-function waves() {
+function waves(moves = false) {
   const m = new THREE.MeshStandardMaterial({ color: '#2f4a4c', roughness: 0.2, transparent: true, envMapIntensity: 1.2, depthWrite: false, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
-    share(s); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float calm; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; uniform float time; ${SWELL_GLSL}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 p=(modelMatrix*vec4(position,1.)).xz; float k=clamp((calm-.5)/2.6,0.,1.), h=swell(p,time); transformed.y+=h*k; vSlope=slope(p,time)*k; vCalm=k; vCrest=h*k; vDepth=calm; }');
+    share(s, moves ? { tide: U.tide } : {}); worldPos(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${moves ? 'uniform float tide;' : ''} attribute float calm; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; uniform float time; ${SWELL_GLSL}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 p=(modelMatrix*vec4(position,1.)).xz; float deep=calm'+(moves?'+tide':'')+', k=clamp((deep-.5)/2.6,0.,1.), h=swell(p,time); transformed.y+=h*k; vSlope=slope(p,time)*k; vCalm=k; vCrest=h*k; vDepth=deep; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wPos; varying float vCalm, vCrest, vDepth; varying vec2 vSlope; float plate=0.; ${HEAD}`).replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 p=wPos.xz; float a=texture2D(noiseT,p*.021+vec2(time*.006,time*.011)).g, b=texture2D(noiseT,p*.17+vec2(time*.03,-time*.02)).r, f=texture2D(noiseT,p*.55+vec2(-time*.05,time*.07)).b;
           ${MAP.snow ? 'vec3 deep=vec3(.011,.03,.048), mid=vec3(.026,.072,.092), shoal=vec3(.085,.14,.15);' : MAP.desert ? SHALLOW : MAP.naval ? 'vec3 deep=vec3(.025,.06,.09), mid=vec3(.05,.13,.15), shoal=vec3(.17,.27,.25);' : 'vec3 deep=vec3(.035,.075,.085), mid=vec3(.07,.13,.12), shoal=vec3(.2,.21,.15);'} vec3 c=mix(shoal,mid,smoothstep(.2,1.6,vDepth)); c=mix(c,deep,smoothstep(.45,1.,vCalm)*(.75+.5*a)); c*=.8+.45*b;${MAP.snow ? FLOES : ''}
@@ -203,7 +208,7 @@ function waves() {
           diffuseColor.rgb=mix(c,vec3(.7,.72,.68),foam*.75); diffuseColor.a=mix(.38,.94,smoothstep(.1,1.4,vDepth))*smoothstep(-.05,.05,vDepth)+foam*.25;${MAP.snow ? ' diffuseColor.a=mix(diffuseColor.a,.97,ice); plate=ice;' : ''} }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 p=wPos.xz; vec2 q=(texture2D(noiseT,p*.07+vec2(time*.01,time*.03)).rg-texture2D(noiseT,p*.19+vec2(-time*.02,time*.04)).gr)*.13; q*=1.-.85*plate; vec3 n=normalize(vec3(-vSlope.x+q.x,1.,-vSlope.y+q.y)); normal=normalize((viewMatrix*vec4(n,0.)).xyz); }`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 q=reflectedLight.directSpecular; reflectedLight.directSpecular=(1.-.8*plate)*q*min(1.,1.8/max(max(q.r,max(q.g,q.b)),1e-4)); }');
-  }; m.customProgramCacheKey = () => 'waves'; return m;
+  }; m.customProgramCacheKey = () => `waves${moves}`; return m;
 }
 
 /** The open sea, the lagoon, the ponds and the marsh: one sheet of the river's water, in squares, wherever the ground dips under it.
@@ -220,4 +225,16 @@ export function sea(scene, map, mat) {
   }
   if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('bank', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); g.setIndex(ix);
   if (MAP.swell) { g.setAttribute('calm', new THREE.Float32BufferAttribute(still, 1)); mat = waves(); } const w = new THREE.Mesh(g, mat); w.receiveShadow = true; w.renderOrder = 1; w.frustumCulled = false; scene.add(w); return w;
+}
+
+/** A lake whose water comes and goes: one sheet that is moved up and down, as wide as the lake is when it is full. `calm` holds how high the
+ *  bottom lies, the shader does the rest. Behind the dam a second sheet stays where it is. */
+export function lake(scene, map) {
+  const L = MAP.lake, sheet = (level, inside, moves) => {
+    const pos = [], still = [], ix = [], Q = 4, g = (x, z) => map.land.ground(clamp(x, 1 - HX, HX - 1), clamp(z, 1 - HZ, HZ - 1)), put = (x, z) => { pos.push(x, 0, z); still.push(moves ? -g(x, z) : level - g(x, z)); };
+    for (let z = -HZ - (moves ? 0 : 200); z < HZ; z += Q) for (let x = -HX; x < HX; x += Q) { if (!inside(x + 2, z + 2) || Math.min(g(x, z), g(x + Q, z), g(x, z + Q), g(x + Q, z + Q)) > level + 0.2) continue; const a = pos.length / 3; put(x, z); put(x + Q, z); put(x + Q, z + Q); put(x, z + Q); ix.push(a, a + 2, a + 1, a, a + 3, a + 2); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); G.setAttribute('calm', new THREE.Float32BufferAttribute(still, 1)); G.setIndex(ix);
+    const m = new THREE.Mesh(G, waves(moves)); m.position.y = level; m.receiveShadow = true; m.renderOrder = 1; m.frustumCulled = false; scene.add(m); return m;
+  };
+  return { sheet: sheet(HIGH, (x, z) => !L.behind(x, z), true), behind: sheet(L.dammed, L.behind, false) };
 }

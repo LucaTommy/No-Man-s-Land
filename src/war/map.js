@@ -11,7 +11,7 @@ import { buildCity } from './city.js';
 import { decks, hulkModel } from './ship.js';
 import { Beacon, coat, topping, twin } from './winter.js';
 import { Desert, bodies, cover as sandCover, dressDesert, dunes, grounded } from './desert.js';
-import { Land, floors, river, sea, noise, hash, seeded, HX, HZ, WATER, GRID } from './land.js';
+import { HIGH, Land, floors, lake, river, sea, noise, hash, seeded, HX, HZ, WATER, GRID } from './land.js';
 import { WarSolids, Field } from './field.js';
 import { CANYON, arches, core, heap } from './canyon.js';
 
@@ -143,6 +143,14 @@ function shore(MX, MZ, STEP) {
   return [S, O];
 }
 
+/** Whatever stood under water carries it: dark, green and slimy up to a line that runs through the whole town at one height. */
+function soaked(mat, instanced) {
+  const first = mat.onBeforeCompile; mat.onBeforeCompile = (s) => {
+    first(s); s.vertexShader = s.vertexShader.replace('varying float vFt;', 'varying float vFt, vHigh;').replace('vFt=', 'vHigh=wPos.y; vFt='); s.fragmentShader = s.fragmentShader.replace('varying float vFt;', 'varying float vFt, vHigh;')
+      .replace('#include <roughnessmap_fragment>', `{ float a=texture2D(noiseT,wPos.xz*.11).g, b=texture2D(noiseT,vec2(wPos.x+wPos.z,vHigh)*.45).r, k=smoothstep(${(HIGH + 0.25).toFixed(2)},${(HIGH - 0.2).toFixed(2)},vHigh+(a-.5)*.35); vec3 c=diffuseColor.rgb; float low=1.-clamp(vHigh/${HIGH.toFixed(2)},0.,1.); c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.5,.47,.36),k*.82); c=mix(c,vec3(.085,.09,.05)*(.75+.5*b),k*smoothstep(.1,1.,low+(b-.5)*.35)*.8); c=mix(c,vec3(.42,.4,.32),(1.-smoothstep(.0,.16,abs(vHigh-${(HIGH + 0.12).toFixed(2)}+(a-.5)*.25)))*.35); diffuseColor.rgb=c; }\n#include <roughnessmap_fragment>`);
+  };
+}
+
 export class WarMap {
   constructor(scene, file, cars = null) {
     this.scene = scene; this.src = {}; file.scene.traverse((o) => { if (o.name.startsWith('P_')) this.src[o.name.slice(2)] = o; }); if (cars) for (const n of ['Tiger', 'Sherman']) { const g = new THREE.Group(); cars.scene.traverse((o) => { if (!o.name.startsWith(n) || /_Link|Track/.test(o.name) || !o.isMesh && !o.children.some((c) => c.isMesh)) return; const c = o.clone(); g.add(c); if (/Turret|Gun/.test(o.name)) { c.rotation.y += 0.5; c.position.y -= 0.1; } }); this.src[`Wreck_${n}`] = g; }
@@ -171,10 +179,11 @@ export class WarMap {
       for (const [a, b, r] of MAP.fords || []) { const d = Math.hypot(x - a, z - b); if (d < r) h = Math.max(h, lerp(-0.96, h, smooth((d / r - 0.55) / 0.45))); }      // shallow enough to run through, too deep for anything with an engine
       M[k] = h;
     }
+    if (MAP.lake) for (let j = 0; j < MZ; j++) for (let i = 0; i < MX; i++) { const k = j * MX + i; M[k] = MAP.lake.mould(i * STEP - HX, j * STEP - HZ, M[k], noise); }      // the bed of the lake, the dams and the islands
     // Roads take the bumps out of the ground and cross the river on bridges.
     const at = (x, z) => { const u = clamp((x + HX) / STEP, 0, MX - 1.01), v = clamp((z + HZ) / STEP, 0, MZ - 1.01), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * MX + i; return (M[k] * (1 - f) + M[k + 1] * f) * (1 - g) + (M[k + MX] * (1 - f) + M[k + MX + 1] * f) * g; };
     this.bridges = []; for (const r of this.roads) {
-      const H = r.c.map(([x, z]) => Math.max(0.35, at(x, z))), S = H.map((_, i) => { let s = 0, n = 0; for (let k = -5; k <= 5; k++) if (H[i + k] !== undefined) { s += H[i + k]; n++; } return s / n; }), best = new Float32Array(MX * MZ).fill(99), to = new Float32Array(MX * MZ);
+      const H = r.c.map(([x, z]) => Math.max(MAP.lake ? 0.05 : 0.35, at(x, z))), S = H.map((_, i) => { let s = 0, n = 0; for (let k = -5; k <= 5; k++) if (H[i + k] !== undefined) { s += H[i + k]; n++; } return s / n; }), best = new Float32Array(MX * MZ).fill(99), to = new Float32Array(MX * MZ);
       near(r.c, r.w + 9, (k, d, t) => { if (d < best[k]) { best[k] = d; const i = t | 0; to[k] = lerp(S[i], S[Math.min(S.length - 1, i + 1)], t - i); } });
       for (let k = 0; k < best.length; k++) if (best[k] < 99 && D[k] > 4) M[k] = lerp(to[k], M[k], smooth((best[k] - r.w) / 8));
       for (let i = 1; i < r.c.length; i++) for (let j = 1; j < this.course.length; j++) { const [ax, az] = r.c[i - 1], [bx, bz] = r.c[i], [cx, cz] = this.course[j - 1], [dx, dz] = this.course[j], q = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx); if (Math.abs(q) < 1e-6) continue; const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / q, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / q; if (t >= 0 && t < 1 && u >= 0 && u < 1) this.bridges.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(-(bz - az), bx - ax), w: r.w + 0.9, l: this.course[j][2] + 5 }); }
@@ -185,7 +194,7 @@ export class WarMap {
   }
   /** Distance to the river bank; below 0 is in the water. */
   /** Out at sea, too deep to wade: soldiers and vehicles turn back. */
-  deep(x, z) { return this.land.at(x, z) < -1.75; }
+  deep(x, z) { return MAP.lake ? MAP.lake.behind(x, z) : this.land.at(x, z) < -1.75; }
   wetness(x, z) { const { MX, STEP } = GRID; return this.water[clamp(Math.round((z + HZ) / STEP), 0, GRID.MZ - 1) * MX + clamp(Math.round((x + HX) / STEP), 0, MX - 1)]; }
 
   /** Bridges, trenches and the craters of the weeks before. */
@@ -218,7 +227,7 @@ export class WarMap {
     if (MAP.desert) { for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k++) { const c = sandCover(i + 0.5 - HX, j + 0.5 - HZ, this.roadD[k], this.pave[k]); for (let n = 0; n < 4; n++) S[k * 4 + n] = Math.min(n === 2 ? 245 : 255, c[n] * 255); } return; }
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const x = i + 0.5 - HX, z = j + 0.5 - HZ, o = (j * W + i) * 4, d = this.roadD[j * W + i], on = smooth(1 - (d + 0.4) / 1.5), p = MAP.squares.reduce((m, [a, b, e]) => Math.max(m, smooth((e - Math.max(Math.abs(x - a), Math.abs(z - b))) / 1.5)), this.pave[j * W + i] ? on : 0); S[o + 1] = p * 255; S[o] = this.pave[j * W + i] ? 0 : on * 255; let mud = 0;
-      for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.4) mud = Math.max(mud, smooth((1.4 - q) / 0.9)); } for (const b of BASES) mud = Math.max(mud, 0.75 * smooth(1 - Math.hypot(x - b.x, z - b.z) / 40)); for (const b of PLACES) if (b.kind !== 'town' && !b.soft) mud = Math.max(mud, 0.62 * smooth(1 - Math.hypot(x - b.x, z - b.z) / 24)); if (MAP.pit && Math.hypot(x - MAP.pit.x, z - MAP.pit.z) < MAP.pit.r + 3) mud = 1; S[o + 3] = mud * 255;
+      for (const [a, b, c, e] of WASTE) { const q = ((x - a) / c) ** 2 + ((z - b) / e) ** 2; if (q < 1.4) mud = Math.max(mud, smooth((1.4 - q) / 0.9)); } for (const b of BASES) mud = Math.max(mud, 0.75 * smooth(1 - Math.hypot(x - b.x, z - b.z) / 40)); for (const b of PLACES) if (b.kind !== 'town' && !b.soft) mud = Math.max(mud, 0.62 * smooth(1 - Math.hypot(x - b.x, z - b.z) / 24)); if (MAP.pit && Math.hypot(x - MAP.pit.x, z - MAP.pit.z) < MAP.pit.r + 3) mud = 1; if (MAP.lake) mud = MAP.lake.behind(x, z) || z < -HZ + 292 && Math.abs(x) < 232 ? 1 : Math.max(mud, smooth((HIGH + 0.5 - this.land.at(x, z)) / 0.7)); S[o + 3] = mud * 255;
     }
     for (const f of this.fields) { const r = Math.ceil(Math.hypot(f.w, f.d)); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const u = i * f.c - j * f.s, v = i * f.s + j * f.c; if (Math.abs(u) > f.w || Math.abs(v) > f.d) continue; const X = Math.floor(f.x + i + HX), Z = Math.floor(f.z + j + HZ); if (X < 0 || Z < 0 || X >= W || Z >= H) continue; S[(Z * W + X) * 4 + 2] = CROP[f.crop] || CROP.bare; } }
   }
@@ -242,6 +251,7 @@ export class WarMap {
   /** On a runway, or closer to it than m metres: nothing lies there. */
   strip(x, z, m) { const S = MAP.desert?.runway; return !!S && Math.abs(x - S.x) < S.len / 2 + m && Math.abs(z - S.z) < S.w / 2 + m; }
   fits(x, z, w, d, yaw, gap = 1.2) {
+    if (MAP.lake && !MAP.lake.free(x, z)) return false;
     if (this.strip(x, z, Math.max(w, d) / 2 + 1.5)) return false;
     const c = Math.cos(yaw), s = Math.sin(yaw); for (const [a, b] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [0, 0]]) { const X = x + (a * w * c + b * d * s) / 2, Z = z + (-a * w * s + b * d * c) / 2; if (this.road(X, Z) < 0.9 || this.wetness(X, Z) < 4 || !this.free(X, Z, gap) || this.near(X, Z) < 3.2) return false; } return this.free(x, z, Math.min(w, d) / 2 + gap);
   }
@@ -307,9 +317,10 @@ export class WarMap {
 
   /** Places to hide, and how hard every spot is to cross. */
   cover() {
-    const L = this.land, n = V(); this.field.bake((x, z) => {
+    const L = this.land, n = V(); this.pace = (x, z) => {
+      const under = MAP.lake ? WATER - L.at(x, z) : 0; if (MAP.lake) { if (this.deep(x, z)) return 0; if (under > 1.15) return 62; if (under > 0.15) return 12 + Math.round(under * 14); }      // in a lake people swim, but only when they must
       const w = this.wetness(x, z), slope = L.normal(x, z, n).y, road = this.road(x, z), h = L.at(x, z) - L.base(x, z), deep = L.at(x, z) < WATER - 0.1; if (L.at(x, z) < -1.75) return 0; if (w < -1 && deep) return L.at(x, z) > -1.02 ? 15 : 46; return clamp(Math.round((road < 0.2 ? 7 : 10) + (1 - slope) * 26 + (h < -0.6 ? 3 : 0)), 5, 60);
-    });
+    }; this.field.bake(this.pace);
     this.field.findCover(); for (const t of this.dug) if (t.i % 2 === 0) this.field.nook({ x: t.x, z: t.z, nx: 0, nz: 0, any: true, low: true, trench: true }); for (const h of this.holes) if (h.r > 1.5) this.field.nook({ x: h.x, z: h.z, nx: 0, nz: 0, any: true, low: true });
   }
 
@@ -325,7 +336,7 @@ export class WarMap {
         float cut=0.; for(int i=0;i<${FOCI};i++){ vec3 r=wPos-foci[i].xyz; float t=dot(r,camDir), d=length(r-camDir*t), rr=${MAP.city ? '2.6+.2*max(t,0.)' : '2.2'}; cut=max(cut,foci[i].w*smoothstep(.5,1.1,t)*(1.-smoothstep(rr-.7,rr,d))); }   // in a city the opening widens towards the camera: the walls are tall
         cut*=smoothstep(.45,.9,vFt); if(cut>.5) discard;`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb*=1.-.6*smoothstep(.28,.5,cut);');
     };
-    mat.customProgramCacheKey = () => `war${instanced}`; return mat;
+    mat.customProgramCacheKey = () => `war${instanced}`; if (MAP.lake) soaked(mat, instanced); return mat;
   }
   /** For the ground: how far left or right of the middle of the road, and which way the furrows of a field run. */
   across(T) {
@@ -347,7 +358,7 @@ export class WarMap {
     const tex = (d) => { const t = new THREE.DataTexture(d, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }; this.land.start(this.scene, tex(this.splat), tex(shade));
     const blocks = new Map(); for (const g of this.geo) { g.computeBoundingBox(); const c = g.boundingBox.getCenter(V()), k = `${Math.round(c.x / 48)},${Math.round(c.z / 48)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(g); } this.geo.length = 0; const mat = this.look(false);
     for (const list of blocks.values()) { const m = new THREE.Mesh(weld(mergeGeometries(list)), mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); } for (const b of this.bridges) if (b.geo) { b.mesh = new THREE.Mesh(weld(mergeGeometries(b.geo)), mat); b.mesh.castShadow = b.mesh.receiveShadow = true; this.scene.add(b.mesh); b.geo = null; } for (const m of this.spin) { m.material = mat; m.castShadow = true; this.scene.add(m); }
-    this.skyline?.build(this.scene); this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this); if (MAP.desert) this.desert = new Desert(this, this.scene); if (MAP.beacon) this.beacon = new Beacon(this.scene, this);
+    this.skyline?.build(this.scene); this.props.build(this.scene, this.look(true)); this.river = river(this.scene, this.course); if (MAP.coast) this.ocean = sea(this.scene, this, this.river.material); if (MAP.lake) this.lake = lake(this.scene, this); this.pools = pools(this, this.scene, this.river.material); this.wires = new Wires(this, this.scene); this.grass = new Green(this); if (MAP.desert) this.desert = new Desert(this, this.scene); if (MAP.beacon) this.beacon = new Beacon(this.scene, this);
   }
   /** `off`: so high up that no blade of grass can be seen. */
   update(dt, focus, reach, off = false) { this.beacon?.update(dt, focus); this.desert?.update(dt, focus, reach); this.towers?.update(dt, focus); this.land.near(focus, reach); this.grass.show(!off); if (!off) this.grass.update(focus); this.props.around(focus, reach); this.props.update(dt); this.wires.update(dt); for (const m of this.spin) m.rotation.z += dt * 0.55; }

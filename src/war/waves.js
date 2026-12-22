@@ -1,4 +1,5 @@
 import { U } from '../look.js';
+import { MAP } from './maps/index.js';
 
 // The swell: three long waves running across the sea, the same here and in the water's shader, so a boat rides the very wave you
 // see. Deep water waves: the longer they are, the faster they run. Close to the shore they die down (`calm`, 0 on the beach, 1 out at sea).
@@ -6,7 +7,7 @@ import { U } from '../look.js';
 const G = 9.81, TAU = Math.PI * 2;
 /** [direction x, direction z, length in metres, height in metres] */
 const RAW = [[0.8, 0.6, 52, 0.42], [-0.35, 0.94, 27, 0.2], [0.97, -0.26, 13, 0.07]];
-export const SWELL = RAW.map(([x, z, L, A]) => { const l = Math.hypot(x, z), k = TAU / L; return { x: x / l, z: z / l, k, w: Math.sqrt(G * k), A }; });
+export const SWELL = RAW.map(([x, z, L, A]) => { const l = Math.hypot(x, z), k = TAU / L; return { x: x / l, z: z / l, k, w: Math.sqrt(G * k), A: MAP.lake ? A * 0.22 : A }; });      // hardly any on a lake
 
 /** Seconds on the same clock as the shader. */
 export const clock = () => U.time.value;

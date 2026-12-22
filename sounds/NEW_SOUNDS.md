@@ -104,3 +104,15 @@ Everything works without these: until they are here, sounds you already made are
 - `op_generator`: a small diesel generator running, a loop of 4 seconds
 - `op_generator_die`: the same generator coughs and stops, 2 seconds
 - `op_radio`: soft radio noise with voices nobody can understand, a loop of 5 seconds
+
+## Operations: The Drowned Town (23 December)
+
+Everything works without these: until they are here, sounds you already made are used, or it stays quiet. Dry, no music.
+
+- `op_siren`: an old hand siren on the dam, rising and falling, 5 seconds (the flood is coming)
+- `op_flood`: a lot of water rushing through a narrow gate, a loop of 5 seconds
+- `op_wheel`: a big rusty wheel is turned, squeaking iron, 2 seconds
+- `op_gate`: a heavy steel sluice falls shut under water, deep, 1.5 seconds
+- `op_barge`: a slow diesel boat engine, a loop of 4 seconds
+- `op_drown`: a tank engine swallows water, coughs and dies, 2 seconds
+- `op_flag`: a flag goes up a pole, rope and cloth in the wind, 1.5 seconds

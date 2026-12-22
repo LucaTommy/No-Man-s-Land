@@ -97,7 +97,7 @@ const rocketOf = (v, D) => { const K = v.K; if (K.jet) return 'jet_missle'; if (
 /** Guns whose recording is a whole burst: it plays as a loop while they keep firing, not once a round. */
 const BURST = { gau25: 'jet_cannon', gau8: 'jet_cannon', chin30: 'hornet_cannon', mini: 'wasp_minigun' };
 /** A vehicle's own recordings, by its model: `<name>_engine` or `_rotor` and `<name>_cannon`. Until one is there, `other` is heard. */
-const VOICE = { Vickers: 'vickers', Bradley: 'bradley', Btr82: 'btr82', Su30: 'su30', Warthog: 'a10', Ka52: 'ka52', Ac130: 'ac130', Blackhawk: 'blackhawk', TigerVI: 'tiger', Panzer3: 'panzer3', Leichttraktor: 'leichttraktor', bismarck: 'bismarck', typexxi: 'typexxi', Train: 'train' };
+const VOICE = { T62: 't62', Vickers: 'vickers', Bradley: 'bradley', Btr82: 'btr82', Su30: 'su30', Warthog: 'a10', Ka52: 'ka52', Ac130: 'ac130', Blackhawk: 'blackhawk', TigerVI: 'tiger', Panzer3: 'panzer3', Leichttraktor: 'leichttraktor', bismarck: 'bismarck', typexxi: 'typexxi', Train: 'train' };
 const own = (audio, K, what, other) => { const N = VOICE[K.model]; if (!N) return other; for (const w of what === 'cannon' ? ['cannon', 'gun'] : [what]) if (audio.mine[`${N}_${w}`]?.length) return `${N}_${w}`; return other; };
 const burstOf = (audio, K) => (K.guns === 'gau8' ? own(audio, K, 'gau8', 'jet_cannon') : K.guns === 'mini' && audio.mine.m134_fire_loop?.length ? 'm134_fire_loop' : K.guns === 'chin30' && own(audio, K, 'cannon', null) ? null : BURST[K.guns]);      // a gun recorded shot by shot sounds with every round instead (shot)
 /** What this map does not need to fetch: voices of vehicles that are not on it. */

@@ -19,7 +19,7 @@ function noiseTexture() {
 
 /** Shared by every patched material; change a value here and the whole map follows. */
 export const U = {
-  rim: { value: new THREE.Color(0, 0, 0) }, zenith: { value: new THREE.Color(0.2, 0.4, 0.7) }, haze: { value: new THREE.Color(0.7, 0.75, 0.8) }, time: { value: 0 }, wet: { value: 0 }, rain: { value: 0 }, glow: { value: 0 }, snow: { value: 0 }, wind: { value: new THREE.Vector2(1, 0.4) }, noiseT: { value: null }, wallT: { value: null } };
+  rim: { value: new THREE.Color(0, 0, 0) }, zenith: { value: new THREE.Color(0.2, 0.4, 0.7) }, haze: { value: new THREE.Color(0.7, 0.75, 0.8) }, time: { value: 0 }, tide: { value: -0.62 }, wet: { value: 0 }, rain: { value: 0 }, glow: { value: 0 }, snow: { value: 0 }, wind: { value: new THREE.Vector2(1, 0.4) }, noiseT: { value: null }, wallT: { value: null } };
 
 /** Distance to the nearest obstacle: darkness (R) and drifted dirt (G) gather at the foot of things. Baked once, and again for an `area` { x0, x1, z0, z1 } where a wall came down. */
 export function bakeWalls(solids, area = null) {

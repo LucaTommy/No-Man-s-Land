@@ -4,6 +4,7 @@ import { Rubble } from '../walls.js';
 import { terrain } from '../ground.js';
 import { V, clamp, clamp01, rand, pick } from '../math.js';
 import { HX, HZ, WATER } from './land.js';
+import { MAP } from './maps/index.js';
 import { THROWABLES } from '../combat.js';
 import { ARMIES } from './guns.js';
 import { H } from './field.js';
@@ -28,10 +29,10 @@ export class WarWorld extends World {
 
   foes(f) { return this.fighters.filter((o) => !o.dead && o.team !== f.team); }
   /** The level of the sea: anybody on foot who is deeper than a metre or so swims. */
-  sea = WATER;
+  get sea() { return WATER; }
   contain(f) {
     const p = f.pos; this.solids.collide(p, 0.34); p.x = clamp(p.x, 7 - HX, HX - 7); p.z = clamp(p.z, 7 - HZ, HZ - 7);
-    if (!f.swims && this.map.deep?.(p.x, p.z) && p.y < 1) { if (f.dry) { p.x = f.dry.x; p.z = f.dry.z; } } else if (f.dry) { f.dry.x = p.x; f.dry.z = p.z; } else f.dry = { x: p.x, z: p.z };      // out of your depth: no further
+    if (!f.swims && this.map.deep?.(p.x, p.z) && (p.y < 1 || MAP.lake)) { if (f.dry) { p.x = f.dry.x; p.z = f.dry.z; } } else if (f.dry) { f.dry.x = p.x; f.dry.z = p.z; } else f.dry = { x: p.x, z: p.z };      // out of your depth: no further
     for (const o of this.fighters) { if (o === f || o.dead) continue; const dx = p.x - o.pos.x, dz = p.z - o.pos.z; if (dx > 0.62 || dx < -0.62 || dz > 0.62 || dz < -0.62) continue; const d = Math.hypot(dx, dz); if (d < 0.62 && d > 1e-4) { const k = (0.62 - d) * 0.5; p.x += (dx / d) * k; p.z += (dz / d) * k; } }
   }
   /** Bridges hold. */

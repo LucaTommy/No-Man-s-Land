@@ -90,6 +90,12 @@ const BTR82 = {
   ring: V(0, 1.77, -1), trunnion: V(0.02, 0.64, 0.55), barrel: 2, coax: V(0.3, 0, -0.4), head: [0.5, 0.6, 0.85, 0.05], tilt: [-0.12, 0.7], track: [1.15, 0.36],
   seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.9, -2.4) }, ...[[-0.5, 0.6], [0.5, 0.6], [-0.5, 1.6], [0.5, 1.6]].map(([x, z]) => ({ name: 'Back seat', role: 'ride', shut: true, at: V(x, 0.9, z) }))],
 };
+// The Drowned Town's own: the defenders' old Soviet tank. Low and round, tougher than it looks, slower to turn its turret than anything modern.
+KINDS.t62 = {
+  ...KODIAK, id: 't62', team: 0, model: 'T62', file: 't62', name: 'T-62', about: 'Old Soviet tank, low and tough', hp: 1150, wide: 1.85, long: 3.35, tall: 1.35, road: 11.5, off: 9.2, gain: 3.3, weight: 41,
+  ring: V(0, 1.03, -0.64), trunnion: V(-0.08, 0.41, -0.81), barrel: 3.96, coax: V(0.35, 0.05, -0.5), lay: 0.8, head: [1.35, 1.33, 1.4, 0], track: [1.5, 0.6],
+  seats: [{ name: 'Driver', role: 'drive', shut: true, at: V(-0.5, 0.6, -1.5) }, { name: 'Roof gun', role: 'gun', turret: true, at: V(0.5, -0.1, 0.4), mount: V(0.5, 1.4, 0.4), orbit: 0.42, arm: 'hmg50', gun: 'Willys_Gun' }],
+};
 Object.assign(KINDS, {
   vickers_0: { ...VICKERS, id: 'vickers_0', base: 'vickers', team: 0, wash: [0.32, 0.36, 0.66] }, vickers_1: { ...VICKERS, id: 'vickers_1', base: 'vickers', team: 1, wash: [0.95, 0.86, 1.05] },
   btr82: { ...BTR82, id: 'btr82', base: 'btr82', team: 0, wash: [1.15, 0.85, 1] }, bradley: { ...BRADLEY, id: 'bradley', base: 'bradley', team: 1, wash: [3.4, 2.5, 1.9] },

@@ -22,6 +22,7 @@ One file is one battlefield. Add the new file to `index.js`; `war.html?map=<id>`
 | `ruins`, `wrecks`, `cars` | roughly where; each looks for free ground near by. A 1 at the end of a wreck makes it burn |
 | `mood` | the light and weather of round one, only what differs from `MOODS.field` in `main.js` |
 | `moods`, `rounds` | extra moods by name, and the order they come in, one per round |
+| `lake` | water that rises and falls (`lake.js`, only The Drowned Town): `high` the high level, `dammed` the level behind the dam, `box` the part of the map it covers, `mould` shapes the lake bed, `behind` says what lies behind the dam, `free` keeps houses out of the ship channel |
 | `snow` | true: snow lies everywhere, marks stay in it (`snow.js`) and plants become their winter twins (`winter.js`). A mood's `snow` 0..1 is how hard it falls |
 | `paint` | colours for wooden walls, `[r, g, b]` in linear light; each house takes one |
 | `beacon` | the lamp of a lighthouse `{x, z, y}`, `y` above the ground |

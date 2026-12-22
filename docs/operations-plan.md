@@ -2,7 +2,7 @@
 
 Plan, 22 December 2026, changed the same evening after your answer: yes to all four decisions, light supplies, no sheet of rules, good balance, and a map nobody has seen before.
 
-**What exists now:** steps 1 and 2, the machines and **One Day** on its own map, The Loop, with mist at dawn. The rest is still a plan. The Drowned Town is next, see "Three maps, three ideas".
+**What exists now:** steps 1 and 2, the machines and **One Day** on its own map, The Loop, with mist at dawn. And since 23 December **The Drowned Town**, with water that rises and falls. Blackout is still a plan.
 
 ## One Day, as it is built
 
@@ -22,7 +22,7 @@ One side attacks, the other defends. A day lasts at most 12 to 15 minutes.
 
 **One rule for all of them:** break it, then keep them from repairing it for 50 seconds. After that it is gone for good.
 
-The attackers have 470 soldiers, and 60 more for every machine they finish. Whoever is revived does not count as lost. The defenders win when the time or the soldiers run out.
+The attackers have 410 soldiers, and 60 more for every machine they finish. Whoever is revived does not count as lost. The defenders win when the time or the soldiers run out.
 
 The two guns can be used: press E at one and aim on the ground. The defenders have them while they work, the attackers once both are theirs. Whoever shells the guns from far away gets an answer.
 
@@ -52,12 +52,21 @@ A small town on a hill, and a river that runs round it on three sides. The stree
 - **New, the mist:** at dawn it lies in the valley. Down there you see about 40 metres, on the hill everything is clear. It lifts slowly during the first minutes. Attackers want to be across before that. Bots see no further in it than you do.
 - The three jobs you know stay as they are. Old Town goes back to being Old Town.
 
-### 2. The Drowned Town
+### 2. The Drowned Town (built on 23 December)
 
-As planned below: day 1 on the lake, day 2 in the same place without water, day 3 in the dam. New on top of the changing water:
+A town in a lake, today. The defenders opened the dam above it. One day like One Day, not three as first planned: everything happens on one map, and the water changes it while you fight.
 
-- **Boats matter:** you tow a floating pier into place, and a boat sunk on day 1 is cover on day 2.
-- **Mud:** on the lake bed heavy tanks are slow, except on the old streets. Finding the streets is the way in.
+| Goal | The attackers | The defenders |
+|---|---|---|
+| **The Sluices** | Shut both wheels up on the dam. The lake runs off in 24 seconds: streets come up, tanks can follow | Open one of them again, and the flood comes back in 30 seconds |
+| **The Barge** | Walk beside a boat full of explosives. More of you than of them, and it goes on, up to the harbour gate | More of them, and it goes back. The gate can be repaired |
+| **The Watchtowers** | Raise a flag on three towers | Raise their own again |
+
+- **Who has two towers has the artillery.** It changes sides during the fight.
+- **The flood is a weapon.** A tank that cannot swim is lost in deep water after 6 seconds. Badger and BTR-82 swim. On foot you swim.
+- Two of the three open the church on its island. Take it and hold it until night falls.
+- The attackers have 620 soldiers. **Bot games, 56 whole days:** the attackers win 23.
+- Not built from the first plan: three days, the floating pier, a boat that stays as cover.
 
 ### 3. Blackout
 
@@ -238,10 +247,9 @@ Seven rules. If a part breaks one, the part goes, not the rule.
 | 1 | **The machines:** parts, power and a cable, broken and repaired by hand. Building cover | done |
 | 2 | **One Day on Old Town**, with bots that do every job, online too. Played on 22 Dec: bots were too shy, guns should be usable, the day too short. All three changed | done |
 | 2b | **The Loop:** One Day's own map, with mist for you and for the bots | done |
-| 3 | **Water that changes its height**, tried on a small piece of ground | next |
-| 4 | **The Drowned Town, day 1 and 2** | large |
-| 5 | **Night between the days:** the vote for a plan, scouting, the second attempt | medium |
-| 6 | **Day 3**, the wall and the water at the end | large |
+| 3 | **Water that changes its height** | done |
+| 4 | **The Drowned Town**, in one day | done |
+| 5 | **Night between the days:** the vote for a plan, scouting, the second attempt | left out for now |
 | 7 | **Everything around it:** medals, dialogues, the letter for three days | medium |
 | 8 | **Balance** with many bot games, then with friends | medium |
 | 9 | The 1944 operation | large |
