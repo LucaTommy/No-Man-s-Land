@@ -131,7 +131,7 @@ export class Guide {
     if (this.foe) {
       const e = this.foe, [x, y] = this.at(this.spot), px = Math.hypot(x - input.x, y - input.y) / k, d = this.far(this.spot), D = this.drift; if (o.ride && D?.e === e && this.fast <= 0) { const l = Math.hypot(x - D.x, y - D.y) || 1, q = (0.85 * Math.min(l, TUNE.haste * k * dt)) / l; input.x = clamp(input.x + (x - D.x) * q, 2, W - 2); input.y = clamp(input.y + (y - D.y) * q, 2, H - 2); } this.drift = { e, x, y };      // from a vehicle everything slides past: go along with it
       this.pull(input, x, y, G.pull * slip * (o.walk ? 0.7 : 1) * (this.fast > 0 ? 1.25 : 1), dt, k); const near = px < 30 && !this.lost; this.on = near ? this.on + dt : Math.max(0, this.on - dt * 2); this.raise = this.on > 0.12; this.anchor = null; this.keep = 1.6;
-      this.lock = clamp(this.lock + (near && G.settle && d < G.far && !o.busy && input.auto ? dt / G.settle : -dt * 1.6), 0, 1); this.long = this.lock >= 1 ? (this.long || 0) + dt : 0; this.shoot = this.lock >= 1 && (d < 7 || this.long % 0.76 < 0.4);                  // further away than a few steps it shoots in bursts, like you would
+      this.lock = clamp(this.lock + (near && G.settle && d < G.far && !o.busy && input.auto ? dt / G.settle : -dt * 1.6), 0, 1); this.long = this.lock >= 1 ? (this.long || 0) + dt : 0; this.shoot = this.lock >= 1 && (d < 7 || this.long % 0.76 < 0.32);                  // further away than a few steps it shoots in bursts, like you would
     } else { this.lock = this.on = 0; this.rest(dt, input, k, still); }
   }
   pick(dt, input, G, k, still, speed) {

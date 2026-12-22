@@ -46,6 +46,7 @@ export const V = [
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
 export const NEWS = [
+  ['22 Dec', 'Playing on a laptop', 'The touchpad controls are new. Q aims at the nearest enemy, even while you walk, Space shoots and the arrow keys can aim too. Press P in a battle to switch them on or off.'],
   ['22 Dec', 'The new headquarters', 'The lobby is a real place now: choose the battle on the map table, read your orders on the notice board and look at the vehicles where they stand. Loading a battle shows you where you are going and what to do there.'],
   ['22 Dec', 'The gunship and the battleship', 'The AC-130 circles over Dustline and its crew shoots what they aim at. In Operation Fjord a player on the bridge can sail the Bismarck.'],
   ['22 Dec', 'Letters from headquarters', 'Everything you do for your side now earns experience. When a round ends a letter falls out of the sky and tells you what you earned, and you rise from Recruit to General. The game also speaks Italian, Spanish, French and German.'],
