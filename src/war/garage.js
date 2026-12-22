@@ -1,4 +1,4 @@
-import { COAT, bare, dress } from './coat.js';
+import { COAT, bare, dress, suit } from './coat.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V, clamp, clamp01, lerp, damp, rand, pick, wrap, frameQuat } from '../math.js';
@@ -74,7 +74,7 @@ class Rider {
   constructor(char) { this.char = char; char.root.visible = false; this.s = null; this.look = 0; this.bob = rand(6); }
   hand(side, p, F, P, pole) { this.char.solveArm(side, c.copy(p).addScaledVector(F, -0.085).addScaledVector(P, -0.036).clone(), frameQuat(F, P), pole); }
   pose(dt, v, i, s, gun) {
-    const C = this.char, S = v.K.seats[i], w = v.mounts[i], B = C.bones, R = C.rest, M = v.perch(S, i); this.bob += dt; if (C.skin !== s.team) C.setSkin(s.team); C.root.visible = true; for (const n in R) if (B[n] && R[n].lpos) { B[n].position.copy(R[n].lpos); B[n].quaternion.copy(R[n].local); }
+    const C = this.char, S = v.K.seats[i], w = v.mounts[i], B = C.bones, R = C.rest, M = v.perch(S, i); this.bob += dt; suit(C.root, Rider.looks?.(s)); if (C.skin !== s.team) C.setSkin(s.team); C.root.visible = true; for (const n in R) if (B[n] && R[n].lpos) { B[n].position.copy(R[n].lpos); B[n].quaternion.copy(R[n].local); }
     const Q = q2.setFromRotationMatrix(M).clone(), inv = Q.clone().invert(), drive = S.role === 'drive', D = a.copy(drive ? b.set(-Math.sin(v.yaw - clamp(v.spin, -1, 1) * -0.3), 0, -Math.cos(v.yaw - clamp(v.spin, -1, 1) * -0.3)) : w.d).applyQuaternion(inv), aim = Math.atan2(-D.x, -D.z), pitch = Math.asin(clamp(D.y, -1, 1)), body = S.sit ? clamp(aim, -0.5, 0.5) * 0.4 : aim;
     C.hips = body + Math.PI; C.root.quaternion.copy(Q).multiply(q1.setFromAxisAngle(UP, body + Math.PI)); C.root.position.copy(S.at); if (!S.sit && S.mount) { const R0 = S.orbit ? 0 : 0.62; C.root.position.x = S.mount.x + Math.sin(aim) * R0; C.root.position.z = S.mount.z + Math.cos(aim) * R0; } C.root.position.applyMatrix4(M); const jolt = clamp(v.rock.v * 0.02, -0.03, 0.03) + Math.sin(this.bob * 11) * 0.004 * Math.min(1, Math.abs(v.v) / 5);
     const H = B.Hips; if (S.sit) H.position.y = 0.2 + jolt; else H.position.y -= 0.06 - jolt; C.root.updateMatrixWorld(true); const rq = C.root.quaternion;
@@ -170,16 +170,16 @@ export class Body {
 
 export class Garage {
   /** `body()` makes a Character; take / give: guns from the rack. */
-  constructor({ scene, files, fleet, map, fx, audio, body, take, give, make, camera, mine, me, wear, riders = 12 }) {
-    Object.assign(this, { scene, fleet, map, fx, audio, take, give, camera, mine, me, wear }); this.ring = new THREE.CircleGeometry(1, 40); this.parts = {}; this.spots = {}; this.bands = {}; this.stick = {}; const seen = new Map();
+  constructor({ scene, files, fleet, map, fx, audio, body, take, give, make, camera, mine, me, wear, looks, riders = 12 }) {
+    Object.assign(this, { scene, fleet, map, fx, audio, take, give, camera, mine, me, wear, looks }); Rider.looks = looks; this.ring = new THREE.CircleGeometry(1, 40); this.parts = {}; this.spots = {}; this.bands = {}; this.stick = {}; const seen = new Map();
     for (const file of files) file.scene.updateWorldMatrix(true, true); for (const o of files.flatMap((f) => f.scene.children)) { const g = o.geometry || o.children[0]?.geometry; if (!seen.has(g)) seen.set(g, bake(o)); this.parts[o.name] = seen.get(g); this.spots[o.name] = o.position.clone(); if (o.name.endsWith('_Decals')) this.stick[o.name.slice(0, -7)] = o; }
     this.marks = new Marks(scene); this.riders = [...Array(riders)].map(() => new Rider(body())); this.list = fleet.list.map((v) => make(this, v));
   }
   of(v) { return this.list[this.fleet.list.indexOf(v)]; }
-  /** The vehicle you drive wears your colours, until it is gone. */
-  colours() { const v = this.mine?.(), B = v && v.driver && v.driver === this.me?.() && !v.K.rails && this.of(v); if (B && !B.dressed) dress(B, this.wear || {}); for (const o of this.list) if (o.dressed && o.v.state === 'gone') dress(o, null); }
+  /** The vehicle a person drives wears their colours, until it is gone or somebody else's. */
+  colours() { for (const o of this.list) { const v = o.v; if (v.state === 'gone') { if (o.dressed) { dress(o, null); o.look = null; } continue; } const k = !v.K.rails && v.driver?.human && this.looks?.(v.driver); if (k && o.look !== k) { dress(o, k); o.look = k; } } }
   update(dt, at, reach) { this.colours(); for (const B of this.list) { const v = B.v; if (v.live && !v.K.air && Math.abs(v.v) > 0.8) this.map.grass.press(v.pos.x, v.pos.z, v.K.tank ? 1.5 : 0.8); if (v.state === 'gone' || Math.hypot(v.pos.x - at.x, v.pos.z - at.z) > reach + (v.K.air ? 45 : v.K.rails ? 26 : 9)) B.hide(); else B.update(dt); } }
   /** Drawn once behind the loading screen. */
   warm(p) { for (const B of this.list) { B.root.visible = true; B.root.traverse((o) => { if (o.isMesh && o.matrix) o.matrix.setPosition(p); }); } }
-  clear() { this.marks.clear(); for (const B of this.list) { B.clean(); if (B.dressed) dress(B, null); } }
+  clear() { this.marks.clear(); for (const B of this.list) { B.clean(); if (B.dressed) dress(B, null); B.look = null; } }
 }

@@ -33,15 +33,20 @@ export function gunCoat(gun, it) {
     if (!o.isMesh || /ammo|glass|warhead|brass|copper/i.test(o.name + o.material.name)) return; if (!done.has(o.material)) {
       const m = o.material.clone(), U = bare(); coat(U, it, m.map ? light(m.map) * 0.9 : o.geometry.attributes.color ? paler(o.geometry) : Math.max(0.03, m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11), 1); U.cT.value.set(-1, -0.5, 2, 3); shine(m, it); if (it.look.m > 0.7) { m.metalnessMap = null; m.roughnessMap = null; }
       m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 kPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nkPos=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 kPos;\n${COAT}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=coated(diffuseColor.rgb,kPos);'); }; m.customProgramCacheKey = () => 'gun-coat'; done.set(o.material, m);
-    } o.material = done.get(o.material);
+    } o.userData.raw ||= o.material; o.material = done.get(o.material);
   });
 }
+/** Takes the paint of gunCoat or manCoat off again: bodies and guns go from one person to the next. */
+const strip = (root) => root.traverse((o) => { if (o.userData.raw) { o.material.dispose(); o.material = o.userData.raw; o.userData.raw = null; } });
+/** Dresses a soldier, or gives him the normal uniform back with null. */
+export function suit(root, look) { if ((root.userData.look || null) === (look || null)) return; strip(root); root.userData.look = look || null; if (look) manCoat(root, look.cloth, look.helmet); }
+export function rack(gun, it) { if ((gun.coat || null) === (it || null)) return gun; strip(gun.group); gun.coat = it || null; gunCoat(gun, it); return gun; }
 /** Your own soldier: the uniform, and what is on the head. Skin, boots and belts stay. */
 /* In battle the soldier is one mesh with painted colours: skin (bright) and boots, belts and hair (nearly black) stay as they are. */
 export function manCoat(root, cloth, helmet) {
   if (!cloth && !helmet) return; root.traverse((o) => {
     if (!o.isMesh || /Skin|Orange/.test(o.material.name)) return; const one = !!o.geometry.attributes.color, m = o.material.clone(), H = bare(), dark = /Grey|Black/.test(m.name), l = m.color.r * 0.3 + m.color.g * 0.59 + m.color.b * 0.11, U = { mA: { value: cloth && !dark ? new THREE.Color(cloth.look.a).multiplyScalar(/Darkest|GreenDark|MI_10/.test(m.name) ? 0.6 : 1) : m.color.clone() } }; coat(H, helmet, l, 1); H.cT.value.set(-1, -0.5, 2, 3); U.cM = { value: cloth ? 1 : 0 }; Object.assign(U, H);
-    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 kPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nkPos=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 kPos; uniform vec3 mA; uniform float cM;\n${COAT}`).replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 was=diffuseColor.rgb; bool top=kPos.y>1.655; ${one ? 'float hi=max(was.r,max(was.g,was.b)); bool skin=was.r>.5&&was.r>was.g*1.9; if(!skin&&(hi>.045||(kPos.y>1.735&&hi>.015))) diffuseColor.rgb=top?(cK.x>.5?coated(was,kPos):was):(cM>.5?mA*mix(.55,1.,smoothstep(.09,.16,hi)):was);' : 'diffuseColor.rgb=top?(cK.x>.5?coated(was,kPos):was):mA;'} }`); }; m.customProgramCacheKey = () => (one ? 'man-coat-one' : 'man-coat'); o.material = m;
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 kPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nkPos=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 kPos; uniform vec3 mA; uniform float cM;\n${COAT}`).replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 was=diffuseColor.rgb; bool top=kPos.y>1.655; ${one ? 'float hi=max(was.r,max(was.g,was.b)); bool skin=was.r>.5&&was.r>was.g*1.9; if(!skin&&(hi>.045||(kPos.y>1.735&&hi>.015))) diffuseColor.rgb=top?(cK.x>.5?coated(was,kPos):was):(cM>.5?mA*mix(.55,1.,smoothstep(.09,.16,hi)):was);' : 'diffuseColor.rgb=top?(cK.x>.5?coated(was,kPos):was):mA;'} }`); }; m.customProgramCacheKey = () => (one ? 'man-coat-one' : 'man-coat'); o.userData.raw ||= o.material; o.material = m;
   });
 }
 

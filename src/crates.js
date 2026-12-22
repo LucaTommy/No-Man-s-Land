@@ -69,6 +69,9 @@ export const take = (n) => { const o = read(), p = o.now?.[n]; if (!p) return nu
 
 // --- wearing --------------------------------------------------------------------------------------------------------------------------------
 /** What you wear in an era: { kind: { ...item, fin } }. */
-export const outfit = (era) => Object.fromEntries(Object.entries(read().worn?.[era] || {}).map(([k, w]) => [k, w && item(w.id) ? { ...item(w.id), fin: w.fin || null } : null]).filter((e) => e[1]));
+export const outfit = (era) => made(read().worn?.[era]);
+/** The same from { kind: { id, fin } }, also when it comes from somebody else's computer: only things that exist. And back again, to send it. */
+export const made = (W) => Object.fromEntries(Object.entries(W && typeof W === 'object' ? W : {}).map(([k, w]) => { const i = item(w?.id); return [k, i?.kind === k ? { ...i, fin: finishes(k).includes(w.fin) ? w.fin : null } : null]; }).filter((e) => e[1]));
+export const label = (kit) => Object.fromEntries(Object.entries(kit || {}).map(([k, w]) => [k, { id: w.id, fin: w.fin }]));
 /** Puts something on, or takes it off with id null. */
 export const wear = (era, kind, id, fin = null) => { const o = read(), own = o.own || {}; if (id && !own[id]) return; const W = ((o.worn ||= {})[era] ||= {}); if (id) W[kind] = { id, fin: own[id].includes(fin) ? fin : null }; else delete W[kind]; write(o); };

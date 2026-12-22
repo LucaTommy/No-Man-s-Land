@@ -10,7 +10,7 @@ import { onSea } from '../war/ride.js';
 import { THROWABLES } from '../combat.js';
 import { WarWorld } from '../war/world.js';
 import { Read, unpack, vec, clean } from './wire.js';
-import { GRAIN, STUNTS, ACTS, STATES, LIFE, CLS } from './host.js';
+import { GRAIN, HIGH, STUNTS, ACTS, STATES, LIFE, CLS } from './host.js';
 
 // A window that joined somebody else's war. Nothing is decided here: the other computer says what happens, this one shows it a tenth of a
 // second later, so that everything between two messages can be drawn smoothly. Only your own soldier moves and shoots at once.
@@ -28,7 +28,7 @@ export class Puppet {
   tell() {}
   update(dt) {
     const { s, f } = this, n = s.net; if (!n) return; const I = { mx: 0, mz: 0, slot: -1, sprint: n.sprint, crouch: n.crouch, prone: n.prone, aim: n.aim && !n.sprint, tend: STUNTS[n.stunt] === 'revive', at: V(n.ax, n.ay, n.az) }, sp = Math.hypot(n.vx, n.vz), yaw = sp > 0.4 ? Math.atan2(-n.vx, -n.vz) : n.yaw; if (sp > 0.35) { I.mx = n.vx / sp; I.mz = n.vz / sp; }
-    if (n.gun !== undefined && !f.swap) { const id = ALL[n.gun]?.id || 'knife'; let i = f.guns.findIndex((g) => (id === 'knife' ? g.def.melee : g.def.id === id)); if (i < 0) { const g = this.net.take(id); g.group.visible = false; g.ammo = g.def.mag; f.guns.push(g); i = f.guns.length - 1; } if (i !== f.idx) { if (this.new) { f.gun.group.visible = false; f.idx = i; f.gun.group.visible = true; f.hands.gun = f.gun; } else I.slot = i; } }
+    if (n.gun !== undefined && !f.swap) { const id = ALL[n.gun]?.id || 'knife'; let i = f.guns.findIndex((g) => (id === 'knife' ? g.def.melee : g.def.id === id)); if (i < 0) { const g = this.net.coated(this.net.take(id), this.net.world.looks(s)?.gun); g.group.visible = false; g.ammo = g.def.mag; f.guns.push(g); i = f.guns.length - 1; } if (i !== f.idx) { if (this.new) { f.gun.group.visible = false; f.idx = i; f.gun.group.visible = true; f.hands.gun = f.gun; } else I.slot = i; } }
     this.new = false; const g = f.gun; g.reserve = 999; if (g.ammo < 2 && !f.reloading) g.ammo = g.def.mag;
     if (n.stunt !== this.stunt) { this.stunt = n.stunt; const k = STUNTS[n.stunt], x = -Math.sin(yaw), z = -Math.cos(yaw); if (['roll', 'slide', 'vault'].includes(k) && f.perform(k, x, z) && k === 'vault') Object.assign(f.stunt, { a: f.pos.clone(), b: V(f.pos.x + x * 2.1, 0, f.pos.z + z * 2.1) }); }
     if (n.act !== this.act) { this.act = n.act; const k = ACTS[n.act]; if (k === 'reload' && !f.reloading) { g.ammo = Math.min(g.ammo, g.def.mag - 1); f.reload(); } else if (k === 'throw') f.toss('frag', () => {}); else if (k === 'melee' && f.def.melee) f.slash(); }
@@ -40,11 +40,11 @@ export class Visitor {
   /** `G`: { war, match, fleet, world, map, garage, hud, audio, fx, take, strip, buried, risen, mount, wear, ... } and what to show when: { begin, round, ready, lost }. */
   constructor(G, pipe) {
     Object.assign(this, G); this.pipe = pipe; this.W = { men: G.match.all, cars: [...G.fleet.list, ...G.fleet.chutes] }; this.buf = []; this.late = []; this.clock = null; this.life = -1; this.alive = false; this.n = 0; this.beat = 0; this.next = 0; this.kits = new Map(); this.bytes = 0; this.hush(); pipe.onclose = () => this.lost();
-    const take = (m) => { try { this.hear(m); } catch (e) { console.error('from the host', e); } }; if (pipe.listen) pipe.listen(take); else pipe.onmessage = take; pipe.send({ k: 'hi', name: G.name, map: `${ERA}/${MAP.id}`, ...(G.came?.squad >= 0 ? { t: G.came.team, q: G.came.squad } : {}) });
+    const take = (m) => { try { this.hear(m); } catch (e) { console.error('from the host', e); } }; if (pipe.listen) pipe.listen(take); else pipe.onmessage = take; pipe.send({ k: 'hi', name: G.name, wear: G.wears, map: `${ERA}/${MAP.id}`, ...(G.came?.squad >= 0 ? { t: G.came.team, q: G.came.squad } : {}) });
   }
   /** Everything in here that would decide something does nothing from now on. */
   hush() {
-    const no = () => {}, M = this.match, w = this.world, war = this.war; w.ghost = true; for (const k of ['kill', 'hurt', 'revive', 'pass', 'friend', 'start', 'think', 'follow']) M[k] = no; M.own = (s) => s === this.me; M.update = (dt, eyes) => this.frame(dt, eyes); for (const v of this.W.cars) { for (const k of ['board', 'out', 'swap', 'hurt', 'tend', 'veil', 'toss', 'mend', 'wreck']) v[k] = k === 'board' || k === 'swap' ? () => false : no; v.struck = () => 0; if (v.vls) v.spear = (s, mark) => { this.say({ k: 'mor', v: this.W.cars.indexOf(v), x: v.aim.x, z: v.aim.z, mark: mark ? this.W.cars.indexOf(mark) : -1, spear: 1 }); }; } this.fleet.update = no; this.fleet.near = this.fleet.near.bind(this.fleet);
+    const no = () => {}, M = this.match, w = this.world, war = this.war; w.ghost = true; for (const k of ['kill', 'hurt', 'revive', 'pass', 'friend', 'start', 'think', 'follow']) M[k] = no; M.own = (s) => s === this.me; M.update = (dt, eyes) => this.frame(dt, eyes); for (const v of this.W.cars) { for (const k of ['board', 'out', 'swap', 'hurt', 'tend', 'veil', 'toss', 'mend', 'wreck']) v[k] = k === 'board' || k === 'swap' ? () => false : no; v.struck = () => 0; if (v.vls) v.spear = (s, mark, pilot = false) => { this.say({ k: 'mor', v: this.W.cars.indexOf(v), x: v.aim.x, z: v.aim.z, mark: mark ? this.W.cars.indexOf(mark) : -1, spear: pilot ? 2 : 1 }); if (!pilot) return null; const p = v.pos.clone(); p.y += 12; return (this.flown = { p, at: v.aim.clone(), t: 0, life: 20, boost: 0.7, dead: false, shot: false, pilot: { x: -Math.sin(v.yaw), z: -Math.cos(v.yaw), dive: false, mark: null } }); }; } this.fleet.update = no; this.fleet.near = this.fleet.near.bind(this.fleet);
     for (const k of ['explode', 'put', 'loot', 'flare', 'throwItem']) w[k] = no; w.hooks = {}; war.known = (e) => !!e.net?.known;
     war.order = (i) => { war.calling = false; this.say({ k: 'order', i }); }; war.send = (p, f) => this.say({ k: 'send', p: p && [p.x, 0, p.z], f: f ? M.flags.indexOf(f) : -1 }); war.spot = () => { const h = war.hands; if (h.target || h.mark) { this.point(); this.say({ k: 'spot' }); } else war.mark(h.ground); };
   }
@@ -62,6 +62,7 @@ export class Visitor {
       const s = men[m.i]; if (this.me) this.me.human = false; s.human = true; s.name = 'You'; s.state = 'dead'; this.life = -1; this.alive = false; M.round = m.round; if (m.digs) { for (const d of m.digs) { const c = terrain.dig(...d, this.world.solids, []); if (c) this.map.mow(c); } this.fell(m.fell, true); for (const k of m.kit) this.happen(k); } if (this.came?.cls) { s.cls = this.came.cls; this.came = null; } this.ready(s, m); return;
     }
     if (m.k === 'life') { this.life = m.life; this.alive = true; const s = this.me; s.cls = m.cls; s.state = 'alive'; s.hp = 100; s.revived = false; s.ride = null; s.pos.set(...m.at); s.yaw = m.yaw; s.born = M.now; s.net = null; this.begin(m.name); return; }
+    if (m.k === 'c') { for (const s of men) s.wear = null; for (const [i, w] of m.list) if (men[i]) men[i].wear = this.made(w); for (const s of men) this.dressed(s); return; } if (m.k === 'mis') { if (this.flown) Object.assign(this.flown, { net: m.id, life: m.life, boost: m.boost }); return; }
     if (m.k === 'next') { this.pipe.onclose = null; if (CHOICES.some((c) => c.q === m.q)) this.follow(m.q); return; } if (m.k === 'r') this.gauges(m); if (m.k === 'no') { this.war.wait = 1; this.hud.note('That place is under fire', 'Try again or choose another one', 3); } if (m.k === 'full') { this.pipe.onclose = null; this.lost('That war is full: eight people are in it already.'); }
   }
   /** Messages for your screen and speakers. */
@@ -83,7 +84,12 @@ export class Visitor {
       case 'x': { const p = vec(e[1]), i = w.live.findIndex((g) => g.type === 'frag' && g.p.distanceTo(p) < 2.5); if (e[3] === 'frag' && i >= 0) w.scene.remove(w.live.splice(i, 1)[0].o); WarWorld.prototype.explode.call(w, p, { r: e[2], dmg: 0, by: null, id: e[3] }); return; }
       case 'd': { const s = men[e[1]], d = vec(e[2]), blast = e[4] && { at: vec(e[4][0]), power: e[4][1] }; s.gone = Math.max(at, this.at); this.hud.sheet.fight(s); if (s === this.me && (this.life === -1 || (s.state === 'dead' && !s.ride))) return; if (s === this.me && s.ride) { const v = s.ride; s.state = 'down'; s.ride = null; this.mount(s, v, false); return; } s.state = 'down'; if (s.f && !s.f.dead) s.f.die(d, s.f.chest.clone(), e[3], null, blast); return; }
       case 'a': this.slides?.go(e[1]); return;
-      case 'g': { const T = THROWABLES[e[1]], p = vec(e[2]), o = w.items[T.model].clone(); o.position.copy(p); w.scene.add(o); w.live.push({ type: e[1], T, o, p, v: vec(e[3]), w: V(5, 2, -6), t: e[4], by: men[e[5]] || null, land: p.clone(), rest: false, seen: new Set() }); return; }
+      case 'm': { const [, id, kind, c, man, D, p, d, core, T] = e, v = cars[c], o = { net: id, kind, p: vec(p), d: vec(d), D: SHOTS[D], T, t: 0, core: core ? V(...core) : null, lead: !!core?.[3] }; if (v && o.D) on[kind === 'shell' ? 'mortar' : 'spear']?.(v, null, o); return; }
+      case 'z': { const o = { p: vec(e[2]), d: vec(e[3]) }; if (this.flown?.net === e[1]) this.flown.shot = true; on.popped?.(o); return; }
+      case 's': on.split?.({ p: vec(e[1]) }); return;
+      case 'j': { const [, kind, D, p, mode, hit, pilot, core] = e; if (SHOTS[D]) on.strike?.({ kind, D: SHOTS[D], p: vec(p), mode, pilot, core, by: null }, cars[hit] || null); return; }
+      case 'q': { const v = cars[e[1]], C = v?.guards?.[e[2]]; if (!C) return; C.at.set(...C.K.at).applyMatrix4(v.hull); C.d.set(...e[3]); C.yaw = e[5]; C.pitch = e[6]; C.hot = this.match.now; on.ciws?.(v, C, e[4], e[7]); return; }
+      case 'g': { const T = THROWABLES[e[1]], p = vec(e[2]), o = w.items[T.model].clone(); o.position.copy(p); w.scene.add(o); if (men[e[5]]) men[e[5]].smoke = w.dye(men[e[5]]); w.live.push({ type: e[1], T, o, p, v: vec(e[3]), w: V(5, 2, -6), t: e[4], by: men[e[5]] || null, land: p.clone(), rest: false, seen: new Set() }); return; }
       case 'k': { const [, id, kind, p, team, loot, r] = e, o = w.items[{ health: 'Medkit', nades: THROWABLES.frag.model, rounds: 'Ammo_Box_Bullets', ammo: 'Ammo_Box_Bullets' }[kind] || 'Medkit'].clone(); o.position.set(...p); o.rotation.set(...r); o.scale.setScalar(!loot ? 1.6 : kind === 'nades' ? 2 : 1.25); w.scene.add(o); const k = { kind, o, p: o.position, team, loot: !!loot, t: 999 }; w.kit.push(k); this.kits.set(id, k); if (!loot) audio.play('pickup', { at: o.position }); return; }
       case 'u': { const k = this.kits.get(e[1]); if (k) k.t = 0; this.kits.delete(e[1]); return; }
       case 'l': audio.play('rocket_flare', { at: vec(e[1]) }); w.flares.push({ p: vec(e[1]), team: e[2], t: 14, v: 30 }); return;
@@ -104,6 +110,7 @@ export class Visitor {
       const b = r.u8(), n = { state: STATES[b & 3], up: !!(b & 4), roll_: !!(b & 8), seen: [!!(b & 16), !!(b & 32)], here: !!(b & 64), gear: !!(b & 128) }; S.cars.push(n); if (v.K.chute && !n.here) continue; n.t = r.u8(); if (!n.here) continue;
       n.x = r.i16(GRAIN); n.y = r.i16(100); n.z = r.i16(GRAIN); for (const k of ['yaw', 'pitch', 'roll', 'ty', 'tp']) n[k] = r.i16(5000); n.v = r.i16(100); n.spin = r.i16(1000); n.vy = r.i8(3); n.hp = r.u8() / 255; n.mx = r.i8(100); n.mz = r.i8(100); n.gas = r.i8(); n.mounts = v.mounts.map(() => [r.i16(5000), r.i16(5000), r.i8(127), r.i8(127), r.i8(127)]); if (v.pack) n.more = v.constructor.unpack(r);
     }
+    S.air = []; for (let n = r.u8(); n > 0; n--) { const o = { id: r.u16(), f: r.u8() }; o.x = r.i16(GRAIN); o.y = r.i16(HIGH); o.z = r.i16(GRAIN); o.dx = r.i8(127); o.dy = r.i8(127); o.dz = r.i8(127); S.air.push(o); }
     const b = {}; b.life = r.u8(); const f = r.u8(); Object.assign(b, { state: LIFE[f & 3], out: !!(f & 4), revived: !!(f & 8), busy: !!(f & 16), hp: r.f32(), pos: [r.f32(), r.f32(), r.f32()], yaw: r.f32(), t: r.u8(), helper: r.u8(), frag: r.u8(), smoke: r.u8(), gear: r.u8(), guns: [] }); for (let n = r.u8(); n > 0; n--) b.guns.push([r.u16(), r.u16()]); S.me = b; return S;
   }
 
@@ -112,7 +119,7 @@ export class Visitor {
     const M = this.match, B = this.buf; M.eyes = Array.isArray(eyes) ? eyes : [eyes]; if (!B.length) return; const last = B.at(-1), want = last.t - DELAY; if (this.clock === null || Math.abs(want - this.clock) > 0.6) this.clock = want; else this.clock += dt + (want - this.clock) * Math.min(1, dt * 3); const t = (this.at = this.clock); M.now = t;
     while (B.length > 2 && B[1].t <= t) B.shift(); const a = B[0], b = B[1] || a, k = b === a ? 0 : clamp((t - a.t) / (b.t - a.t), 0, 1);
     M.time = last.time; M.points = last.points; last.flags.forEach(([o, h, x, y], i) => { const f = M.flags[i]; f.owner = o; f.hold = h; f.near[0] = x; f.near[1] = y; }); M.humans = M.all.filter((s) => s.human);
-    this.cars(a, b, k, dt); this.men(a, b, k); while (this.late.length && this.late[0].t <= t) for (const e of this.late.shift().e) this.happen(e); this.myself(last); if ((this.beat -= dt) < 0) { this.beat = 0.2; M.lend(); }
+    this.cars(a, b, k, dt); this.men(a, b, k); while (this.late.length && this.late[0].t <= t) for (const e of this.late.shift().e) this.happen(e); this.shots(a, b, k, dt); this.myself(last); if ((this.beat -= dt) < 0) { this.beat = 0.2; M.lend(); }
   }
   men(a, b, k) {
     const M = this.match, all = this.W.men, cars = this.W.cars, me = this.me; for (const v of cars) v.crew.fill(null);
@@ -142,6 +149,13 @@ export class Visitor {
       for (const s of [v.rock, v.sway, v.slide]) s.update(dt); v.place(); K.seats.forEach((S, j) => { const w = v.mounts[j]; if (j || K.seats[0].role !== 'drive') (S.mount ? post(S, w.yaw, w.p) : w.p.copy(S.at).setY(S.at.y + 1.02)).applyMatrix4(v.frame(S)); }); v.take?.(n.more);
     }); this.began = true;
   }
+  /** Missiles and mortar shells on their way. The one you fly yourself is the same thing, seen from inside. */
+  shots(a, b, k, dt) {
+    const was = this.air || new Map(), now = (this.air = new Map()); for (const n of b.air) {
+      const o = a.air.find((q) => q.id === n.id) || n, f = n.f, m = was.get(n.id) || { net: n.id, p: V(), d: V(0, 1, 0), D: { id: f & 8 ? 'lance' : '' }, kind: f & 1 ? 'shell' : 'missile', core: f & 2 ? V() : null, T: 1, pilot: f & 16 ? {} : null, lead: !!(f & 32), team: f & 64 ? 1 : 0, dead: false };
+      m.t = f & 4 ? 0 : 1; m.p.set(lerp(o.x, n.x, k), lerp(o.y, n.y, k), lerp(o.z, n.z, k)); m.d.set(lerp(o.dx, n.dx, k), lerp(o.dy, n.dy, k), lerp(o.dz, n.dz, k)); if (m.d.lengthSq() < 1e-4) m.d.set(0, 1, 0); m.d.normalize(); now.set(n.id, m);
+    } this.fleet.missiles.list = [...now.values()]; const F = this.flown; if (!F) return; F.t += dt; const m = F.net && now.get(F.net); if (m) { F.p.copy(m.p); F.seen = true; } else if (F.seen || F.t > 3) { F.dead = true; this.flown = null; }
+  }
   /** Your own life, as the other computer sees it. */
   myself(S) {
     const b = S.me, s = this.me, war = this.war, f = war.f, h = war.hands; if (!s || !this.alive || b.life !== (this.life & 255) || (s.gone ?? -9) >= S.t) return; s.hp = b.hp; s.t = b.t; s.revived = b.revived; s.helper = b.helper < 255 ? this.W.men[b.helper] : null;
@@ -151,7 +165,7 @@ export class Visitor {
     if (!b.busy && !f.reloading && !s.ride) b.guns.forEach(([ammo, spare], i) => { const g = f.guns[i]; if (!g) return; if (i !== f.idx || (g.sinceShot ?? 9) > 0.8) { if (g.ammo !== ammo) { g.ammo = ammo; if (ammo > 0) g.loaded = true; } } g.reserve = spare === 65535 ? Infinity : spare; });
   }
   gauges(m) {
-    const v = this.W.cars[m.v], s = this.me, A = (g, a) => { if (g && a) { g.ammo = a[0]; g.left = a[1] < 0 ? Infinity : a[1]; g.load = a[2]; } }, R = (r, a) => { if (r && a) { r.left = a[0]; r.wait = a[1]; } }; if (!s || s.ride !== v) return; A(v.cannon, m.cannon); A(v.coax, m.coax); if (m.arm && !v.arms[s.seat]) v.arms[s.seat] = new Arm({ ...s.gun, carry: 240, load: 2.6 }, s.gun.id); A(v.arms[s.seat], m.arm); A(v.gun, m.gun); R(v.rack, m.rack); R(v.bay, m.bay); A(v.tossed, m.toss); A(v.mortar, m.mor); v.puffs = m.puffs; v.fixing = m.fix; v.edge = m.edge; v.off = m.off; if (m.nose) v.nose.copy(v.pos).add(V(...m.nose)); if (m.sight && v.sight?.set) v.sight.set(...m.sight); A(v.vls, m.vls);
+    const v = this.W.cars[m.v], s = this.me, A = (g, a) => { if (g && a) { g.ammo = a[0]; g.left = a[1] < 0 ? Infinity : a[1]; g.load = a[2]; } }, R = (r, a) => { if (r && a) { r.left = a[0]; r.wait = a[1]; } }; if (!s || s.ride !== v) return; A(v.cannon, m.cannon); A(v.coax, m.coax); if (m.arm && !v.arms[s.seat]) v.arms[s.seat] = new Arm({ ...s.gun, carry: 240, load: 2.6 }, s.gun.id); A(v.arms[s.seat], m.arm); A(v.gun, m.gun); R(v.rack, m.rack); R(v.bay, m.bay); A(v.tossed, m.toss); A(v.mortar, m.mor); v.puffs = m.puffs; v.fixing = m.fix; v.edge = m.edge; v.off = m.off; if (m.nose) v.nose.copy(v.pos).add(V(...m.nose)); if (m.sight && v.sight?.set) v.sight.set(...m.sight); A(v.vls, m.vls); v.bomb = m.bomb ? { x: m.bomb[0], z: m.bomb[1], t: m.bomb[2], T: m.bomb[3] } : v.bomb && this.match.now - v.bomb.t < v.bomb.T + 1 ? v.bomb : null;
   }
 
   // --- what you do ----------------------------------------------------------------------------------------------------------------------
@@ -166,7 +180,7 @@ export class Visitor {
   press() {
     const { war } = this, I = war.input; if (!this.me || !this.alive) return; const keys = [...I.pressed].filter((c) => !['Tab', 'Escape', 'KeyM', 'KeyN', 'KeyP', 'KeyY', 'KeyT', 'KeyX'].includes(c)), slot = this.calling || war.calling || this.above ? -1 : I.slot, tap = I.tap && !this.above; if (keys.length || tap || slot >= 0) this.say({ k: 'p', keys, tap: tap ? 1 : 0, button: I.button, slot }); this.calling = war.calling;
   }
-  hold(dt, playing) { if (!this.me || !this.alive) return; const v = this.me.ride, T = v?.mortarAt; if (T) { v.mortarAt = null; this.say({ k: 'mor', v: this.W.cars.indexOf(v), x: T.x, z: T.z, mode: T.mode, mark: T.mark ? this.W.cars.indexOf(T.mark) : -1 }); } if ((this.next -= dt) > 0) return; this.next = Math.max(0, this.next + 1 / 30); this.point(playing);
+  hold(dt, playing) { if (!this.me || !this.alive) return; const v = this.me.ride, T = v?.mortarAt; if (T) { v.mortarAt = null; this.say({ k: 'mor', v: this.W.cars.indexOf(v), x: T.x, z: T.z, mode: T.mode, mark: T.mark ? this.W.cars.indexOf(T.mark) : -1 }); } if ((this.next -= dt) > 0) return; this.next = Math.max(0, this.next + 1 / 30); this.point(playing); const F = this.flown, P = F?.pilot; if (P) { this.pipe.send({ k: 'fly', x: P.x, z: P.z, dive: P.dive ? 1 : 0, mark: P.mark ? this.W.cars.indexOf(P.mark) : -1, at: [F.at.x, F.at.y, F.at.z] }, !!P.dive !== !!F.told); F.told = P.dive; }
   }
   deploy(p) { this.say({ k: 'go', at: this.hud.keyOf(p), cls: this.me.cls }); }
   join(t, q) { this.say({ k: 'join', t, q }); }
