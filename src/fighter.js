@@ -212,6 +212,7 @@ export class Fighter {
     if (this.armour > 0 && !['head', 'fire', 'back'].includes(this.cause?.zone)) {                       // plates take most of a bullet but only a third of a blast, one after the other; heads and fire go past them
       const a = Math.min(this.armour, n * (this.cause?.zone === 'blast' ? 0.35 : 0.75)), was = Math.ceil(this.armour / PLATE); this.armour -= a; n -= a; this.soaked = a; if (this.armour < 0.5) this.armour = 0; if (Math.ceil(this.armour / PLATE) < was) { this.broke = this.world.time; this.audio.play('plate_break', { at: this.ear }); }
     }
+    const from = by?.s || by; if (from?.human && this.s?.match) (this.s.harm ||= new Map()).set(from, this.s.match.now);      // remembered for assists
     this.hp -= n; this.lastHurt = this.world.time; this.suppress = Math.min(1.5, this.suppress + 0.5);
     const l = dir.clone().applyAxisAngle(UP, -(this.yaw + Math.PI)), k = Math.min(1.4, n / 30);
     this.char.flinch.v += l.z * 3.4 * k; this.char.sway.v -= l.x * 3.4 * k; this.up.v += 1.2 * k; this.side.v += rand(-1.4, 1.4) * k;

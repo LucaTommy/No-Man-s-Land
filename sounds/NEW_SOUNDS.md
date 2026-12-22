@@ -16,6 +16,13 @@ These are for the new map rules. I connect them to the game once they are record
 - `siren`: an old air raid siren, one rise and fall, 6 to 8 seconds
 - `ramp_drop`: the steel ramp of a landing craft falling onto a beach, 1 to 2 seconds
 
+For the letter at the end of a round. The game already asks for these, so they work as soon as they are in the folder:
+
+- `letter_fall`: paper fluttering down through light wind, close to you, 3 to 4 seconds
+- `letter_grab`: a leather glove catching an envelope, short
+- `letter_open`: a wax seal breaking, the envelope opening and paper unfolding, 1.5 to 2 seconds
+- `letter_stamp`: a rubber stamp pressed firmly on paper on a wooden desk, short
+
 Already recorded, but waiting for the thing that makes the sound (they are not loaded until then, see `LATER` in `src/audio.js`):
 
 - Guns: `akb15`, `qbz192`, `troy_par`, `ba50`, `sks`, `mrad`, `m240b`, `m60`, `rpd`, `rpk`, `ultimax`, `chauchat`, `lewis`, `madsen`, `dp28`, `bren`, `smle`, `panzerfaust3`, and `drum_in`, `drum_out`

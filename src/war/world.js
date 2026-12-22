@@ -61,7 +61,7 @@ export class WarWorld extends World {
     if (l1 > 0.05 && !b.D.arc && !b.D.lob) P.add({ p: s, life: 0.32, size: [0.06 * b.w, 0.13 * b.w], col: c, alpha: 0.07, add: 3, axis: d, len: l1 });
     for (const f of this.fighters) {                              // rounds snapping past make people duck
       if (f.dead || f.team === b.by.team || hit.fighter === f) continue; const cx = f.chest.x - b.p.x, cz = f.chest.z - b.p.z, k = cx * d.x + cz * d.z; if (k < 0 || k > go + 0.8 || b.far + k < 1 || Math.abs(cx * d.z - cz * d.x) > 1.3 || Math.abs(b.p.y + d.y * k - f.chest.y) > 1.6) continue;
-      f.suppress = Math.min(1.5, f.suppress + (b.D.heavy ? 0.22 : 0.15)); f.onNear?.(b.by); if (f.isPlayer) this.audio.play('bullet_whiz', { at: a.copy(b.p).addScaledVector(d, k), near: 0.5 });
+      f.suppress = Math.min(1.5, f.suppress + (b.D.heavy ? 0.22 : 0.15)); f.onNear?.(b.by); this.hooks.near?.(f, b.by); if (f.isPlayer) this.audio.play('bullet_whiz', { at: a.copy(b.p).addScaledVector(d, k), near: 0.5 });
     }
     if (b.D.near && !hit.motor) { const h = this.graze(b, d, go); if (h) return this.arrive(b, d, h); }
     if (b.D.blast) this.trail(b, head, d, go); if (b.D.puff && this.fuse(b, head, d, go, hit)) return false;
@@ -179,7 +179,7 @@ export class WarWorld extends World {
 
   // --- kit on the ground ---------------------------------------------------------------------------------------------------
   /** A medical bag or a box of ammunition for anyone of the same army. */
-  put(kind, p, team) { const o = this.items[kind === 'ammo' ? 'Ammo_Box_Bullets' : 'Medkit'].clone(); o.position.set(p.x, terrain.at(p.x, p.z) + 0.02, p.z); o.rotation.y = rand(6.28); o.scale.setScalar(1.6); this.scene.add(o); this.kit.push({ kind, o, p: o.position, team, t: 28 }); this.audio.play('pickup', { at: o.position }); }
+  put(kind, p, team, by = null) { const o = this.items[kind === 'ammo' ? 'Ammo_Box_Bullets' : 'Medkit'].clone(); o.position.set(p.x, terrain.at(p.x, p.z) + 0.02, p.z); o.rotation.y = rand(6.28); o.scale.setScalar(1.6); this.scene.add(o); this.kit.push({ kind, o, p: o.position, team, by, t: 28 }); this.audio.play('pickup', { at: o.position }); }
   /** What a fallen soldier leaves behind, for whoever comes first: health, ammunition or grenades, by their class. */
   loot(s, p) {
     const kind = { medic: 'health', assault: 'nades' }[s.cls] || 'rounds', L = this.kit.filter((k) => k.loot); if (L.length >= 26) L.sort((a, b) => a.t - b.t)[0].t = 0;

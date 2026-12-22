@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { levelOf, rankOf, total } from './rank.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // The camp's menu: Deploy, War room, Vehicles, Records, Missions, Settings, Battlefield news. Each is a station of the camp (lobby.js) with a page here.
@@ -44,6 +45,7 @@ const V = [
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
 const NEWS = [
+  ['22 Dec', 'Letters from headquarters', 'Everything you do for your side now earns experience. When a round ends a letter falls out of the sky and tells you what you earned, and you rise from Recruit to General. The game also speaks Italian, Spanish, French and German.'],
   ['22 Dec', 'Two new battlefields', 'Operation Fjord: Norway in winter, with a railway, new German tanks and the Bismarck, who comes for the side that is losing. Dustline: an inland air base with new tanks, jets and helicopters.'],
   ['20 Dec', 'Swim, and climb back aboard', 'Leave a ship at sea and you swim. Press E at the hull to get back on. The sky also moves on halfway through every round, and smoke screens are much bigger.'],
   ['20 Dec', 'Armour and blasts', 'Bullets now wear tanks down a little, and a bomb on top of a low wall reaches both sides. Tanks look and shoot further.'],
@@ -111,8 +113,8 @@ export class Hub {
     const R = records(), D = this.menu.save.records, row = (a, b) => h('div.fact', null, h('span', a), h('b', String(b)));
     const out = R.rounds ? [h('h3', 'War'), row('Rounds played', R.rounds), row('Rounds won', R.wins), row('Kills', R.kills), row('Deaths', R.deaths), row('Most kills in a round', R.bestKills), row('Best score in a round', R.bestScore)] : [h('p', 'Nothing yet. Finish a round of war and it is written here.')];
     if (D?.runs) out.push(h('h3', 'Depot (the old mode)'), row('Best wave', D.wave), row('Runs', D.runs), row('Kills in total', D.allKills));
-    return ['Records', out];
+    const xp = total(), L = levelOf(xp); out.unshift(h('h3', 'Rank'), h('p.rank', h('b', rankOf(L.level)), h('span', `Level ${L.level}`)), Object.assign(h('div.rank-bar'), { style: `--k:${L.need ? L.have / L.need : 1}` }), h('p', L.need ? `${L.need - L.have} more for level ${L.level + 1}` : 'The highest rank there is')); return ['Records', out];
   }
-  missions() { return ['Missions', [h('p', 'Challenges, special scenarios and rewards are on their way: levels, experience, and skins for your guns and vehicles.'), h('h3', 'Planned'), h('p', 'Daily challenges, such as sink a ship or hold a flag for five minutes.'), h('p', 'Experience and levels for every round you play.'), h('p', 'Crates with skins, earned by playing, not bought.')]]; }
+  missions() { return ['Missions', [h('p', 'Every round brings experience, whatever you do for your side: taking and defending places, healing, repairing, bringing soldiers to the front. A letter tells you what you earned.'), h('h3', 'Planned'), h('p', 'Three daily orders, such as sink a ship or drive the train into a station.'), h('p', 'Crates: three things inside, and you choose one. Earned by playing, not bought.'), h('p', 'Mastery for every gun and vehicle, by what you contribute with it.')]]; }
   news() { return ['Battlefield news', NEWS.flatMap(([d, t, x]) => [h('h3', `${d}: ${t}`), h('p', x)])]; }
 }

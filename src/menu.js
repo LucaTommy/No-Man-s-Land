@@ -1,3 +1,4 @@
+import { levelOf, rankOf, total } from './rank.js';
 import { THROWABLES } from './combat.js';
 import { MOODS, ORDER } from './mood.js';
 import { clamp, clamp01 } from './math.js';
@@ -70,7 +71,7 @@ export class Menu {
     if (t.txt !== text) t.textContent = t.txt = text; t.style.opacity = text ? 1 : 0; if (text) t.style.transform = `translate(${clamp((this.lobby.mouse.x * 0.5 + 0.5) * W + 16, 8, W - 300)}px,${(0.5 - this.lobby.mouse.y * 0.5) * H + 18}px)`;
   }
   summary() {
-    $('#hub-where').textContent = this.hub.where();
+    $('#hub-where').textContent = this.hub.where(); const L = levelOf(total()); $('#hub-rank b').textContent = rankOf(L.level); $('#hub-rank span').textContent = `Level ${L.level}`; $('#hub-rank').style.setProperty('--k', L.need ? L.have / L.need : 1);
     const s = this.save, names = s.all ? ['All 12 guns'] : null; $('#kit').replaceChildren(...(names ? [el('span', {}, names[0])] : [...s.guns, s.knife].map((id) => el('span', {}, el('img', { src: this.url[id], alt: '' }), this.def(id).name)))); $('#plan').textContent = `${LEVELS[s.level].label}, ${s.mood ? MOODS[s.mood].label.toLowerCase() : 'weather moves on'}`;
   }
   def(id) { return this.guns.find((g) => g.def.id === id).def; }

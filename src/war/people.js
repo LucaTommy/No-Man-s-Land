@@ -22,7 +22,7 @@ const post = (mail, kind) => new Proxy({}, { get: (_, name) => (...a) => { mail.
 export class Guest {
   constructor(world, name, fighter) {
     this.name = name; this.s = null; this.f = fighter; this.hands = new Hands(world, fighter); this.input = new Keys(); this.mail = []; this.hud = post(this.mail, 'hud'); this.audio = post(this.mail, 'audio');
-    this.tally = {}; this.dead = this.gone = this.wait = 0; this.death = this.lastBy = null; this.lastGun = ''; this.calling = false; this.view = V(); this.feed = this.settle = null; this.off = 76; this.aspect = 16 / 9;
+    this.tally = {}; this.deeds = {}; this.dead = this.gone = this.wait = 0; this.death = this.lastBy = null; this.lastGun = ''; this.calling = false; this.view = V(); this.feed = this.settle = null; this.off = 76; this.aspect = 16 / 9;
     fighter.onHurt = (n, dir) => { this.hud.hurt(dir, n); this.audio.play('hurt'); if (this.s) this.s.hot = this.s.match.now; };
   }
   /** On their screen, or right next to them. */

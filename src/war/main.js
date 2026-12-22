@@ -64,6 +64,8 @@ import { RIGS, loadRigs } from './rigged.js';
 import { ships, adapt, Moored, piers, boatModel } from './ship.js';
 import { Perils } from './peril.js';
 import { Rules } from './rules.js';
+import { Letter } from './letter.js';
+import { tally, earn } from '../rank.js';
 import { Lasers, HeatPass, Thermal, warm, BATTERY } from './optics.js';
 
 const $ = (s) => document.querySelector(s), status = $('#status'), BODIES = 22, MORE = 12;      // bodies for the soldiers around you, and how many more for every guest
@@ -145,9 +147,9 @@ async function boot() {
     cornered: (t) => { for (const p of people()) { const we = t === p.s.team; p.hud.banner(we ? 'We hold nothing' : 'They hold nothing', we ? 'Take a flag back within 30 seconds' : 'Keep every flag for 30 seconds to win', 4); p.audio.play('whistle'); } if (!hud.me) audio.play('whistle'); },
     /** The round is over and the votes are in: true when it goes on somewhere else. */
     next: () => { if (vote.won === null || vote.won === HERE) return false; if (!vote.gone) { vote.gone = true; const c = CHOICES[vote.won], s = hud.me; server.move(c.q); pause(); leave({ ...ticket(s), round: match.round, host: box?.door ? { code: box.code, key: box.key } : null }); $('#load').hidden = false; status.textContent = `Going to ${c.name}`; setTimeout(() => go(c.q), server.all.length ? 700 : 60); } return true; },
-    over: (team) => { vote.open(); for (const p of people()) p.audio.play(team === p.s.team ? 'flag_ours' : 'flag_lost'); keep(team); },
+    over: (team) => { vote.open(); for (const p of people()) p.audio.play(team === p.s.team ? 'flag_ours' : 'flag_lost'); keep(team); match.ended = true; },
     // Your record of war, kept in this browser for the lobby's Records page.
-    start: (n) => { vote.close(); for (const c of corpses) home(c.f); corpses = []; for (const p of people()) if (p.s.f) lay(p); for (const g of guests) { g.tally = {}; g.gone = g.wait = 0; g.death = g.lastBy = null; g.out = true; } world.clear(); slides?.clear(); powers?.clear(); match.perils?.clear(); garage?.clear(); if (n > 1) { skyNow = ROUNDS[(n - 1) % ROUNDS.length]; mood.go(skyNow, 2); audio.play('whistle'); } if (mode === 'play') toMap(0); war.wait = 0; war.lastBy = null; war.tally = {}; },
+    start: (n) => { vote.close(); if (match.ended || n === 1) { match.ended = false; match.ran = 0; for (const p of people()) p.deeds = {}; } for (const c of corpses) home(c.f); corpses = []; for (const p of people()) if (p.s.f) lay(p); for (const g of guests) { g.tally = {}; g.gone = g.wait = 0; g.death = g.lastBy = null; g.out = true; } world.clear(); slides?.clear(); powers?.clear(); match.perils?.clear(); garage?.clear(); if (n > 1) { skyNow = ROUNDS[(n - 1) % ROUNDS.length]; mood.go(skyNow, 2); audio.play('whistle'); } if (mode === 'play') toMap(0); war.wait = 0; war.lastBy = null; war.tally = {}; },
   });
   for (const f of match.flags) { const o = map.field.open(f.x + (f.stand?.[0] || 0), f.z + (f.stand?.[1] || 0), 14) || f; f.px = o.x; f.pz = o.z; f.y = terrain.at(o.x, o.z); } const poles = new Poles(scene, match.flags, (x, z) => terrain.at(x, z)); world.soldiers = match.all; match.scout(); const fleet = new Fleet(match, map, {}, sky); fleet.scout(); world.motors = fleet.list; world.train = fleet.train; world.planes = fleet.list.filter((v) => v.K.air); world.rider = () => hud.me?.ride?.pos;
   garage = new Garage({ scene, files: gulf ? [cars, today, air, gulf, ...(rig ? [rig] : [])] : MODERN ? [cars, today, air] : [cars, air, ...(rig ? [rig] : [])], make: bodyOf, camera, mine: () => hud.me?.ride, fleet, map, fx, audio, body: () => body(0), take: (id) => take(id), give: (g) => { g.group.visible = false; (rack[g.def.id] ||= []).push(g); } }); const over = new Sky({ scene, garage, fleet, world, match, map }), trails = new Trails(scene, fleet, fx);
@@ -176,6 +178,12 @@ async function boot() {
   // --- people ------------------------------------------------------------------------------------------------------------
   // You are the first of them: `war` holds what belongs to you. The others are guests (people.js), with the same fields.
   const keep = (team) => { const s = hud.me; if (!s) return; try { const R = JSON.parse(localStorage.getItem(RECORDS)) || {}, n = (k) => R[k] || 0; R.rounds = n('rounds') + 1; R.wins = n('wins') + (team === s.team ? 1 : 0); R.kills = n('kills') + s.kills; R.deaths = n('deaths') + s.deaths; R.bestKills = Math.max(n('bestKills'), s.kills); R.bestScore = Math.max(n('bestScore'), s.score | 0); localStorage.setItem(RECORDS, JSON.stringify(R)); } catch { /* private window: nothing is kept */ } };
+  // What everybody does for their side, for the experience in the letter at the end (src/rank.js). The host counts, and sends friends theirs.
+  match.did = (s, what, n = 1) => { const p = s?.human && !match.over && of(s); if (p) p.deeds[what] = (p.deeds[what] || 0) + n; }; match.ran = 0;
+  const present = (dt) => { if (match.over || !match.round) return; match.ran += dt; for (const p of people()) { p.deeds.time = (p.deeds.time || 0) + dt; p.deeds.part = p.deeds.time / match.ran; } };
+  const pay = (team) => { const s = hud.me, L = tally(war.deeds, war.deeds.part || 0, team === s.team), e = earn(L.reduce((n, l) => n + l[2], 0)); if (net) keep(team); big.show(false, input); letter.open({ lines: L, ...e, team: s.team, name: server.name || $('#your-name').value || 'You', squad: `Squad ${s.squad.name}`, place: MAP.name, when: MODERN ? 'Today' : '1944', won: team < 0 ? 'A draw' : team === s.team ? 'Victory' : 'Defeat' }); };
+  // Whoever leaves early keeps what they did, without the reward for the whole round.
+  addEventListener('pagehide', () => { if (!hud.me || war.paid || match.over) return; earn(tally(war.deeds, 0, null).reduce((n, l) => n + l[2], 0)); war.deeds = {}; });
   const people = () => (hud.me ? [war, ...guests] : guests), of = (s) => (s?.human ? people().find((p) => p.s === s) : null), lay = (p) => { p.f.hide(); world.fighters = world.fighters.filter((f) => f !== p.f); p.s.f = null; };
   const shelve = (f) => { for (const g of f.guns) if (g !== spare && g !== f.knife) { g.group.visible = false; (rack[g.def.id] ||= []).push(g); } f.guns = [spare]; f.idx = 0; f.hands.gun = spare; };
   /** The guns of a class. Yours are always the same ones, a guest gets theirs from the rack. */
@@ -191,17 +199,17 @@ async function boot() {
   };
 
   // --- what everybody can ask for ----------------------------------------------------------------------------------------
-  const war = { tally: {}, dead: 0, gone: 0, f: me, hands: player, hud, audio, guests, of, get s() { return hud.me; },
+  const war = { deeds: {}, tally: {}, dead: 0, gone: 0, f: me, hands: player, hud, audio, guests, of, get s() { return hud.me; },
     match, world, map, fleet, player, input, camera, picture, brains, way: null, spotted: new Map(), voices: [], seen: new Set(), budget: 0, mercy: 1.1, wait: 0, calling: false, quiet: true, lastBy: null, lastGun: '', W: 0, H: 0,
     /** The way to a person: worked out around them, and by way of the nearest flag from further off. */
     homeward(s, p) { let h = s.home; if (!h || (match.now - h.t > 1.5 && Math.hypot(h.x - s.pos.x, h.z - s.pos.z) > 5)) { const o = map.field.open(s.pos.x, s.pos.z, 6); if (o) h = s.home = { x: o.x, z: o.z, t: match.now, flow: map.field.flow(o.x, o.z, 800) }; } if (!h) return null; if (map.field.far(h.flow, p.x, p.z) < 5000) return h.flow; let b = null, bd = 1e9; for (const f of match.flags) { const d = map.field.far(f.flow, s.pos.x, s.pos.z); if (d < bd) { bd = d; b = f; } } return b.flow; },
     say(s, words) { for (const g of guests) if (g.s.squad === s.squad) g.hud.say(s.name, words, s.team); if (!hud.me || s.team !== hud.me.team) return; const near = Math.hypot(s.pos.x - me.pos.x, s.pos.z - me.pos.z) < 24; if (s.squad === hud.me.squad) hud.say(s.name, words, s.team); if (near) { const v = this.voices.find((q) => q.s === s); if (v) Object.assign(v, { text: words, t: 2.4 }); else this.voices.push({ s, text: words, t: 2.4 }); } },
-    give(s, kind, to) { world.put(kind, V((to.pos.x + s.pos.x) / 2, 0, (to.pos.z + s.pos.z) / 2), s.team); },
+    give(s, kind, to) { world.put(kind, V((to.pos.x + s.pos.x) / 2, 0, (to.pos.z + s.pos.z) / 2), s.team, s); },
     known(e) { return this.spotted.get(e) > match.now || this.seen.has(e) || world.lit(e) || (match.now - e.fired < 1.4 && people().some((p) => p.s.team !== e.team && Math.hypot(e.pos.x - p.f.pos.x, e.pos.z - p.f.pos.z) < 95)); },
     /** A marker of your own, or none. */
     mark(p) { const old = this.way; this.way = null; if (p && !(old && Math.hypot(old.x - p.x, old.z - p.z) < 14)) { this.way = marker(this, p); if (this.way) audio.play('latch'); } },
     /** Points out whoever you aim at, so your whole army knows; on empty ground it sets a marker. */
-    spot(u = this) { const { s, hands, hud } = u, e = hands.target, v = hands.mark; if (e && e.alive) { this.spotted.set(e, match.now + 9); for (const b of this.brains) if (b.s?.squad === s.squad) b.tell(e.pos, rand(0.2, 0.5)); s.score += 10; hud.note('Enemy pointed out', '+10', 1.4); const m = pick(s.squad.alive.filter((o) => o !== s)); if (m) this.say(m, pick(['I see him!', 'Got him.', 'Where? Yes, I see him!'])); } else if (v?.live) { v.seen[s.team] = match.now + 9; hud.note(`${v.K.name} pointed out`, '+10', 1.4); s.score += 10; } else if (u === this) this.mark(hands.ground); },
+    spot(u = this) { const { s, hands, hud } = u, e = hands.target, v = hands.mark; if (e && e.alive) { this.spotted.set(e, match.now + 9); for (const b of this.brains) if (b.s?.squad === s.squad) b.tell(e.pos, rand(0.2, 0.5)); s.score += 10; match.did(s, 'spot'); hud.note('Enemy pointed out', '+10', 1.4); const m = pick(s.squad.alive.filter((o) => o !== s)); if (m) this.say(m, pick(['I see him!', 'Got him.', 'Where? Yes, I see him!'])); } else if (v?.live) { v.seen[s.team] = match.now + 9; hud.note(`${v.K.name} pointed out`, '+10', 1.4); s.score += 10; } else if (u === this) this.mark(hands.ground); },
     /** Your squad goes to a flag, or to any spot. */
     send(p, f, u = this) {
       const { s, hud } = u, q = s.squad, m = pick(q.alive.filter((o) => o !== s)); if (f && f.owner !== s.team) { q.order = { g: f, t: 150 }; q.goal = f; q.via = null; q.style = 'push'; hud.note(`Squad, take ${f.name}`); if (m) this.say(m, pick([`Moving on ${f.name}!`, 'On our way!', 'Let us go!'])); return; }
@@ -234,7 +242,9 @@ async function boot() {
           k.t = 0; return;
         } return;
       }
-      for (const f of world.fighters) { if (f.dead || f.team !== k.team || Math.hypot(f.pos.x - k.p.x, f.pos.z - k.p.z) > 3.4) continue; if (k.kind === 'bandages') { if (f.hp < f.max) { f.hp = Math.min(f.max, f.hp + 24 * dt); if (f.human && Math.random() < dt * 2) of(f.s)?.audio.play('heal', { vol: 0.6 }); } } else if (f.human) { const p = of(f.s), N = p.nextFill ?? 0; if (N < match.now && !p.hands.full) { p.nextFill = match.now + 1; p.hands.load(0.2); p.audio.play('mag_in'); p.hud.note('Filling up', '', 1); } } else f.gun.reserve = f.def.spare * 3; } },
+      for (const f of world.fighters) { if (f.dead || f.team !== k.team || Math.hypot(f.pos.x - k.p.x, f.pos.z - k.p.z) > 3.4) continue; if (k.kind === 'bandages') { if (f.hp < f.max) { const had = f.hp; f.hp = Math.min(f.max, f.hp + 24 * dt); if (k.by && k.by !== f.s) match.did(k.by, 'heal', (f.hp - had) / f.max); if (f.human && Math.random() < dt * 2) of(f.s)?.audio.play('heal', { vol: 0.6 }); } } else if (f.human) { const p = of(f.s), N = p.nextFill ?? 0; if (N < match.now && !p.hands.full) { p.nextFill = match.now + 1; if (k.by && k.by !== f.s) match.did(k.by, 'supply', 0.2); p.hands.load(0.2); p.audio.play('mag_in'); p.hud.note('Filling up', '', 1); } } else { if (k.by && f.gun.reserve < f.def.spare * 1.5) match.did(k.by, 'supply'); f.gun.reserve = f.def.spare * 3; } } },
+    // Rounds past somebody's head: the enemy keeps down, and that helps. Once for each enemy every five seconds.
+    near: (f, from) => { const by = from?.s || from; if (!by?.human || !f.s || f.human || match.now - (f.s.pinned ?? -9) < 5) return; f.s.pinned = match.now; match.did(by, 'pin'); },
   };
   me.onHurt = (n, dir, by) => { hud.hurt(dir, n); audio.play('hurt'); fx.shake = Math.min(0.9, fx.shake + n / 60); if (hud.me) hud.me.hot = match.now; };
 
@@ -276,6 +286,7 @@ async function boot() {
   // --- from one screen to the next ----------------------------------------------------------------------------------------------
   // pick: country and squad. land: the map you deploy from. play. pause.
   let mode = 'load', was = 'play', team = 0; const free = () => { input.active = false; input.release(); input.letGo(); show(''); }, grab = () => { audio.start(); input.active = true; input.release(); input.flush(); input.away = false; input.x = war.W / 2; input.y = war.H / 2; input.capture(); };
+  const letter = new Letter({ audio, sky: () => mood.cur.fogC, sleeve: (t) => (MODERN ? ['#2c2f33', '#56603f'] : ['#59605a', '#6f6a48'])[t] }); war.letter = letter;
   const vote = new Vote(match, (i) => { audio.play('pickup'); if (net) net.say({ k: 'vote', i }); else if (hud.me) vote.cast('me', server.name || 'You', hud.me.team, i, true); }); war.vote = vote; let box = null;
   /** Who you are, for the next page; and the way there. Friends keep the code of the link in the address. */
   const ticket = (s) => (s ? { team: s.team, squad: s.squad.i, cls: s.cls } : {}), go = (q) => { location.href = `${location.pathname}${q}${/[?&]join/.test(location.search) ? (q ? '&join' : '?join') : ''}${location.hash}`; }, came = note();
@@ -293,7 +304,7 @@ async function boot() {
   $('#menu').onclick = () => menu(true); $('#resume').onclick = () => (mode === 'pause' ? resume() : menu(false)); $('#change').onclick = () => { menu(false); choose(); }; $('#leave').onclick = () => { location.href = './'; }; $('#redeploy').onclick = () => { $('#pause').hidden = true; mode = 'play'; const s = hud.me; if (net) { net.give(); hud.ride(null); s.ride = null; s.state = 'dead'; } else if (s.ride) { s.ride.drop(s); s.state = 'dead'; s.deaths++; hud.ride(null); } else if (s.alive) { s.f.cause = {}; me.die(V(0, 0, 1), me.chest, 10, null); } if (s.state === 'down') match.pass(s); lay(war); war.gone = 0; toMap(5); };
 
   const update = (raw) => {
-    const dt = raw, s = hud.me; if (!net) vote.run(dt); if (mode === 'play') vote.play(input); vote.draw(dt, mode === 'play' || mode === 'land', s?.team); if (guests.length) war.quiet = false; war.budget = 3 + guests.length * 2; world.time += 0; if (mode === 'play' && match.round > 0 && !match.over) { const w = ROUNDS[(match.round - 1 + (match.time < ROUND / 2 ? 1 : 0)) % ROUNDS.length]; if (w !== skyNow && !match.rules?.S.sky) { skyNow = w; mood.go(w, 50); } }      // the day moves on halfway through every round
+    const dt = raw, s = hud.me; if (!net) { vote.run(dt); present(dt); } if (match.over && s && !war.paid && (mode === 'play' || mode === 'land')) { war.paid = true; pay(match.over.team); } else if (!match.over && war.paid) { war.paid = false; letter.close(); } letter.update(dt, match.over?.t ?? 0); if (mode === 'play' && !letter.on) vote.play(input); vote.draw(dt, (mode === 'play' || mode === 'land') && !letter.on, s?.team); if (guests.length) war.quiet = false; war.budget = 3 + guests.length * 2; world.time += 0; if (mode === 'play' && match.round > 0 && !match.over) { const w = ROUNDS[(match.round - 1 + (match.time < ROUND / 2 ? 1 : 0)) % ROUNDS.length]; if (w !== skyNow && !match.rules?.S.sky) { skyNow = w; mood.go(w, 50); } }      // the day moves on halfway through every round
     if (mode === 'play') {
       if (input.hit('KeyT') && !me.dead) war.calling = !war.calling; if (war.calling && !vote.on && input.slot >= 0 && input.slot < ORDERS.length) war.order(input.slot); if (input.hit('KeyM')) big.show(!big.open, input); const ship = s.ride;
       // The ship's mortar: stop her, press G, and the camera goes up until you see as far as the bomb flies. Then fifteen seconds to load the next.
@@ -328,7 +339,7 @@ async function boot() {
   };
 
   // The battle has been going on for a while when you arrive.
-  match.start(); match.update(0.01, V(0, 0, 999)); const called = invited(), joining = !!called || /[?&]join/.test(globalThis.location?.search || ''), early = joining || came ? 0 : rand(150, 330); for (let t = 0; t < early; t += 0.1) match.update(0.1, V(0, 0, 9999)); const render = () => (mode === 'land' || big.open ? table : composer).render(), advance = (raw) => { if (mode === 'lost') return; if (mode !== 'pause' || guests.length || net) update(raw); server.tick(raw); net?.hold(raw, mode === 'play' && !big.open); input.flush(); };
+  match.start(); match.update(0.01, V(0, 0, 999)); const called = invited(), joining = !!called || /[?&]join/.test(globalThis.location?.search || ''), early = joining || came ? 0 : rand(150, 330); for (let t = 0; t < early; t += 0.1) match.update(0.1, V(0, 0, 9999)); const render = () => { (mode === 'land' || big.open ? table : composer).render(); letter.render(renderer); }, advance = (raw) => { if (mode === 'lost') return; if (mode !== 'pause' || guests.length || net) update(raw); server.tick(raw); net?.hold(raw, mode === 'play' && !big.open); input.flush(); };
   const crowd = new Crowd(scene, match, (team) => { const f = pool.pop(); wear(f, { ...match.all.find((s) => s.team === team), cls: 'assault', rockets: 0, pos: V(STAGE.x, 0, STAGE.z), yaw: 0.4, hp: 100, vel: V() }); return f; }, home);
   // Everybody is drawn once behind the loading screen, so nothing has to be sent to the graphics card in the middle of a fight.
   for (const D of ALL) { const g = take(D.id); g.group.visible = true; g.group.position.set(STAGE.x, terrain.at(STAGE.x, STAGE.z) + 1, STAGE.z); stage.warm = [...(stage.warm || []), g]; } choose(); garage.warm(V(STAGE.x, terrain.at(STAGE.x, STAGE.z), STAGE.z)); map.land.near(V(STAGE.x, 0, STAGE.z), 190, true); map.grass.update(V(STAGE.x, 0, STAGE.z), true); advance(1 / 60); render(); for (const g of stage.warm) { g.group.visible = false; rack[g.def.id].push(g); }

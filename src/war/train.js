@@ -103,11 +103,11 @@ export class Train extends Motor {
   struck(d, D, by) { if (!this.live || this.ko) return 0; const n = D.blast ? D.dmg * rand(0.92, 1.08) : D.dmg * 0.04 * (by?.human ? 1 : 0.4); this.hurt(n, by, { id: D.id }); return n; }
   hurt(n, by, cause) {
     let i = this.at ?? Math.floor(rand(N)); this.at = null; if (!this.live || this.ko || (this.side === null && cause?.id !== 'avalanche')) return; if (by && this.crew.some((s) => s?.human)) n *= 0.65; let w = this.wagons[i]; if (w.broke) { n *= 0.5; w = this.wagons.filter((o) => !o.broke).sort((p, q) => Math.abs(p.i - i) - Math.abs(q.i - i))[0]; if (!w) return; }
-    w.hp = Math.max(0, w.hp - n); this.hot = this.M.now; if (by) this.by = by; this.fleet.on.dent?.(this, n, by); if (w.hp <= 0) { w.broke = true; if (by && by.team !== this.side) by.score += 100; this.fleet.on.broke?.(this, w, by); } this.sum(); if (this.hp < this.K.hp * 0.2) this.stop(by);
+    if (by?.human && by.team === 1 - this.side) this.M.did?.(by, 'dent', Math.min(n, w.hp) / this.K.hp); w.hp = Math.max(0, w.hp - n); this.hot = this.M.now; if (by) this.by = by; this.fleet.on.dent?.(this, n, by); if (w.hp <= 0) { w.broke = true; if (by && by.team !== this.side) by.score += 100; this.fleet.on.broke?.(this, w, by); } this.sum(); if (this.hp < this.K.hp * 0.2) this.stop(by);
   }
   sum() { this.hp = this.wagons.reduce((s, w) => s + w.hp, 0); }
   /** Too little left: everybody out, and it stands still for a while. After that it is whole again and belongs to whoever comes first. */
-  stop(by) { if (this.ko) return; const T = this.side; if (by && by.team !== T) by.score += 300; for (const s of this.people) this.out(s); this.ko = REST; this.v = 0; this.idle = 0; this.fleet.on.halted?.(this, T, by); }
+  stop(by) { if (this.ko) return; const T = this.side; if (by && by.team !== T) { by.score += 300; if (T !== null) this.M.did?.(by, 'wreck'); } for (const s of this.people) this.out(s); this.ko = REST; this.v = 0; this.idle = 0; this.fleet.on.halted?.(this, T, by); }
   wreck() { this.stop(null); }
   mend(n) { const w = this.wagons.filter((o) => o.hp < o.max).sort((p, q) => p.hp / p.max - q.hp / q.max)[0]; if (!w) return; w.hp = Math.min(w.max, w.hp + n); if (w.broke && w.hp > w.max * 0.4) { w.broke = false; this.fleet.on.tell?.(this, `${w.name} repaired`, 'It works again'); } this.sum(); }
 

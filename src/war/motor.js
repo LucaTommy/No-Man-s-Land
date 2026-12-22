@@ -147,15 +147,20 @@ export class Motor {
   room(s) { const T = this.side; if (!this.live || (T !== null && T !== s.team)) return false; return this.crew.some((o) => !o || (s.human && !o.human)); }
   board(s, seat = -1) {
     if (!this.room(s) || s.ride || !s.alive) return false; let i = seat; if (i < 0 || this.crew[i]) i = this.crew.indexOf(null); if (s.human && !this.crew[0]?.human) { const was = this.crew[0]; if (was) { const k = this.crew.indexOf(null); if (k > 0) { this.crew[0] = null; this.crew[k] = was; was.seat = k; this.reset(k); } else this.out(was); } i = 0; } else if (i < 0) { i = this.crew.findIndex((o) => !o.human); this.out(this.crew[i]); }
-    if (s.f && !s.human) this.M.on.free?.(s); this.crew[i] = s; s.ride = this; s.seat = i; s.foe = null; this.idle = 0; this.reset(i); this.carry(); this.fleet.on.ride?.(s, this, true); return true;
+    if (s.f && !s.human) this.M.on.free?.(s); this.crew[i] = s; s.ride = this; s.seat = i; s.foe = null; s.lift = { v: this, x: this.pos.x, z: this.pos.z }; this.idle = 0; this.reset(i); this.carry(); this.fleet.on.ride?.(s, this, true); return true;
   }
   reset(i) { const m = this.mounts[i]; m.fire = false; if (i === 0) { this.I.hand = this.I.stop = false; this.I.gas = this.I.wheel = this.helm = 0; this.I.mx = this.I.mz = 0; this.I.fire = this.I.mg = this.I.fix = this.I.fwd = false; this.I.face = null; } }
   swap(s, i) { if (i < 0 || i >= this.crew.length || i === s.seat) return false; const o = this.crew[i]; if (o?.human) return false; this.crew[s.seat] = o || null; if (o) o.seat = s.seat; this.reset(s.seat); this.crew[i] = s; s.seat = i; this.reset(i); return true; }
   /** Out of the vehicle, onto solid ground next to it. */
   out(s) {
     const i = this.crew.indexOf(s); if (i < 0) return; const dry = this.map.field.open(this.pos.x, this.pos.z, this.K.long + 4); if (this.afloat && this.live && !this.M.over && !dry && !s.human) return;      // bots do not climb out into deep water; you swim
-    this.crew[i] = null; this.reset(i); s.ride = null; const F = this.map.field; let best = null; for (const [x, z] of [[-1, 0.2], [1, 0.2], [-1, -0.5], [1, -0.5], [0, 1], [0, -1]]) { const p = this.point(a.set(x * (this.K.wide + 0.75), 0, z * (this.K.long + 0.9))), o = F.open(p.x, p.z, 1.6); if (o && !this.inside(o.x, o.z, 0.3)) { best = o; break; } } best ||= ((this.afloat || this.K.boat) && !dry ? this.point(a.set(this.K.wide + 1.6, 0, 0.2)) : F.open(this.pos.x, this.pos.z, 12)) || this.pos;
+    this.brought(s, i); this.crew[i] = null; this.reset(i); s.ride = null; const F = this.map.field; let best = null; for (const [x, z] of [[-1, 0.2], [1, 0.2], [-1, -0.5], [1, -0.5], [0, 1], [0, -1]]) { const p = this.point(a.set(x * (this.K.wide + 0.75), 0, z * (this.K.long + 0.9))), o = F.open(p.x, p.z, 1.6); if (o && !this.inside(o.x, o.z, 0.3)) { best = o; break; } } best ||= ((this.afloat || this.K.boat) && !dry ? this.point(a.set(this.K.wide + 1.6, 0, 0.2)) : F.open(this.pos.x, this.pos.z, 12)) || this.pos;
     s.pos.set(best.x, this.map.land.at(best.x, best.z), best.z); s.vel.set(0, 0, 0); s.yaw = this.yaw; s.got = this.M.now; this.fleet.on.ride?.(s, this, false); if (s.human && !this.crew.some((o) => o?.human)) for (const o of this.people) if (o.squad === s.squad) this.out(o);
+  }
+  /** Whoever drove somebody at least 100 m and lets them out near a flag brought them to the front. When the driver gets out first, the others follow at once. */
+  brought(s, i) {
+    if (i === 0 && s.human) { this.took = s; this.tookAt = this.M.now; } const d = this.crew[0]?.human ? this.crew[0] : this.M.now - (this.tookAt ?? -9) < 2 ? this.took : null, L = s.lift; s.lift = null; if (!d || d === s || L?.v !== this || !this.live || !s.alive) return;
+    if (Math.hypot(this.pos.x - L.x, this.pos.z - L.z) > 100 && this.M.flags.some((f) => Math.hypot(f.x - this.pos.x, f.z - this.pos.z) < 90)) this.M.did?.(d, 'lift');
   }
   /** Gone without a trace: killed, or the round is over. */
   drop(s) { this.crew.forEach((o, i) => { if (o === s) { this.crew[i] = null; this.reset(i); } }); s.ride = null; }
@@ -285,9 +290,9 @@ export class Motor {
     this.hot = Math.max(this.hot, this.M.now - 5); let n = D.dmg * bite(D) * (this.facing(d) === 2 ? 1.6 : 1) * (this.K.hp < 900 ? 1.4 : 1) * (by?.human ? 1 : 0.4); if (by && this.crew.some((s) => s?.human)) n *= 0.75;
     n = Math.min(n, this.hp - this.K.hp * 0.2); if (n <= 0) return 0; this.hp -= n; return n;
   }
-  hurt(n, by, cause) { if (!this.live) return; if (by && this.crew.some((s) => s?.human)) n *= 0.75; this.hp -= n; this.hot = this.M.now; if (by) { this.by = by; this.cause = cause; } this.fleet.on.dent?.(this, n, by); if (this.hp <= 0) this.wreck(by || this.by, cause || this.cause || { id: this.K.id }); }
+  hurt(n, by, cause) { if (!this.live) return; if (by && this.crew.some((s) => s?.human)) n *= 0.75; if (by?.human && this.side === 1 - by.team) this.M.did?.(by, 'dent', Math.max(0, Math.min(n, this.hp)) / this.K.hp); this.hp -= n; this.hot = this.M.now; if (by) { this.by = by; this.cause = cause; } this.fleet.on.dent?.(this, n, by); if (this.hp <= 0) this.wreck(by || this.by, cause || this.cause || { id: this.K.id }); }
   wreck(by, cause) {
-    if (!this.live) return; this.state = 'wreck'; this.hp = 0; this.t = 0; this.v = 0; this.I.mx = this.I.mz = 0; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { by.score += this.K.tank ? 300 : 100; by.tanks = (by.tanks || 0) + (this.K.tank ? 1 : 0); }
+    if (!this.live) return; this.state = 'wreck'; this.hp = 0; this.t = 0; this.v = 0; this.I.mx = this.I.mz = 0; const men = this.people, foe = by && men.some((s) => s.team !== by.team); if (foe) { this.M.did?.(by, 'wreck'); by.score += this.K.tank ? 300 : 100; by.tanks = (by.tanks || 0) + (this.K.tank ? 1 : 0); }
     this.fleet.on.wreck?.(this, by, cause, foe); for (const s of men) { this.drop(s); s.hp = -100; this.M.kill(s, by, { ...cause, zone: 'blast', crew: this.K.id }); } if (this.lid) this.lid.on = false;
   }
   stock() { this.puffs = 2; this.cannon?.fill(); this.coax?.fill(); for (const g of this.arms) g?.fill(); }
@@ -300,7 +305,7 @@ export class Motor {
   }
   /** Somebody with tools works on it from outside: support is quicker than a medic. Says whether there was anything to do. */
   hurtFor(s) { return this.live && !this.K.air && this.hp < this.K.hp && (this.side ?? this.home) === s.team && Math.abs(this.v) < 1.2; }
-  tend(s, dt) { if (!this.hurtFor(s)) return false; this.mend((this.K.tank ? 36 : 22) * (s.cls === 'support' ? 1 : 0.65) * dt); this.tended = this.M.now; s.wrench = (s.wrench || 0) + dt; if (s.wrench > 3) { s.wrench = 0; s.score += 30; } return true; }
+  tend(s, dt) { if (!this.hurtFor(s)) return false; const had = this.hp; this.mend((this.K.tank ? 36 : 22) * (s.cls === 'support' ? 1 : 0.65) * dt); if (s.human) this.M.did?.(s, 'mend', (this.hp - had) / this.K.hp); this.tended = this.M.now; s.wrench = (s.wrench || 0) + dt; if (s.wrench > 3) { s.wrench = 0; s.score += 30; } return true; }
   mend(n) { this.hp = Math.min(this.K.hp, this.hp + n); if (this.hp >= this.K.hp) this.by = null; }
 }
 Object.defineProperty(Motor.prototype, 'mid', { get() { return (this._mid ||= V()); } });

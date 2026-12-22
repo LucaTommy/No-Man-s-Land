@@ -5,7 +5,7 @@ import { MODERN } from './era.js';
 // The battle itself: two armies of 32, their squads, the flags, the points and the clock. Nothing in this file draws anything,
 // so a server can run it one day. Soldiers far from the camera only exist here; the ones close to it borrow a real body.
 
-export const VOTE = 20, ROUND = 20 * 60, GRACE = 30, BLEED = 16, LAST = 6;      // a round in seconds; time to take a flag back once you have none; time lying wounded
+export const VOTE = 36, ROUND = 20 * 60, GRACE = 30, BLEED = 16, LAST = 6;      // a round in seconds; time to take a flag back once you have none; time lying wounded
 const PACE = [0.77, 1.22], EDGE = [1.05, 1];                                     // the east is easier to hold, so the west gets its reserves sooner
 const REACH = 17, NEAR = 54, FAR = 68;                       // size of a flag's zone; where a soldier gets a body, and loses it
 
@@ -100,9 +100,10 @@ export class Match {
   hold(dt) {
     for (const f of this.flags) {
       f.near[0] = f.near[1] = 0; f.men = []; for (const s of this.all) if (s.alive && !s.ride?.K.air && Math.hypot(s.pos.x - f.x, s.pos.z - f.z) < REACH) { f.near[s.team]++; f.men.push(s); }
+      if (f.owner >= 0 && f.near[1 - f.owner]) for (const s of f.men) if (s.human && s.team === f.owner) this.did?.(s, 'hold', dt);
       if (this.rules?.hold(f, dt)) continue; const d = clamp(f.near[1] - f.near[0] + (this.tug?.(f) || 0), -4, 4); f.pull = d; if (d) f.hold = clamp(f.hold + (Math.sign(d) * Math.abs(d) ** 0.6 * dt) / 13, -1, 1); else if (!f.near[0] && f.owner >= 0) f.hold = clamp(f.hold + (f.owner ? 1 : -1) * dt * 0.05, -1, 1);
       const was = f.owner; if (f.owner === 0 && f.hold >= 0) f.owner = -1; else if (f.owner === 1 && f.hold <= 0) f.owner = -1; if (f.hold <= -1) f.owner = 0; else if (f.hold >= 1) f.owner = 1;
-      if (f.owner !== was) { const by = f.owner >= 0 ? f.owner : d > 0 ? 1 : 0; for (const s of f.men) if (s.team === by) s.score += f.owner >= 0 ? 200 : 100; if (f.owner >= 0) this.opened[f.owner] = true; this.on.flag?.(f, was, by); for (const q of this.squads.flat()) if (q.goal === f) q.t = Math.min(q.t, rand(1, 5)); }
+      if (f.owner !== was) { const by = f.owner >= 0 ? f.owner : d > 0 ? 1 : 0; for (const s of f.men) if (s.team === by) { s.score += f.owner >= 0 ? 200 : 100; if (f.owner >= 0) this.did?.(s, 'take'); } if (f.owner >= 0) this.opened[f.owner] = true; this.on.flag?.(f, was, by); for (const q of this.squads.flat()) if (q.goal === f) q.t = Math.min(q.t, rand(1, 5)); }
     }
   }
   judge(dt) {
@@ -116,12 +117,13 @@ export class Match {
   /** `cause`: { id, zone }. Most people are only wounded; a head shot or a direct hit is final. */
   kill(s, by, cause = {}) {
     if (!s.alive) return; const final = s.revived || cause.zone === 'head' || cause.zone === 'back' || (cause.zone === 'blast' && s.hp < -90) || (!s.human && Math.random() < 0.35); s.state = 'down'; s.t = s.human ? BLEED : rand(9, BLEED); s.deaths++; s.helper = null; s.cause = cause; s.by = by; if (s.ride) if (final && !s.human) s.ride.drop(s); else s.ride.out(s);
-    if (by && by.team !== s.team) { by.kills++; by.score += 100; } this.on.kill?.(s, by, cause, final); if (final) this.pass(s);
+    if (by && by.team !== s.team) { by.kills++; by.score += 100; if (by.human) { this.did?.(by, 'kill'); if (this.flags.some((f) => f.owner === by.team && (f.men?.includes(by) || Math.hypot(f.x - s.pos.x, f.z - s.pos.z) < 40))) this.did?.(by, 'guard'); } }
+    if (s.harm) { for (const [h, t] of s.harm) if (h !== by && h.human && h.team !== s.team && this.now - t < 12) { this.did?.(h, 'assist'); h.score += 50; } s.harm = null; } this.on.kill?.(s, by, cause, final); if (final) this.pass(s);
   }
   /** Gone for this life. */
   pass(s) { s.state = 'dead'; s.t = s.human ? 0 : rand(4, 10) * (this.haste?.(s.team) || 1) * (this.rules?.hurry() || 1) * clamp(1 + 0.16 * this.lead(s.team), 0.35, 1.8) * PACE[s.team]; s.helper = null; this.rules?.passed(s); this.on.pass?.(s); }
-  revive(s, by) { if (s.state !== 'down' || s.revived) return false; s.state = 'alive'; s.revived = true; s.hp = 55; s.helper = null; s.hot = this.now; if (by) by.score += 100; this.on.revive?.(s, by); return true; }
-  hurt(s, n, by, cause) { if (!s.alive) return; s.hp -= n; s.hot = this.now; if (s.hp <= 0) this.kill(s, by, cause); }
+  revive(s, by) { if (s.state !== 'down' || s.revived) return false; s.state = 'alive'; s.revived = true; s.hp = 55; s.helper = null; s.hot = this.now; if (by) { by.score += 100; this.did?.(by, 'revive'); } this.on.revive?.(s, by); return true; }
+  hurt(s, n, by, cause) { if (!s.alive) return; if (by?.human) (s.harm ||= new Map()).set(by, this.now); s.hp -= n; s.hot = this.now; if (s.hp <= 0) this.kill(s, by, cause); }
 
   /** A bot comes back: next to a squad mate, at the flag closest to the fight, or at headquarters. */
   back(s) {

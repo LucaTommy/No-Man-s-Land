@@ -116,9 +116,9 @@ export class Rules {
     f.pull = 0; f.hold = f.owner ? 1 : -1; const T = f.owner, d = f.near[1 - T] - f.near[T], k = Math.min(4, Math.abs(d)) ** 0.6 * dt * (M.time < 120 ? 1.6 : 1);
     if (S.fuse[id] > 0) {
       const was = Math.ceil(S.fuse[id]); S.fuse[id] -= dt; if (d < 0) S.defuse[id] = (S.defuse[id] || 0) + k / DEFUSE; else S.defuse[id] = Math.max(0, (S.defuse[id] || 0) - dt / 6); if (Math.ceil(S.fuse[id]) !== was) this.audio.play('charge_beep', { at: V(f.px, f.y + 1, f.pz) });
-      if (S.defuse[id] >= 1) { delete S.fuse[id]; delete S.defuse[id]; delete S.plant[id]; for (const s of f.men) if (s.team === T) s.score += 200; for (const p of this.people()) p.hud.banner(p.s.team === T ? `${f.name} is safe` : 'They defused it', '', 3); } else if (S.fuse[id] <= 0) this.blow(f); return true;
+      if (S.defuse[id] >= 1) { delete S.fuse[id]; delete S.defuse[id]; delete S.plant[id]; for (const s of f.men) if (s.team === T) { s.score += 200; M.did?.(s, 'charge'); } for (const p of this.people()) p.hud.banner(p.s.team === T ? `${f.name} is safe` : 'They defused it', '', 3); } else if (S.fuse[id] <= 0) this.blow(f); return true;
     }
-    S.plant[id] = clamp((S.plant[id] || 0) + (d > 0 ? k / PLANT : -dt / 14), 0, 1); if (S.plant[id] >= 1) { S.plant[id] = 0; S.fuse[id] = FUSE; S.defuse[id] = 0; for (const s of f.men) if (s.team !== T) s.score += 200; this.audio.play('charge_place', { at: V(f.px, f.y + 1, f.pz) }); this.who = f.men.find((s) => s.team !== T) || null; for (const p of this.people()) { const we = p.s.team === T; p.hud.banner(we ? `Charge at ${f.name}` : `Charge planted at ${f.name}`, we ? `Defuse it within ${FUSE} seconds` : `Guard it for ${FUSE} seconds`, 4); p.audio.play(we ? 'flag_lost' : 'flag_ours'); } for (const q of M.squads.flat()) q.t = Math.min(q.t, rand(0.5, 2)); }
+    S.plant[id] = clamp((S.plant[id] || 0) + (d > 0 ? k / PLANT : -dt / 14), 0, 1); if (S.plant[id] >= 1) { S.plant[id] = 0; S.fuse[id] = FUSE; S.defuse[id] = 0; for (const s of f.men) if (s.team !== T) { s.score += 200; M.did?.(s, 'charge'); } this.audio.play('charge_place', { at: V(f.px, f.y + 1, f.pz) }); this.who = f.men.find((s) => s.team !== T) || null; for (const p of this.people()) { const we = p.s.team === T; p.hud.banner(we ? `Charge at ${f.name}` : `Charge planted at ${f.name}`, we ? `Defuse it within ${FUSE} seconds` : `Guard it for ${FUSE} seconds`, 4); p.audio.play(we ? 'flag_lost' : 'flag_ours'); } for (const q of M.squads.flat()) q.t = Math.min(q.t, rand(0.5, 2)); }
     return true;
   }
   blow(f) {
@@ -182,7 +182,7 @@ export class Rules {
     const M = this.match, S = this.S, now = M.now, squads = new Set(M.humans.map((h) => h.squad)); for (const k of Object.keys(S.jobs)) S.jobs[k] = null; this.jobT -= dt;
     for (const q of squads) {
       const id = q.team * 10 + q.i, J = this.jobs.get(q), men = q.men, say = (a, b, t = 4) => { for (const p of this.people()) if (p.s?.squad === q) p.hud.banner(a, b, t); }; if (!J) { if (this.jobT <= 0 && q.leader?.alive) { const n = this.task(q); if (n) { this.jobs.set(q, n); say('Job for your squad', `${n.text()}. Reward: ${n.prize[0]}`, 5); } } continue; }
-      if (J.rest) { if ((J.rest -= dt) <= 0) this.jobs.delete(q); continue; } J.t -= dt; const ok = J.done(dt); if (ok) { for (const s of men) s.score += 150; say('Well done', J.prize[1], 4); for (const p of this.people()) if (p.s?.squad === q) p.audio.play('flag_ours'); this.reward(q, J.prize[2]); this.jobs.set(q, { rest: 50 }); } else if (J.t <= 0 || J.off?.()) this.jobs.set(q, { rest: 25 }); else S.jobs[id] = `${J.text()} (${clock(J.t)})`;
+      if (J.rest) { if ((J.rest -= dt) <= 0) this.jobs.delete(q); continue; } J.t -= dt; const ok = J.done(dt); if (ok) { for (const s of men) { s.score += 150; M.did?.(s, 'job'); } say('Well done', J.prize[1], 4); for (const p of this.people()) if (p.s?.squad === q) p.audio.play('flag_ours'); this.reward(q, J.prize[2]); this.jobs.set(q, { rest: 50 }); } else if (J.t <= 0 || J.off?.()) this.jobs.set(q, { rest: 25 }); else S.jobs[id] = `${J.text()} (${clock(J.t)})`;
     }
   }
   task(q) {
