@@ -100,7 +100,7 @@ Open questions: guns for both eras, map sizes, contents, season, lighting, setti
 
 ## For later (asked 22 Dec)
 
-1. **Check that online play works**, with two real computers. Known gaps before the test: a guest cannot use the mortar of a ship or a tank yet (the host has to be told where the bomb goes), and a guest's paints are only seen by themselves.
+1. **Check that online play works** (done on one computer and published 22 Dec, points 1 and 2; two real computers still to try). Known gaps before the test: a guest cannot use the mortar of a ship or a tank yet (the host has to be told where the bomb goes), and a guest's paints are only seen by themselves.
 2. **A page for invitations.** In the lobby: "Play with friends", a short code to read out or a link to send, who has joined, and a clear message when a code is wrong or the war is full. The link in the pause menu stays.
 3. **Shot-down planes that hit something.** Today a wreck explodes where it lands (8 m, 190 damage) and nobody gets anything for it. Plan: while it falls, the pilot can still pull it a little to one side before jumping; a wreck that lands on a tank wrecks it and counts for the pilot. Bots try it now and then when they are lost anyway.
 4. **Cinematic deaths.** Heavier falls: thrown by a blast, dropping over a wall, a last step, the camera staying for a moment. Blood stays small, with a switch in the settings (off, a little, more). No severed limbs: it does not fit the look.
