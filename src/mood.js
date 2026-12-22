@@ -107,7 +107,7 @@ export class Mood {
   widen(w) { if (w === this.wide) return; this.wide = w; const c = this.sun.shadow.camera; c.left = c.bottom = -w / 2; c.right = c.top = w / 2; c.far = w * 2.3; c.updateProjectionMatrix(); const k = w / 74; this.sun.shadow.bias = -0.0004 * k; this.sun.shadow.normalBias = 0.045 * k * (k > 1 ? 1.6 : 1); }
   /** Moves the sun's shadow with the player, in whole texels so its edges never crawl. */
   follow(p) {
-    const S = this.sun.shadow, every = this.wide > 190 ? 2 : this.every; this.beat++; S.autoUpdate = every < 2; if (!S.autoUpdate) { if (this.beat % every) return; S.needsUpdate = true;        // high up, every second frame is enough
+    const S = this.sun.shadow, every = this.wide > 190 || this.rest ? 2 : this.every; this.beat++; S.autoUpdate = every < 2; if (!S.autoUpdate) { if (this.beat % every) return; S.needsUpdate = true;        // high up, every second frame is enough
       }
     const tex = this.wide / this.res, a = Math.round(p.dot(this.sx) / tex) * tex, b = Math.round(p.dot(this.sy) / tex) * tex; this.sun.target.position.copy(this.sx).multiplyScalar(a).addScaledVector(this.sy, b).addScaledVector(this.dir, p.dot(this.dir)); this.sun.position.copy(this.sun.target.position).addScaledVector(this.dir, this.wide * 1.25);
   }

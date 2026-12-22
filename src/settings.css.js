@@ -1,5 +1,9 @@
-// The look of the settings, the same on both pages.
+// The look of the settings and of every pointer, the same on both pages.
+// The arrow in menus is the dart you would draw on a staff map: paint with an ink edge, gold over anything that can be pressed.
+const dart = (fill, x = 0) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><path d="M3 3 10.6 24.5 14.4 14.4 24.5 10.6Z" fill="${fill}" stroke="#1b1714" stroke-width="2" stroke-linejoin="round"/><path d="M3.6 3.6 14.4 14.4 10.7 23Z" fill="#1b1714" opacity=".24"/></svg>`)}") 3 3`;
+const PLAIN = `${dart('#efe7d6')}, default`, PRESS = `${dart('#f0b53f')}, pointer`;
 const CSS = `
+html { cursor: ${PLAIN}; } button, a, label, select, summary, input[type=range], input[type=checkbox], input[type=radio], canvas[style*="cursor: pointer"] { cursor: ${PRESS} !important; } button:disabled { cursor: ${PLAIN} !important; }
 .set { container-type: inline-size; display: grid; gap: 16px; width: 100%; max-width: 860px; align-content: start; }
 .set-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 2px solid rgba(243, 236, 221, .28); }
 #panel .set-tabs button, .set-tabs button { flex: 1 1 auto; font: inherit; font-size: 20px; font-weight: 500; padding: 9px 14px 10px; background: rgba(243, 236, 221, .07); color: var(--paint); border: 0; cursor: pointer; }
@@ -15,9 +19,11 @@ const CSS = `
 .set-eye { position: relative; height: 74px; background: linear-gradient(90deg, #d9c294 0 25%, #e9eef4 25% 50%, #5c7040 50% 75%, #20242c 75%); } .set-eye span { position: absolute; top: 37px; left: var(--x); }
 .set-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #panel .set-foot button, .set-foot button { font: inherit; font-size: 18px; padding: 7px 14px 9px; background: rgba(243, 236, 221, .12); color: var(--paint); border: 0; cursor: pointer; } .set-foot button:hover { background: rgba(243, 236, 221, .26); }
 .set button:focus-visible, .set input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-#cross i, .set-eye i { position: absolute; background: var(--cc, #fff); box-shadow: 0 0 0 1.5px #14110f, 0 0 5px 1px rgba(20, 17, 15, .55); }
-#cross i:nth-child(1), #cross i:nth-child(2), .set-eye i:nth-child(1), .set-eye i:nth-child(2) { width: calc(3px * var(--ck, 1)); height: calc(11px * var(--ck, 1)); } #cross i:nth-child(3), #cross i:nth-child(4), .set-eye i:nth-child(3), .set-eye i:nth-child(4) { width: calc(11px * var(--ck, 1)); height: calc(3px * var(--ck, 1)); }
-#cross u, .set-eye u { position: absolute; width: calc(7px * var(--ck, 1)); height: calc(7px * var(--ck, 1)); margin: calc(-3.5px * var(--ck, 1)); border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 1.5px #14110f, 0 0 6px 2px rgba(20, 17, 15, .5); }
+/* The crosshair is the glass of an old rifle scope: posts that run to a point, the lower one the heaviest. Ink below, your colour on top. */
+#cross i, .set-eye i { position: absolute; background: #14110f; } #cross i::before, .set-eye i::before { content: ""; position: absolute; inset: 1.4px; background: var(--cc, #fff); clip-path: inherit; }
+#cross i:nth-child(-n+2), .set-eye i:nth-child(-n+2) { width: calc(6px * var(--ck, 1)); height: calc(12px * var(--ck, 1)); } #cross i:nth-child(2), .set-eye i:nth-child(2) { width: calc(8px * var(--ck, 1)); height: calc(16px * var(--ck, 1)); } #cross i:nth-child(n+3), .set-eye i:nth-child(n+3) { width: calc(16px * var(--ck, 1)); height: calc(6px * var(--ck, 1)); }
+#cross i:nth-child(1), .set-eye i:nth-child(1) { clip-path: polygon(10% 0, 90% 0, 68% 100%, 32% 100%); } #cross i:nth-child(2), .set-eye i:nth-child(2) { clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); } #cross i:nth-child(3), .set-eye i:nth-child(3) { clip-path: polygon(0 0, 100% 32%, 100% 68%, 0 100%); } #cross i:nth-child(4), .set-eye i:nth-child(4) { clip-path: polygon(0 32%, 100% 0, 100% 100%, 0 68%); }
+#cross u, .set-eye u { position: absolute; width: calc(3px * var(--ck, 1)); height: calc(3px * var(--ck, 1)); margin: calc(-1.5px * var(--ck, 1)); border-radius: 50%; background: var(--cc, #fff); box-shadow: 0 0 0 1.4px #14110f; }
 .set-eye i:nth-child(1) { transform: translate(-50%, calc(-100% - 5px)); } .set-eye i:nth-child(2) { transform: translate(-50%, 5px); } .set-eye i:nth-child(3) { transform: translate(calc(-100% - 5px), -50%); } .set-eye i:nth-child(4) { transform: translate(5px, -50%); }
 `;
 export const inject = () => { const s = document.createElement('style'); s.textContent = CSS; document.head.prepend(s); };
