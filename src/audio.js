@@ -9,7 +9,7 @@ const eventOf = (p) => { const n = p.split('/').pop().replace(/\.\w+$/, '').toLo
 /** Recorded for things that are not in the game yet: not even fetched. Take a name out of this list when its gun or vehicle comes. */
 const LATER = /^(akb15_|ba50_|bren_|chauchat_|dp28_|drum_|lewis_|m240b_|m60_|madsen_|mrad_|panzerfaust3_|qbz192_|rp[dk]_|sks_|smle_|t62_|troy_|ultimax_|wyvern_)/;
 /** Voices of single vehicles. Each map fetches only those it needs (`skip`, set by the war); the Depot none. */
-const MACHINES = /^(vickers|bradley|btr82|su30|a10|ka52|blackhawk|m134|panzer3|leichttraktor|bismarck|typexxi|tiger_(engine|gun)|tracks_clank|landing_gear)/;
+const MACHINES = /^(vickers|bradley|btr82|su30|a10|ka52|blackhawk|m134|panzer3|leichttraktor|bismarck|typexxi|tiger_(engine|gun)|tracks_clank|landing_gear|avalanche|train)/;
 const K = (name, n, from = 0) => [...Array(n)].map((_, i) => `${name}_00${i + from}`);
 const FILES = {
   step: K('footstep_concrete', 5), metalL: K('impactMetal_light', 5), metalM: K('impactMetal_medium', 5), plate: K('impactPlate_light', 5), generic: K('impactGeneric_light', 5), tin: K('impactTin_medium', 5),
@@ -85,17 +85,18 @@ Object.assign(LEVEL, {
   scar_shot: 0.3, vector_shot: 0.22, pkm_shot: 0.28, barrett_shot: 0.4, ship_gun: 0.42, mortar_shot: 0.4, aatank_projectile: 0.26,
   jet_missle: 0.34, hornet_missle: 0.34, wasp_missle: 0.32, wasp_rocket: 0.3, aatank_missle: 0.34, aatank_6missles: 0.38, aatank_reloading: 0.14, missile_launch: 0.4, leviathan: 0.54,
   torpedo_launch: 0.3, torpedo_hit: 0.54, splash: 0.26, tower_collapse: 0.5, glass_break: 0.24, jet_flyby: 0.24, a10_gau8: 0.3, bismarck_main_gun: 0.62, m134_fire_loop: 0.2, ka52_cannon: 0.2, ac130_25mm: 0.24, ac130_40mm: 0.38, ac130_105mm: 0.58, ac130_engine: 0.12, vickers_cannon: 0.45, bradley_cannon: 0.32, btr82_cannon: 0.32, tiger_gun: 0.48, panzer3_gun: 0.42, leichttraktor_gun: 0.36, bismarck_secondary: 0.44, m134_spin_up: 0.12, m134_spin_down: 0.12, tiger_engine: 0.13, panzer3_engine: 0.12, leichttraktor_engine: 0.1, bismarck_engine: 0.15, typexxi_engine: 0.1, tracks_clank: 0.09, su30_afterburner: 0.13, landing_gear_down: 0.14, landing_gear_up: 0.14, typexxi_sonar_ping: 0.13, belt_box_open: 0.09, belt_feed: 0.08, belt_box_close: 0.1, vickers_engine: 0.14, bradley_engine: 0.14, btr82_engine: 0.13, a10_engine: 0.13, su30_engine: 0.13, ka52_rotor: 0.13, blackhawk_rotor: 0.12, hornet_flyby: 0.2, wasp_fly_by: 0.2,
+  avalanche: 0.46, train_engine: 0.12, train_wheels: 0.1, train_whistle: 0.24, train_brakes: 0.17,
   missle_locked_on: 0.16, locked_on: 0.11, looking_lock_on: 0.07, ciws: 0.2, jet_cannon: 0.2, hornet_cannon: 0.2, wasp_minigun: 0.19, aatank: 0.1, jet_engine: 0.13, hornet_engine: 0.13, buzzard_engine: 0.12,
 });
 /** How loud an event is meant to be, whoever recorded it. "m4a1_mag_in" counts as "mag_in". */
 const levelOf = (ev) => LEVEL[ev] ?? LEVEL[ev.replace(/^[a-z0-9]+_(?=(mag|bolt|shell_insert|latch|dry))/, '')] ?? 0.09;
 /** Big things carry further than small ones: 1 is an ordinary sound, 0.2 is heard across the city. */
-const CARRY = { ac130_25mm: 0.5, ac130_40mm: 0.4, ac130_105mm: 0.22, bismarck_main_gun: 0.2, bismarck_secondary: 0.35, tiger_gun: 0.5, panzer3_gun: 0.55, leichttraktor_gun: 0.6, vickers_cannon: 0.5, bradley_cannon: 0.6, btr82_cannon: 0.6, ka52_cannon: 0.6, tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
+const CARRY = { avalanche: 0.14, train_whistle: 0.3, train_brakes: 0.6, ac130_25mm: 0.5, ac130_40mm: 0.4, ac130_105mm: 0.22, bismarck_main_gun: 0.2, bismarck_secondary: 0.35, tiger_gun: 0.5, panzer3_gun: 0.55, leichttraktor_gun: 0.6, vickers_cannon: 0.5, bradley_cannon: 0.6, btr82_cannon: 0.6, ka52_cannon: 0.6, tower_collapse: 0.2, leviathan: 0.2, torpedo_hit: 0.3, ship_gun: 0.35, missile_launch: 0.4, mortar_shot: 0.45, torpedo_launch: 0.5, splash: 0.5, barrett_shot: 0.6, tiger_shot: 0.5, sherman_shot: 0.5, glass_break: 0.7 };
 /** Who wins when too much happens at once. 3: blasts, your own gun, what the game tells you. 2: weapons. 1: the rest. 0: steps, shells on the floor, dirt. */
-const rank = (ev, own) => (own || /^(explosion|bismarck_main|tower_collapse|leviathan|torpedo_hit|stun_bang|thunder|flag_|whistle|wave_)/.test(ev) ? 3 : /_(shot|launch|projectile|gun|cannon|secondary)$|^ac130_\d|missle|missile|rocket|_guns|flak|fly_?by|whistle|splash|plane_|glass/.test(ev) ? 2 : /^(footstep|shell_drop|shotgun_shell|mag_|prone|debris|grenade_bounce|bullet_whiz)/.test(ev) ? 0 : 1);
-const BLAST = /^(explosion_low|tower_collapse|leviathan|torpedo_hit|bismarck_main_gun)$/, MOST = 32;      // what presses everything else down, and how many sounds may play at once
+const rank = (ev, own) => (own || /^(explosion|bismarck_main|tower_collapse|avalanche|leviathan|torpedo_hit|stun_bang|thunder|flag_|whistle|wave_)/.test(ev) ? 3 : /_(shot|launch|projectile|gun|cannon|secondary)$|^ac130_\d|missle|missile|rocket|_guns|flak|fly_?by|whistle|splash|plane_|glass/.test(ev) ? 2 : /^(footstep|shell_drop|shotgun_shell|mag_|prone|debris|grenade_bounce|bullet_whiz)/.test(ev) ? 0 : 1);
+const BLAST = /^(explosion_low|tower_collapse|leviathan|torpedo_hit|bismarck_main_gun|avalanche)$/, MOST = 32;      // what presses everything else down, and how many sounds may play at once
 const HANDLING = /(mag_(out|in|drop)|bolt_\w+|shell_insert|latch|dry_fire|weapon_swap|grenade_pin|throw)$|^belt_/;
-const LOOPS = /^(amb|fire_loop|stuka_siren|aatank$)|_(engine|tracks|rotor|afterburner|clank)$/, BURSTS = /^(ciws|(jet|hornet)_cannon|\w+_minigun|a10_gau8|m134_fire_loop)$/;
+const LOOPS = /^(amb|fire_loop|stuka_siren|aatank$)|_(engine|tracks|wheels|rotor|afterburner|clank)$/, BURSTS = /^(ciws|(jet|hornet)_cannon|\w+_minigun|a10_gau8|m134_fire_loop)$/;
 
 function normLoop(b, ev) {
   const c = b.getChannelData(0); let sq = 0, pk = 0;
@@ -131,7 +132,7 @@ function trim(b, ev) {
     if (at.length > 1 && at[1] - at[0] > 34) { if (!big) end = Math.min(end, at[1] - 3); }                // the second bang comes long after the first: stop before it
     else if (at.length >= 3 && !big) { hit = full[full.length - 1] ?? hit; reach = 1; }
   }
-  let from = hit; if (/fly_?by|tower_collapse/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
+  let from = hit; if (/fly_?by|tower_collapse|avalanche/.test(ev)) from = Math.max(0, e.findIndex((v) => v > pk * 0.05)); else while (from > 0 && hit - from < reach && e[from - 1] > pk * 0.06 && e[from - 1] <= e[from] * 1.6) from--; from = Math.max(0, from - 1);
   if (HANDLING.test(ev)) end = Math.min(end, from + (/latch|dry_fire/.test(ev) ? 36 : /^belt_/.test(ev) ? 190 : 100));
   let loud = 0; for (let i = from; i < end; i++) { let s = 0, k = 0; for (; k < 10 && i + k < end; k++) s += q[i + k]; loud = Math.max(loud, s / 10); }
   return { b, from: from * 0.005, dur: Math.max(0.06, (end - from) * 0.005 + 0.03), gain: Math.min(6, levelOf(ev) / Math.sqrt(loud || 1)) };

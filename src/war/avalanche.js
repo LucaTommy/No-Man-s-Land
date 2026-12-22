@@ -17,7 +17,7 @@ export class Slides {
   at(p) { return this.list.find((z) => { if (z.t >= 0 || z.rest > 0) return false; const [a, s] = this.rel(z, p); return a > -16 && a < z.len * 0.55 && Math.abs(s) < z.w / 2 + 4; }) || null; }
   blast(p, o) { if (this.guest() || !(o.dmg > 40)) return; const z = this.at(p); if (!z || p.y > terrain.at(p.x, p.z) + 6) return; z.load += Math.min(300, o.dmg); if (o.by) z.by = o.by; if (z.load >= NEED) this.go(z.i); }
   go(i) {
-    const z = this.list[i]; z.t = 0; z.load = 0; z.far = -6; z.hit = new Set(); const at = V(z.x, terrain.at(z.x, z.z), z.z); this.audio.play('tower_collapse', { at, vol: 1.3 }); this.audio.play('explosion_low', { at });
+    const z = this.list[i]; z.t = 0; z.load = 0; z.far = -6; z.hit = new Set(); const at = V(z.x, terrain.at(z.x, z.z), z.z); this.audio.play(this.audio.mine.avalanche?.length ? 'avalanche' : 'tower_collapse', { at }); this.audio.play('explosion_low', { at });
     for (const p of this.people()) { const q = p.s?.ride?.pos || p.s?.pos; if (!q || !p.s.alive) continue; const [a, s] = this.rel(z, q), below = a > -10 && a < z.len + 14 && Math.abs(s) < z.w / 2 + 12; if (below) p.hud.banner('Avalanche', 'Get off the slope, to the side', 3); else if (Math.hypot(q.x - z.x, q.z - z.z) < 260) p.hud.note('Avalanche', p.s === (z.by?.s || z.by) ? 'You set it off' : 'The snow came down', 2.6); }
   }
   /** A place on the slope: `a` metres down it, `s` to the side. */

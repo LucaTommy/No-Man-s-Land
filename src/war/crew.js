@@ -24,7 +24,7 @@ export class Crew {
   get hitter() { const b = this.m.by; return b?.ride || b; }
   notice(o, l) {
     const m = this.m, men = (o.K ? o.people : [o]).filter((s) => s.human); if (men.length && !m.K.air && !o.K?.air && !men.some((s) => m.M.fair(m.pos, s))) return false;
-    if (m.far || o === this.foe || l < 20 || m.K.air || this.now - o.fired < 2 || (o === this.hitter && this.now - m.hot < 6) || (o.K && this.now - o.seen[m.side] < 1.5)) return true; const a = Math.atan2(-(o.pos.x - m.pos.x), -(o.pos.z - m.pos.z)); return Math.abs(wrap(a - m.yaw)) < 1.1 || (m.K.tank && Math.abs(wrap(a - m.yaw - m.ty)) < 0.9);
+    if (m.far || o === this.foe || l < 20 || m.K.air || this.now - o.fired < 2 || (o === this.hitter && this.now - m.hot < 6) || (o.K && this.now - o.seen[m.side] < 1.5) || (!o.K && l < 90 && m.M.squads[m.side]?.some((q) => this.now - (q.facts?.get(o)?.t ?? -9) < 3))) return true; const a = Math.atan2(-(o.pos.x - m.pos.x), -(o.pos.z - m.pos.z)); return Math.abs(wrap(a - m.yaw)) < 1.1 || (m.K.tank && Math.abs(wrap(a - m.yaw - m.ty)) < 0.9);
   }
 
   // --- where to ------------------------------------------------------------------------------------------------------------
@@ -54,7 +54,10 @@ export class Crew {
   drive(d, dt) {
     const m = this.m, K = m.K, I = m.I, M = m.M, F = m.map.field, p = m.pos; if ((this.think -= dt) < 0) { this.think = rand(0.5, 0.9); this.plan(d); if (!m.driver) return; } I.mx = I.mz = 0; I.fire = I.mg = I.fix = false; I.face = null; I.fwd = true; if (M.over) return;
     const G = this.goal, foe = this.foe, l = foe ? flat(foe.pos, p) : 999, calm = this.now - m.hot > 3.5, off = G ? flat(G, p) : 999; let go = !!G, push = 1;
-    if (M.now - (m.tended ?? -9) < 0.6 && calm && !(foe?.K?.tank)) go = false;
+    // Shells are coming down here: drive off, whatever else there is to do. Hit by somebody they cannot see: thick steel towards them.
+    const P = M.perils?.near(p), H = this.hitter; if (P && !(go && off > 20 && !this.mend)) { const k = 1 / (flat(P, p) || 1); I.mx = (p.x - P.x) * k || 1; I.mz = (p.z - P.z) * k; go = false; }
+    else if (K.tank && !foe && !this.mend && H?.pos && this.now - m.hot < 2.5 && flat(H.pos, p) < 130) { I.face = H.pos; go = false; }
+    else if (M.now - (m.tended ?? -9) < 0.6 && calm && !(foe?.K?.tank)) go = false;
     else if (this.mend) { if (calm && !(foe && l < 45 && this.sees(foe.chest, foe.K ? foe : foe.ride))) { go = false; I.fix = true; } else if (foe) { I.fwd = false; const k = 1 / (l || 1); I.mx = (p.x - foe.pos.x) * k; I.mz = (p.z - foe.pos.z) * k; go = false; } }
     else if (K.tank && foe?.K?.tank && l < 110) { this.pause += dt; go = this.pause > 7; if (this.pause > 10) this.pause = 0; if (!go) I.face = foe.pos; }        // tank against tank: stand, show the front, move on now and then
     else if (K.tank && foe && l < 24) { go = false; I.face = foe.pos; }
@@ -68,7 +71,7 @@ export class Crew {
     }
     // The engine roars and nothing moves.
     if ((this.beat += dt) > 1.3) { this.beat = 0; const gone = flat(this.mark, p); this.mark.x = p.x; this.mark.z = p.z; if (go && push > 0.3 && this.back <= 0 && gone < 0.7) { this.stuck++; this.back = rand(1.2, 2.2); this.turn = rand(-0.75, 0.75); if (this.stuck > 4 && M.away(p) > 110) { const o = F.roomy(this.to.x, this.to.z, F.wide[this.kind]); p.x = o.x; p.z = o.z; this.stuck = 0; this.back = 0; } } else if (gone > 4) this.stuck = 0; }
-    if (K.tank) { if (M.now - m.hot < 1.5 && m.health < 0.5 && Math.random() < dt * 0.6) m.veil(); this.shoot(d, dt, l); }
+    if (K.tank) { if (this.now - (m.threat ?? -9) < 1.2 && Math.random() < dt * 1.6) m.veil(); if (M.now - m.hot < 1.5 && m.health < 0.5 && Math.random() < dt * 0.6) m.veil(); this.shoot(d, dt, l); }
   }
   /** A jeep is there: whoever has no gun to stay with gets out. */
   arrive(d) {
