@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Deploying is one click: it goes to the battlefield you chose last.
 
 const h = (spec, text, ...kids) => { const [tag, ...cls] = spec.split('.'), e = document.createElement(tag); if (cls.length) e.className = cls.join(' '); if (text != null) e.textContent = text; for (const k of kids) if (k) e.append(k); return e; };
-const NAMES = { old: '1944', modern: 'Today' };
+export const NAMES = { old: '1944', modern: 'Today' };
 export const MAPS = [
   { id: 'old-town', era: 'old', name: 'Old Town', url: 'war.html', text: 'Farms, a windmill and a river town. Tanks and planes' },
   { id: 'cape-anvil', era: 'old', name: 'Cape Anvil', url: 'war.html?map=cape-anvil', text: 'Snowy islands, warships and a battleship in the ice' },
@@ -21,9 +21,9 @@ export const choose = (m) => { put(KEY, m.id); put('nml-era', m.era); };
 export const records = () => { try { return JSON.parse(get('war-records')) || {}; } catch { return {}; } };
 
 // Everything that drives, flies or sails in a war. kind: T tank, C car, P plane, J jet, H helicopter, B ship, S gun.
-const KINDS = { T: 'Tanks', C: 'Cars', P: 'Planes', J: 'Jets', H: 'Helicopters', B: 'Ships', S: 'Guns against aircraft' }, BLURB = { T: 'Armoured, with a cannon and a machine gun', C: 'Fast and light, carries a few', P: 'Propeller aircraft', J: 'Fast, high, hard to hit', H: 'Hovers over the fight', B: 'Fights at sea and shells the coast', S: 'Fixed anti-aircraft gun' };
+export const KINDS = { T: 'Tanks', C: 'Cars', P: 'Planes', J: 'Jets', H: 'Helicopters', B: 'Ships', S: 'Guns against aircraft' }, BLURB = { T: 'Armoured, with a cannon and a machine gun', C: 'Fast and light, carries a few', P: 'Propeller aircraft', J: 'Fast, high, hard to hit', H: 'Hovers over the fight', B: 'Fights at sea and shells the coast', S: 'Fixed anti-aircraft gun' };
 // id, name, era, kind, health, km/h, seats, weapons, about
-const V = [
+export const V = [
   ['tiger', 'Tiger', 'old', 'T', 1150, 31, 2, 'Tiger cannon, MG 34', 'Heavy and slow. Its cannon is the biggest on the 1944 field'],
   ['sherman', 'Sherman', 'old', 'T', 1000, 35, 2, 'Sherman cannon, Browning .30, Browning .50', 'Lighter and quicker than the Tiger, with a roof gun'],
   ['tigervi', 'Tiger, Fjord', 'old', 'T', 1150, 31, 2, 'Tiger cannon, MG 34', 'The heavy tank of Operation Fjord'], ['panzer3', 'Panzer III', 'old', 'T', 760, 41, 2, '5 cm cannon, MG 34', 'Medium tank, quicker than the Tiger'], ['leichttraktor', 'Leichttraktor', 'old', 'T', 480, 52, 2, '3.7 cm cannon, MG 34', 'Light tank, small and quick'],
@@ -39,28 +39,30 @@ const V = [
   ['vickers', 'Vickers tank', 'modern', 'T', 1200, 43, 2, '120 mm cannon, coaxial gun, heavy machine gun', 'Main battle tank of Dustline'], ['bradley', 'Bradley', 'modern', 'T', 800, 50, 4, '30 mm autocannon, guided missiles', 'Carrier that hunts tanks'], ['btr82', 'BTR-82', 'modern', 'T', 700, 65, 5, '30 mm autocannon, coaxial gun', 'Fast carrier on eight wheels'],
   ['su30', 'Su-30', 'modern', 'J', 480, 259, 1, 'Bombs', 'Heavy fighter'], ['warthog', 'A-10 Warthog', 'modern', 'J', 720, 187, 1, '30 mm rotary cannon, bombs', 'Tank hunter'],
   ['ka52', 'Ka-52', 'modern', 'H', 560, 86, 2, '', 'Attack helicopter with two rotors'], ['blackhawk', 'Black Hawk', 'modern', 'H', 640, 101, 5, '', 'Transport helicopter'],
+  ['ac130', 'AC-130', 'modern', 'P', 2600, 119, 3, '25 mm, 40 mm and 105 mm cannons', 'Gunship that circles over Dustline for the side that is losing'],
   ['krait', 'Krait', 'modern', 'J', 420, 259, 1, 'Bombs', 'Jet with bombs'], ['viper', 'Viper', 'modern', 'J', 450, 259, 1, 'Bombs', 'Jet with bombs'], ['falcon', 'Falcon', 'modern', 'J', 460, 245, 1, '', 'Strike jet'],
   ['wraith', 'Wraith', 'modern', 'J', 470, 238, 1, '', 'Stealth attack jet'], ['shade', 'Shade', 'modern', 'J', 620, 194, 1, 'Bombs', 'Stealth bomber'],
   ['hornet', 'Hornet', 'modern', 'H', 480, 86, 2, '', 'Attack helicopter'], ['wasp', 'Wasp', 'modern', 'H', 300, 112, 3, '', 'Scout helicopter, room for two'], ['reaper', 'Reaper', 'modern', 'H', 620, 83, 2, '', 'Heavy attack helicopter'],
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
-const NEWS = [
+export const NEWS = [
+  ['22 Dec', 'The new headquarters', 'The lobby is a real place now: choose the battle on the map table, read your orders on the notice board and look at the vehicles where they stand. Loading a battle shows you where you are going and what to do there.'],
+  ['22 Dec', 'The gunship and the battleship', 'The AC-130 circles over Dustline and its crew shoots what they aim at. In Operation Fjord a player on the bridge can sail the Bismarck.'],
   ['22 Dec', 'Letters from headquarters', 'Everything you do for your side now earns experience. When a round ends a letter falls out of the sky and tells you what you earned, and you rise from Recruit to General. The game also speaks Italian, Spanish, French and German.'],
   ['22 Dec', 'Two new battlefields', 'Operation Fjord: Norway in winter, with a railway, new German tanks and the Bismarck, who comes for the side that is losing. Dustline: an inland air base with new tanks, jets and helicopters.'],
   ['20 Dec', 'Swim, and climb back aboard', 'Leave a ship at sea and you swim. Press E at the hull to get back on. The sky also moves on halfway through every round, and smoke screens are much bigger.'],
   ['20 Dec', 'Armour and blasts', 'Bullets now wear tanks down a little, and a bomb on top of a low wall reaches both sides. Tanks look and shoot further.'],
   ['19 Dec', 'Pick the next battlefield', 'After every round the players vote for the next map. Homing launchers, landing helicopters and jets that land on the Amber Coast runway.'],
   ['Soon', 'Operations', 'One side attacks, the other defends, and the battle moves from sector to sector.'],
-  ['Soon', 'The AC-130', 'A gunship that circles over the fight and shoots what you aim at.'],
 ];
 
 // Where each vehicle's model lives: the file, and either the parts that make it up (by name prefix) or one named part. Models load when first looked at.
-const FILE = { old: 'vehicles', modern: 'modern', planes: 'planes', gulf: 'gulf' };
-const PARTS = { tiger: ['old', 'Tiger'], sherman: ['old', 'Sherman'], kubel: ['old', 'Kubel'], willys: ['old', 'Willys'], kodiak: ['modern', 'Kodiak'], lancer: ['modern', 'Lancer'], ranger: ['modern', 'Ranger'], bastion: ['modern', 'Bastion'], badger: ['gulf', 'Badger'],
-  bismarck: ['rigged/bismarck', 'Bismarck'], xxi: ['rigged/typexxi', 'TypeXXI'], tigervi: ['rigged/tigervi', 'TigerVI'], panzer3: ['rigged/panzer3', 'Panzer3'], leichttraktor: ['rigged/leichttraktor', 'Leichttraktor'], vickers: ['rigged/vickers', 'Vickers'], bradley: ['rigged/bradley', 'Bradley'], btr82: ['rigged/btr82', 'Btr82'], su30: ['rigged/su30', 'Su30'], warthog: ['rigged/warthog', 'Warthog'], ka52: ['rigged/ka52', 'Ka52'], blackhawk: ['rigged/blackhawk', 'Blackhawk'],
+export const FILE = { old: 'vehicles', modern: 'modern', planes: 'planes', gulf: 'gulf' };
+export const PARTS = { tiger: ['old', 'Tiger'], sherman: ['old', 'Sherman'], kubel: ['old', 'Kubel'], willys: ['old', 'Willys'], kodiak: ['modern', 'Kodiak'], lancer: ['modern', 'Lancer'], ranger: ['modern', 'Ranger'], bastion: ['modern', 'Bastion'], badger: ['gulf', 'Badger'],
+  bismarck: ['rigged/bismarck', 'Bismarck'], ac130: ['rigged/ac130', 'Ac130', 1], xxi: ['rigged/typexxi', 'TypeXXI'], tigervi: ['rigged/tigervi', 'TigerVI'], panzer3: ['rigged/panzer3', 'Panzer3'], leichttraktor: ['rigged/leichttraktor', 'Leichttraktor'], vickers: ['rigged/vickers', 'Vickers'], bradley: ['rigged/bradley', 'Bradley'], btr82: ['rigged/btr82', 'Btr82'], su30: ['rigged/su30', 'Su30'], warthog: ['rigged/warthog', 'Warthog'], ka52: ['rigged/ka52', 'Ka52'], blackhawk: ['rigged/blackhawk', 'Blackhawk'],
   bf109: ['planes', 'Bf109', 1], stuka: ['planes', 'Stuka', 1], heinkel: ['planes', 'Heinkel', 1], mustang: ['planes', 'Mustang', 1], thunderbolt: ['planes', 'Thunderbolt', 1], mitchell: ['planes', 'Mitchell', 1], flak: ['planes', 'Flak'], bofors: ['planes', 'Bofors'],
   krait: ['modern', 'Krait', 1], viper: ['modern', 'Viper', 1], falcon: ['modern', 'Falcon', 1], wraith: ['modern', 'Wraith', 1], hornet: ['modern', 'Hornet', 1], wasp: ['modern', 'Wasp', 1], shade: ['gulf', 'Shade', 1], reaper: ['gulf', 'Reaper', 1] };
-const SHIPS = { torpedo: ['ships/destroyer'], sub: ['ships/submarine'], lander: ['ships/landing_transport'], sovereign: ['ships/gulf', 'sovereign'], corvette: ['ships/gulf', 'corvette'], typhoon: ['ships/gulf', 'typhoon'] };
+export const SHIPS = { torpedo: ['ships/destroyer'], sub: ['ships/submarine'], lander: ['ships/landing_transport'], sovereign: ['ships/gulf', 'sovereign'], corvette: ['ships/gulf', 'corvette'], typhoon: ['ships/gulf', 'typhoon'] };
 
 /** A turntable at the top of the Vehicles page. Its own small canvas, so the camp scene stays as it is. */
 class Viewer {
