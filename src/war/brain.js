@@ -60,9 +60,9 @@ export class Brain {
 
   // --- eyes --------------------------------------------------------------------------------------------------------------
   sense() {
-    const { f, s, war } = this, M = war.match; let best = null, bs = 1e9; const R = SIGHT[s.cls] * (M.murk || 1);
+    const { f, s, war } = this, M = war.match; let best = null, bs = 1e9; const R = SIGHT[s.cls] * (M.murk || 1), mist = M.mist;
     for (const e of M.armies[1 - s.team]) {
-      if (!e.alive || e.hidden) continue; const dx = e.pos.x - f.pos.x, dz = e.pos.z - f.pos.z, d = Math.hypot(dx, dz); if (e.human && !M.fair(f.pos, e)) continue; if (d > (e.human ? Math.min(R, (s.cls === 'scout' ? 42 : 25) + (e.flash ? 7 : 0)) : R)) continue; const off = Math.abs(wrap(Math.atan2(-dx, -dz) - f.yaw)); const hitter = e === this.hitBy && this.now - this.hitAt < 4; if (off > (s.steve ? 1.6 : 1.25) && d > 3.5 && e !== this.foe && !hitter) continue; if (d > 11 && !e.flash && !e.ride && e !== this.foe) { const veil = war.map.veil(e.pos.x, e.pos.z); if (veil === 2 || (veil && (e.f ? e.f.crouching : d > 30))) continue; }
+      if (!e.alive || e.hidden) continue; const dx = e.pos.x - f.pos.x, dz = e.pos.z - f.pos.z, d = Math.hypot(dx, dz); if (e.human && !M.fair(f.pos, e)) continue; if (d > (e.human ? Math.min(R, (s.cls === 'scout' ? 42 : 25) + (e.flash ? 7 : 0)) : R)) continue; if (mist && d > 20 && d > M.dim(f.pos, e.pos, R) * (e.flash ? 1.5 : 1)) continue; const off = Math.abs(wrap(Math.atan2(-dx, -dz) - f.yaw)); const hitter = e === this.hitBy && this.now - this.hitAt < 4; if (off > (s.steve ? 1.6 : 1.25) && d > 3.5 && e !== this.foe && !hitter) continue; if (d > 11 && !e.flash && !e.ride && e !== this.foe) { const veil = war.map.veil(e.pos.x, e.pos.z); if (veil === 2 || (veil && (e.f ? e.f.crouching : d > 30))) continue; }
       let sc = d + off * 5 - (e === this.foe ? 14 : 0) - (e.flash ? 6 : 0) - (hitter ? 10 : 0) - (s.steve && (e.foe?.human || e.foe === s) ? 12 : 0) - (e.human && d < 30 ? 3 : 0) + (e.f?.crouching ? 5 : 0); for (const b of war.brains) if (b !== this && b.foe === e && b.s.team === s.team) sc += 4; if (sc >= bs) continue;
       const solid = war.map.solids; if (!solid.clear(f.head, e.chest, true) && !(e.f && solid.clear(f.head, e.f.head, true))) continue; bs = sc; best = e;
     }

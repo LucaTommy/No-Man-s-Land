@@ -122,7 +122,7 @@ export function grassLook(mat) {
 export const Air = {
   uniforms: {
     tDiffuse: { value: null }, tDepth: { value: null }, noiseT: U.noiseT, time: U.time, wind: U.wind, inv: { value: new THREE.Matrix4() }, cam: { value: V() }, aspect: { value: 1 },
-    fogCol: { value: new THREE.Color() }, fogD: { value: 0 }, fogH: { value: 1 }, edge: { value: 0 }, cloud: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.3 }, heat: { value: 0 }, heatFar: { value: 1 }, lift: { value: new THREE.Color(1, 1, 1) }, gain: { value: new THREE.Color(1, 1, 1) },
+    fogCol: { value: new THREE.Color() }, fogD: { value: 0 }, fogH: { value: 1 }, mist: { value: new THREE.Vector4(0, 0, 0, 0) }, edge: { value: 0 }, cloud: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.3 }, heat: { value: 0 }, heatFar: { value: 1 }, lift: { value: new THREE.Color(1, 1, 1) }, gain: { value: new THREE.Color(1, 1, 1) },
     fanT: { value: null }, eye: { value: new THREE.Vector4() }, cone: { value: new THREE.Vector4(1.2, 26, 3.4, 0) }, press: { value: 0 }, wave: { value: new THREE.Vector4(0, 0, 0, 0) }, blaze: { value: new THREE.Vector4(0, 0, 1, 0) }, waveAt: { value: new THREE.Vector2(0.5, 0.5) }, lit: { value: [...Array(4)].map(() => new THREE.Vector4()) },     // what your soldier sees: position, facing, on; half angle, reach, near circle
     home: { value: V() }, land: { value: new THREE.Vector2(24, 24) },            // land: half the size of the map; the fog closes in past its edge
                                                     // camp x, z, and 0..1: seen from eye height in the camp instead of from above
@@ -131,7 +131,7 @@ export const Air = {
   },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
   fragmentShader: `
-    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT; uniform vec2 waveAt; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig, heat, heatFar; uniform vec4 beam, beamD; uniform int lampN; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
+    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT; uniform vec2 waveAt; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig, heat, heatFar; uniform vec4 mist, beam, beamD; uniform int lampN; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
     float f(float v){ return v>=0.?min(v,24.):0.; }                                   // one broken pixel would be smeared into flashing blocks by the bloom
     float seen(vec3 P){                                                               // 1 where your soldier can see, 0 behind walls, smoke and their back
       vec2 r=P.xz-eye.xy; float d=length(r), a=atan(r.y,r.x), tall=mix(.45,3.2,smoothstep(.3,2.4,P.y)), los=0.;
@@ -149,11 +149,12 @@ export const Air = {
       vec2 q=P.xz+D.xz/max(-D.y,.2)*-.8;                                              // look the fog up a little above the ground, so it floats
       float n=texture2D(noiseT,q*.017-wind*time*.011).r*.65+texture2D(noiseT,q*.049-wind*time*.026+.3).g*.35;
       float far=smoothstep(0.,17.,max(abs(P.x)-land.x,abs(P.z)-land.y)), a=fogD*fogH*exp(-max(P.y,0.)/fogH)/max(-D.y,.25)*smoothstep(.22,.78,n)*2.+edge*far*(.6+.8*n);
+      float veil=0.; if(mist.z>.004) a+=veil=mist.z*smoothstep(mist.w,mist.w-5.,P.y)*(.16+.75*smoothstep(.44,.74,n)+2.6*smoothstep(15.,46.,length(P.xz-mist.xy)))*(.55+.9*n);      // a valley full of mist: you see what is close to you, and every hill above it
       if(home.z>0.){ float s=smoothstep(10.,120.,length(P.xz-home.xy)), m=fogD*.1*L*exp(-max(P.y,0.)/(fogH*2.5))*(.5+n)+edge*s*s*(1.5+n)*(sky>.5?exp(-max(D.y,0.)*9.):1.); a=mix(a*(1.-sky),m,home.z); }
       float k=1.-exp(-a); vec3 glow=vec3(0.);
       for(int i=0;i<lampN;i++){ vec3 r=lamp[i].xyz-cam; float b=dot(r,D), d=sqrt(max(dot(r,r)-b*b,0.)+.05); glow+=lampC[i]*(atan((L-b)/d)+atan(b/d))/d*exp(-d/lamp[i].w); }
       if(beam.w>.01){ vec3 o=beam.xyz-cam; float b=dot(D,beamD.xyz), e=dot(D,o), h=dot(beamD.xyz,o), s=clamp((b*e-h)/max(1.-b*b,.02),0.,beamD.w), tt=min(e+b*s,L+.4), r=length(cam+D*tt-beam.xyz-beamD.xyz*s)/(.05+s*.36); glow+=vec3(.75,.87,1.)*beam.w*exp(-r*r*2.2)/(1.2+s*.75)*smoothstep(beamD.w,beamD.w*.5,s); }
-      c=mix(c,fogCol*(1.-.45*hid),k)+glow*(.55+.9*n)*(1.-.35*hid);
+      c=mix(c,mix(fogCol,vec3(.47,.51,.55),veil/(a+.001)*.75)*(1.-.45*hid),k)+glow*(.55+.9*n)*(1.-.35*hid);
       float l=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(l),c,sat),0.); c=.18*pow(c/.18,vec3(con)); c*=mix(lift,gain,smoothstep(0.,.55,l));
       if(heat>.001){                                                               // the thermal sight: cold grey world, warm bodies white, fading with distance
         float hot=smoothstep(3.5,7.,max(t.r,max(t.g,t.b)))*(1.-.75*hid), g=dot(vec3(f(t.r),f(t.g),f(t.b)),vec3(.2126,.7152,.0722)), cold=.035+.2*pow(clamp(g,0.,1.6)/1.6,.7)+.05*n, fade=smoothstep(150.*heatFar,40.*heatFar,L)*(1.-sky);

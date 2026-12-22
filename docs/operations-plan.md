@@ -2,7 +2,7 @@
 
 Plan, 22 December 2026, changed the same evening after your answer: yes to all four decisions, light supplies, no sheet of rules, good balance, and a map nobody has seen before.
 
-**What exists now:** steps 1 and 2, the machines and **One Day** on Old Town. The rest is still a plan. One Day gets a map of its own next, see "Three maps, three ideas".
+**What exists now:** steps 1 and 2, the machines and **One Day** on its own map, The Loop, with mist at dawn. The rest is still a plan. The Drowned Town is next, see "Three maps, three ideas".
 
 ## One Day, as it is built
 
@@ -42,12 +42,12 @@ Each operation gets a map of its own and **one thing you can do nowhere else**. 
 | **2. The Drowned Town** | Today, T-62 | **Water** | Raise and lower it: boats become wrecks, roofs become houses |
 | **3. Blackout** | 1944, one night | **Light** | Switch streets on and off: whoever has the power decides who is seen |
 
-### 1. The Loop
+### 1. The Loop (built on 22 December)
 
 A small town on a hill, and a river that runs round it on three sides. The streets climb in steps to the square at the top, so from every place you see where you have to go.
 
 - **The bridge** crosses the narrowest part of the river, right under the town. It is the only way for tanks. On foot you can wade at two shallow places.
-- **The guns** stand in a chalk quarry on the other bank: white walls, one road in, and a path along the edge from above.
+- **The guns** stand in a chalk quarry on the town's side of the river: white walls and one road in.
 - **The radio** stands in a ruined castle on the ridge. Its generator is down in the watermill, so the cable runs down the whole slope.
 - **New, the mist:** at dawn it lies in the valley. Down there you see about 40 metres, on the hill everything is clear. It lifts slowly during the first minutes. Attackers want to be across before that. Bots see no further in it than you do.
 - The three jobs you know stay as they are. Old Town goes back to being Old Town.
@@ -237,6 +237,7 @@ Seven rules. If a part breaks one, the part goes, not the rule.
 |---|---|---|
 | 1 | **The machines:** parts, power and a cable, broken and repaired by hand. Building cover | done |
 | 2 | **One Day on Old Town**, with bots that do every job, online too. Played on 22 Dec: bots were too shy, guns should be usable, the day too short. All three changed | done |
+| 2b | **The Loop:** One Day's own map, with mist for you and for the bots | done |
 | 3 | **Water that changes its height**, tried on a small piece of ground | next |
 | 4 | **The Drowned Town, day 1 and 2** | large |
 | 5 | **Night between the days:** the vote for a plan, scouting, the second attempt | medium |

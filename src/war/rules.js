@@ -205,7 +205,7 @@ export class Rules {
   // --- what everybody sees, guests too ------------------------------------------------------------------------------------------------------
   show(dt) {
     this.op?.show(dt);
-    const S = this.S, M = this.match; M.murk = S.murk; if (S.sky !== this.skyIs) { this.skyIs = S.sky; if (S.sky && MOODS[S.sky]) this.mood.go(S.sky, this.kind === 'zones' ? 0.7 : 9); else this.mood.go(this.sky(), 7); }
+    const S = this.S, M = this.match; M.murk = S.murk; M.mist = this.op?.mist || 0; if (S.sky !== this.skyIs) { this.skyIs = S.sky; if (S.sky && MOODS[S.sky]) this.mood.go(S.sky, this.kind === 'zones' ? 0.7 : 9); else this.mood.go(this.sky(), 7); }
     const E = this.eyes; if (E && (E.t -= dt) > 0) { if ((E.b = (E.b || 0) - dt) < 0 && E.q.leader) { E.b = 0.5; for (const s of M.armies[1 - E.q.team]) if (s.alive && !s.ride && flat(s.pos, E.q.leader.pos) < 130) this.fleet.on.seen?.(s); } }
     for (const id in S.dead) { const f = this.by[id]; if (Math.random() > dt * 11 || M.away(f) > 420) continue; const k = rand(0.02, 0.07); this.fx.P.add({ p: V(f.px + rand(-5, 5), Math.max(f.y, WATER) + 1.5, f.pz + rand(-5, 5)), v: V(rand(0.6, 2), rand(4, 8), rand(-0.4, 0.8)), life: rand(5, 9), size: [2, rand(8, 14)], col: [k, k, k], alpha: 0.62, spr: 5 + ((Math.random() * 3) | 0), drag: 0.22, fadeIn: 0.08, spin: rand(-0.3, 0.3) }); if (Math.random() < 0.5) this.fx.P.add({ p: V(f.px + rand(-4, 4), Math.max(f.y, WATER) + 0.6, f.pz + rand(-4, 4)), v: V(0, rand(1.5, 4), 0), life: rand(0.5, 1), size: [1.8, 0.5], col: [2.6, 1, 0.12], spr: 8, add: 0.4, alpha: 0.9 }); }
   }

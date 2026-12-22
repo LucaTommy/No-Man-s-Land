@@ -1,12 +1,13 @@
 import { V, clamp, clamp01, lerp, rand, pick } from '../math.js';
 import { ARMIES, CLASSES, ORDER, SQUADS, SIZE, TEAM, NAMES, gunOfId } from './guns.js';
 import { MODERN } from './era.js';
+import { MAP } from './maps/index.js';
 
 // The battle itself: two armies of 32, their squads, the flags, the points and the clock. Nothing in this file draws anything,
 // so a server can run it one day. Soldiers far from the camera only exist here; the ones close to it borrow a real body.
 
 export const VOTE = 36, ROUND = 20 * 60, GRACE = 30, BLEED = 16, LAST = 6;      // a round in seconds; time to take a flag back once you have none; time lying wounded
-const PACE = [0.77, 1.22], EDGE = [1.05, 1];                                     // the east is easier to hold, so the west gets its reserves sooner
+const PACE = MAP.pace || [0.77, 1.22], EDGE = [1.05, 1];                                     // the east is easier to hold, so the west gets its reserves sooner
 const REACH = 17, NEAR = 54, FAR = 68;                       // size of a flag's zone; where a soldier gets a body, and loses it
 
 export class Soldier {
@@ -146,13 +147,15 @@ export class Match {
   }
 
   /** A person is only attacked from places they could see: on their screen, or right next to them. */
+  /** How far you see from p to q, at most R: mist lies in the valley of some maps. */
+  dim(p, q, R) { const k = this.mist; if (!k) return R; const S = MAP.mist, y = Math.min(p.y, q.y), w = k * Math.min(1, Math.max(0, (S.top - y) / 4)); return Math.min(R, S.sight + (1 - w) * R); }
   fair(p, e) { return this.on.sees?.(e, p) ?? true; }
 
   // --- soldiers nobody is looking at ------------------------------------------------------------------------------------------
   distant(s, dt) {
     s.tick += dt; if (s.burst > 0) this.burst(s, dt); if (s.tick < 0.2) return; const d = s.tick; s.tick = 0; const p = s.pos, q = s.squad, lead = q.leader, F = this.field;
     if ((s.look -= d) < 0) {
-      s.look = rand(0.35, 0.8); const reach = (s.cls === 'scout' ? 64 : 42) * (this.murk || 1), close = this.away(p) < 125; let best = null, bd = reach; for (const e of this.armies[1 - s.team]) { if (!e.alive || e.hidden || this.now - (e.born || 0) < 1.5 || (e.human && !this.fair(p, e))) continue; const l = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) * (e === s.foe ? 0.8 : 1); if (l < bd) { bd = l; best = e; } }
+      s.look = rand(0.35, 0.8); const reach = (s.cls === 'scout' ? 64 : 42) * (this.murk || 1), close = this.away(p) < 125; let best = null, bd = reach; for (const e of this.armies[1 - s.team]) { if (!e.alive || e.hidden || this.now - (e.born || 0) < 1.5 || (e.human && !this.fair(p, e))) continue; const l = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) * (e === s.foe ? 0.8 : 1); if (l < bd && (!this.mist || l < this.dim(p, e.pos, bd))) { bd = l; best = e; } }
       if (best && close && !this.on.clear(s, best)) best = null; s.foe = best; if (best) { s.yaw = Math.atan2(-(best.pos.x - p.x), -(best.pos.z - p.z)); if (close) { if (s.burst <= 0) { s.burst = s.gun.mode === 'auto' ? 3 + ((rand(6) | 0)) : 1; s.cool = rand(0.2); } } else { s.fired = this.now; if (Math.random() < (0.09 + s.skill * 0.09) * { assault: 1.25, medic: 1.15, support: 1.35, scout: 0.36 }[s.cls] * EDGE[s.team]) this.hurt(best, rand(25, 70) * (s.cls === 'scout' ? 1.6 : 1), s, { id: s.gun.id, zone: Math.random() < 0.12 ? 'head' : 'body' }); } }
     }
     this.rules?.op?.far(s, d); const T = this.trace(s, d); const g = lead?.alive && !q.order && s.job?.kind === 'raid' ? s.job.g : lead?.alive && !q.order ? { x: lead.pos.x, z: lead.pos.z, flow: this.on.homeward?.(lead, p), r: 6 } : q.via || q.goal; if (!g?.flow) { T.bx = p.x; T.bz = p.z; return; } const far = F.far(g.flow, p.x, p.z), stop = q.via === g ? 4 : 5 + s.slot * 2.2; let sp = s.foe ? (s.nerve > 0.7 ? 2.4 : 0.6) : 4.5;

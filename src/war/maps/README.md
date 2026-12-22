@@ -30,3 +30,13 @@ One file is one battlefield. Add the new file to `index.js`; `war.html?map=<id>`
 | `offing` | how far off the beach ships wait, from the shore point of a flag (negative: north) |
 
 `build` steps belong to a place (`by`) and count from its middle: `house` and `piece` (one thing `at` a spot; `sure` skips the check for free ground), `mill`, `street` (houses along the roads within `reach`), `blocks` (houses behind the streets), `scatter` (`n` small things in a `ring` or `box`), `ring` (a circle of one piece).
+
+## Fields first used by The Loop (`one-day.js`)
+
+- `mist: { top, sight }`: at dawn mist lies on ground lower than `top` metres. In it nobody, bots included, sees much further than `sight`. How thick it is comes from the clock of the operation (`get mist()` in `../operation.js`), so everybody online sees the same.
+- `lift: [x, z, rx, rz, metres]`: a hill or a ridge, added before the places are made flat.
+- `lay` on a place: its exact height. `soft` on a place: it does not make the ground flat.
+- `pit: { x, z, r, h, open }`: a quarry with a flat floor at height `h`, open towards the angle `open`. `chalk: [x, z, r]` paints the ground white.
+- `fords: [x, z, r]`: shallow places in the river. Soldiers wade there, vehicles do not.
+- `pace: [Germans, Americans]`: how long the dead wait before they come back. The knob to turn for balance.
+- `op.gen` and `op.mast`: where the generator and the radio mast of an operation stand.
