@@ -57,7 +57,7 @@ export class Host {
     if (m.k === 'bye') { q.pipe.end?.(); this.drop(q); return; } if (m.k === 'vote') { war.vote.cast(`p${this.W.men.indexOf(s)}`, q.name, s.team, m.i, true); return; } if (m.k === 'join') { this.enlist(q, m.t, m.q, false); return; }
     if (m.k === 'go') { if (s.state === 'alive' || match.over) return; s.cls = CLS.includes(m.cls) ? m.cls : s.cls; const at = match.spawns(s).find((p) => p.ok && war.hud.keyOf(p) === m.at); if (!at || (g.gone > 0 && g.dead < 5)) { q.pipe.send({ k: 'no' }); return; } if (s.state === 'down') match.pass(s); if (g.gone > 0) { this.lay(g); g.gone = 0; } q.life++; q.net = null; this.land(g, at); q.pipe.send({ k: 'life', life: q.life, at: xyz(s.pos), yaw: s.yaw, name: at.name, cls: s.cls }); return; }
     if (m.k === 'give') { if (s.ride) { s.ride.drop(s); s.state = 'dead'; s.deaths++; } else if (s.alive && s.f) { s.f.cause = {}; s.f.die(V(0, 0, 1), s.f.chest, 10, null); } if (s.state === 'down') match.pass(s); this.lay(g); g.gone = 0; g.out = true; g.wait = 4.5; return; }
-    if (g.out || !s.alive) return; this.feed(q); if (m.k === 'spot') war.spot(g); else if (m.k === 'order') war.order(m.i, g); else if (m.k === 'send') war.send(m.p && V(...m.p), m.f >= 0 ? match.flags[m.f] : null, g);
+    if (g.out || !s.alive) return; if (m.k === 'mor') { const v = s.ride, mark = this.W.cars[m.mark] || null; if (!v || v !== this.W.cars[m.v] || v.driver !== s || !Number.isFinite(m.x + m.z)) return; if (!m.spear) { if (v.mortar?.ready) v.mortarAt = { x: m.x, z: m.z, mode: m.mode, mark }; } else if (v.vls?.ready) { v.aim.set(m.x, Math.max(0, terrain.at(m.x, m.z)), m.z); v.spear(s, mark); } return; } this.feed(q); if (m.k === 'spot') war.spot(g); else if (m.k === 'order') war.order(m.i, g); else if (m.k === 'send') war.send(m.p && V(...m.p), m.f >= 0 ? match.flags[m.f] : null, g);
   }
 
   // --- their hands ------------------------------------------------------------------------------------------------------------
@@ -89,7 +89,7 @@ export class Host {
   }
   /** What the gauges of their seat show. */
   cockpit(s) {
-    const v = s.ride, A = (g) => g && [g.ammo, g.left === Infinity ? -1 : g.left, +g.load.toFixed(2)], R = (r) => r && [r.left, +r.wait.toFixed(2)]; return { k: 'r', v: this.W.cars.indexOf(v), cannon: A(v.cannon), coax: A(v.coax), arm: A(v.arms[s.seat]), gun: A(v.gun), rack: R(v.rack), bay: R(v.bay), toss: A(v.tossed), mor: v.K.tank ? A(v.mortar) : undefined, puffs: v.puffs, fix: !!v.fixing, edge: !!v.edge, off: v.off || 0, nose: v.nose && xyz(v.nose.clone().sub(v.pos)), sight: v.sight && xyz(v.sight) };
+    const v = s.ride, A = (g) => g && [g.ammo, g.left === Infinity ? -1 : g.left, +g.load.toFixed(2)], R = (r) => r && [r.left, +r.wait.toFixed(2)]; return { k: 'r', v: this.W.cars.indexOf(v), cannon: A(v.cannon), coax: A(v.coax), arm: A(v.arms[s.seat]), gun: A(v.gun), rack: R(v.rack), bay: R(v.bay), toss: A(v.tossed), mor: A(v.mortar), vls: A(v.vls), puffs: v.puffs, fix: !!v.fixing, edge: !!v.edge, off: v.off || 0, nose: v.nose && xyz(v.nose.clone().sub(v.pos)), sight: v.sight?.isVector3 ? xyz(v.sight) : undefined };
   }
 
   /** The whole war in numbers; `read` in guest.js takes it apart in the same order. */
