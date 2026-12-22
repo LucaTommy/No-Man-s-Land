@@ -17,14 +17,23 @@ const pick = (name, list, now, fn) => { const d = h('div.pick'); d.setAttribute(
 
 /** `app`: { deploy(), chose(map), go(station), show(vehicle id) }. Each page gives back { root, sheet, open?() }: sheet is what the camera fits. */
 export const PAGES = {
-  // Six photographs on the map, and the orders for the one you point at.
+  // A book on the table: the battles on its first pages, the operations on the next. The orders for the one you point at are on the right.
   map: (app) => {
-    const cards = new Map(), order = h('div.orders'), sheet = h('div.sheet.table'), fill = (m) => {
-      const B = BATTLES[m.id]; order.replaceChildren(h('small.stamp', B.place), h('h3', m.name), h('p', m.text), h('h4', B.rule[0]), h('ol', null, B.rule[1].map((s) => h('li', s))), h('p.has', null, ...B.has.flatMap((n, i) => [i ? ' · ' : '', h('span', n)])), press(h('button.go', null, h('b', 'Deploy'), h('span', m.name)), () => app.deploy()));
+    const cards = new Map(), left = h('div.folio.left'), right = h('div.folio.right'), book = h('div.book', null, left, right), marks = h('div.ribbons'), sheet = h('div.sheet.table', null, marks, book), last = {}; let at = -1;
+    const orders = (m) => { const B = BATTLES[m.id]; return h('div.orders', null, h('small.stamp', B.place), h('h3', m.name), h('p', m.text), h('h4', B.rule[0]), h('ol', null, B.rule[1].map((s) => h('li', s))), h('p.has', null, ...B.has.flatMap((n, i) => [i ? ' · ' : '', h('span', n)])), press(h('button.go', null, h('b', 'Deploy'), h('span', m.name)), () => app.deploy())); };
+    const card = (m, big) => { const b = press(h(big ? 'button.photo.big' : 'button.photo', null, img(`maps/${m.id}.jpg`), h('b', m.name), h('small', BATTLES[m.id].mark), today().some((q) => q.map === m.id && !q.done) ? h('em.here', 'Order of the day') : null), () => { choose(m); mark(); app.chose(m); }); b.ondblclick = () => app.deploy(); cards.set(m.id, b); return b; };
+    const SPREADS = [['Battles', (m) => !m.op, () => ['old', 'modern'].map((e) => h('div.era', null, h('h3', NAMES[e]), h('div.photos', null, MAPS.filter((m) => m.era === e && !m.op).map((m) => card(m)))))], ['Operations', (m) => m.op, () => [h('div.era', null, h('h3', 'Operations'), h('p.lead', 'One side attacks, the other holds on. No flags: you build, blow up and repair'), h('div.photos.one', null, MAPS.filter((m) => m.op).map((m) => card(m, true))), PLANNED.map(([t, x]) => h('div.soon', null, h('i', 'Planned'), h('b', t), h('span', x))))]]];
+    const tabs = SPREADS.map(([t], i) => press(h('button', t), () => { if (i === at) return; const m = MAPS.find((o) => o.id === last[i]) || MAPS.find(SPREADS[i][1]); choose(m); mark(); app.chose(m); app.sound('ui_page'); })); marks.append(...tabs);
+    const mark = () => {
+      const now = chosen(), to = SPREADS.findIndex((S) => S[1](now)), was = at; last[to] = now.id; let old = null; if (to !== at) { if (was >= 0) old = [left, right].map((e) => e.cloneNode(true)); cards.clear(); left.replaceChildren(...SPREADS[to][2]()); at = to; book.dataset.at = to; tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(i === to))); }
+      for (const [id, b] of cards) b.setAttribute('aria-pressed', String(id === now.id)); right.replaceChildren(orders(now)); if (old) flip(old, to > was);
     };
-    const mark = () => { const now = chosen(); for (const [id, b] of cards) b.setAttribute('aria-pressed', String(id === now.id)); fill(now); };
-    const rows = ['old', 'modern'].map((e) => h('div.era', null, h('h3', NAMES[e]), h('div.photos', null, MAPS.filter((m) => m.era === e).map((m) => { const b = press(h('button.photo', null, img(`maps/${m.id}.jpg`), h('b', m.name), h('small', BATTLES[m.id].mark), today().some((q) => q.map === m.id && !q.done) ? h('em.here', 'Order of the day') : null), () => { choose(m); mark(); app.chose(m); }); b.ondblclick = () => app.deploy(); cards.set(m.id, b); return b; }))));
-    sheet.append(h('div.eras', null, rows), order); mark(); return { root: sheet, sheet, open: mark, first: () => cards.get(chosen().id) };
+    /** One leaf goes over: on its front the page you leave, on its back the one that comes. */
+    const flip = ([ol, or], on) => {
+      for (const e of book.querySelectorAll('.turning')) e.remove(); if (innerWidth < 760 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const back = (on ? left : right).cloneNode(true), stay = on ? ol : or, page = h(`div.turning.over.${on ? 'fwd' : 'bwd'}`, null, on ? or : ol, back); back.classList.add('back'); stay.classList.add('turning'); for (const e of [page, stay]) { e.inert = true; e.setAttribute('aria-hidden', 'true'); }
+      book.append(stay, page); const A = page.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${on ? -180 : 180}deg)` }], { duration: 720, easing: 'cubic-bezier(.45, .05, .3, 1)' }), end = () => { stay.remove(); page.remove(); }; A.onfinish = A.oncancel = end; setTimeout(end, 1200);
+    };
+    mark(); return { root: sheet, sheet, open: mark, first: () => cards.get(chosen().id) };
   },
   // Orders for every battle, what pays, and what is planned.
   board: (app) => {

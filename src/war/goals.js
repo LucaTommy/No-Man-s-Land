@@ -67,7 +67,7 @@ export function sign(C, R, f, T, r, t) {
 }
 /** What to do there, on a coloured strip over the sign. */
 export function word(C, R, f, T, r) {
-  const k = act(R, f, T); if (!WORD[k]) return; const S = R.S, n = S.fuse[f.id] > 0 ? ` ${Math.ceil(S.fuse[f.id])}` : k === 'next' ? ` ${clock(S.zoneT)}` : R.op && f.lock && R.op.who(f).s === 1 ? ` ${Math.ceil(R.op.who(f).t)}` : '', [a, b] = C.at(f), x = C.x, t = (WORD[k] + n).toUpperCase(); x.font = '600 17px "Barlow Condensed"'; const w = x.measureText(t).width + 16, y = b - r * 1.4 - (R.kind === 'sabotage' ? 24 : 19); x.fillStyle = INK; x.fillRect(a - w / 2 - 2, y - 13, w + 4, 26); x.fillStyle = TINT[k]; x.fillRect(a - w / 2, y - 11, w, 22); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, y + 1);
+  const k = act(R, f, T); if (!WORD[k]) return; const S = R.S, n = S.fuse[f.id] > 0 ? ` ${Math.ceil(S.fuse[f.id])}` : k === 'next' ? ` ${clock(S.zoneT)}` : R.op && f.lock && R.op.who(f).s === 1 ? ` ${Math.ceil(R.op.who(f).t)}` : '', [a, b] = C.at(f), x = C.x, t = ((R.op?.tag(f, k) || WORD[k]) + n).toUpperCase(); x.font = '600 17px "Barlow Condensed"'; const w = x.measureText(t).width + 16, y = b - r * 1.4 - (R.kind === 'sabotage' ? 24 : 19); x.fillStyle = INK; x.fillRect(a - w / 2 - 2, y - 13, w + 4, 26); x.fillStyle = TINT[k]; x.fillRect(a - w / 2, y - 11, w, 22); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, y + 1);
 }
 
 // --- in the world -------------------------------------------------------------------------------------------------------------------------

@@ -357,7 +357,7 @@ export class Fleet {
   }
   /** Twice a second: who sees whom, which vehicles need people, which were left behind. */
   watch() {
-    const M = this.match, S = this.map.solids; for (const v of this.list) {
+    const M = this.match, S = this.map.solids; for (const v of this.list) { if (v.K.pit) continue;
       if (!v.live) continue; if (v.K.rails) { v.watch(); continue; } const T = v.side; if (v.down && v.empty) { v.lone += 0.5; if (v.lone > 75 && !M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 70)) { v.go(); v.t = 4; } continue; } if (v.K.air) { this.squadron(v, T); continue; } if (v.K.still && this.man(v, T)) continue; if (T !== null) { v.idle = 0; for (const s of M.armies[1 - T]) { if (!s.alive) continue; const d = Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z); if (d > 70) continue; S.skip = v; S.skip2 = s.ride; const ok = d < 12 || S.clear(s.chest, v.chest, true); S.skip = S.skip2 = null; if (!ok) continue; v.seen[1 - T] = M.now;
         if (s.rockets > 0 && !v.K.still && !s.f && !s.ride && !s.human && d < 44 && d > 6 && Math.random() < 0.09) { s.rockets--; s.fired = M.now; if (v.far) { if (Math.random() < 0.34 + s.skill * 0.3) v.struck(a.copy(v.pos).sub(s.pos), launcherOf(s).arm, s); } else this.on.rocket?.(s, v); } } continue; }
       if (v.stray) { v.watch(); continue; } v.idle += 0.5; if (M.over) continue; const person = M.all.some((s) => s.human && s.alive && Math.hypot(s.pos.x - v.pos.x, s.pos.z - v.pos.z) < 45), mine = M.all.some((s) => s.human && s.team === v.home && !s.ride);

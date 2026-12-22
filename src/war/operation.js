@@ -4,7 +4,7 @@ import { MAP } from './maps/index.js';
 import { Works } from './works.js';
 
 // Operations: one side attacks, the other defends, and it is not flags that decide but machines. Three of them hold up the defence: the
-// bridge that is gone, the guns, the radio. One rule for all of them: break it, then keep them from repairing it for forty seconds, and
+// bridge that is gone, the guns, the radio. One rule for all of them: break it, then keep them from repairing it for fifty seconds, and
 // it is gone for good. Two of the three, and the heart of the town opens. Take that and hold it through the evening, and the day is won.
 //
 // `S.op` is all a guest has to know, plain numbers: ph (dawn, day, dusk), res (soldiers the attackers have left), and for every machine
@@ -12,8 +12,8 @@ import { Works } from './works.js';
 // sp: how far each piece of cover is built; shot: how often the guns have fired.
 
 const flat = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), secs = (t) => Math.max(0, Math.ceil(t)), NO = -60;
-export const DAWN = 90, DAY = 600, DUSK = 75, HOLD = 40, RESERVE = 215, BONUS = 45, SPOT = 7, FUSE = 4, ARM = 3.3;
-const SALVO = 42, TOUGH = 900;
+export const DAWN = 90, DAY = 900, DUSK = 90, HOLD = 50, RESERVE = 470, BONUS = 60, SPOT = 7, FUSE = 4, ARM = 3.3;
+const SALVO = 42, TOUGH = 900, LOB = 0.6;                // lobbed shells find a gun less well than a straight shot or a charge
 
 /** What can be done at the points of each machine: seconds of work for one person to break it and to repair it, and who is good at it. */
 const POINTS = {
@@ -25,7 +25,7 @@ const NEED = { bridge: 1, guns: 2, radio: 1 };
 /** Said to each side: over the machine, on the card, when it breaks, and the first time somebody comes close. */
 const SAY = {
   bridge: { hit: 'Build the bridge', how: 'Stand at either end and hold E', mend: 'Blow up the bridge', fixed: 'The bridge is blown up again', gone: ['The bridge stands', 'Our tanks can cross'], lost: ['They have a bridge', 'Their tanks can cross now'], see: ['The bridge is gone', 'You can wade, tanks cannot. Hold E at the posts to build it'], own: ['They want to cross here', 'Stop whoever tries to build the bridge'], hurt: 'The bridge is built', guard: 'They will try to blow it up' },
-  guns: { hit: 'Blow up the guns', how: 'Hold E at each of the two guns, or shell them with a tank', mend: 'Repair the guns', fixed: 'The guns are repaired', gone: ['The guns are silent', 'No more shells from there'], lost: ['We lost the guns', 'They can gather in the open now'], see: ['These guns shell us', 'Hold E at each one to set a charge, then run'], own: ['Our guns', 'They fire where most of the enemy stand. Keep both working'], hurt: 'Both guns are out', guard: 'They will try to repair them' },
+  guns: { hit: 'Blow up the guns', how: 'Hold E at each of the two guns. From far away it takes long, and they fire back', mend: 'Repair the guns', fixed: 'The guns are repaired', gone: ['The guns are ours', 'Press E at one to aim it yourself'], lost: ['We lost the guns', 'They have turned them round on us'], see: ['These guns shell us', 'Hold E at each one to set a charge, then run'], own: ['Our guns', 'They fire by themselves. Press E at one to aim it yourself'], hurt: 'Both guns are out', guard: 'They will try to repair them' },
   radio: { hit: 'Silence the radio', how: 'Follow the lights on the ground: cut the cable or blow up the generator', mend: 'Give the radio power', fixed: 'The radio works again', gone: ['The radio is dead', 'Hardly any new tanks for them, and their guns fire blind'], lost: ['We lost the radio', 'Hardly any new tanks for us, and our guns fire blind'], see: ['This radio calls their tanks', 'It lives on the cable. Follow the lights to the generator'], own: ['Our radio', 'It calls our tanks and aims the guns. Watch the cable'], hurt: 'The radio is off', guard: 'They will try to mend it' },
 };
 
@@ -34,10 +34,10 @@ export class Operation {
     const O = MAP.op, F = R.match.flags; Object.assign(this, { R, att: O.att, def: 1 - O.att, need: O.need, heart: F.find((f) => f.id === O.heart), locks: F.filter((f) => f.lock), camps: F.filter((f) => f.camp !== undefined) }); this.load = new Map(); this.claims = new Map(); this.hurt = new Map(); this.learned = new Map(); this.next = [0, 0]; this.focus = null;
     const M = R.map, bs = M.bridges, b = (this.span = [...bs].sort((p, q) => flat(p, this.lock('bridge')) - flat(q, this.lock('bridge')))[0]), c = Math.cos(b.yaw), s = Math.sin(b.yaw), end = (k) => ({ x: b.x + k * (b.l + 3.4) * c + b.w * 0.55 * s, z: b.z - k * (b.l + 3.4) * s + b.w * 0.55 * c }), E = [end(1), end(-1)].sort((p, q) => q.x - p.x);
     // Where everything stands. `at`: places to work from, the attackers' end of the bridge first.
-    const P = (this.points = {}), put = (f, i, x, z, w, d, more = {}) => { const o = this.seat(x, z, w, d); return { ...POINTS[f.lock][i], id: f.id, i, x: o.x, z: o.z, at: [o], ...more }; };
+    const P = (this.points = {}), put = (f, i, x, z, w, d, more = {}) => { const o = this.seat(x, z, w, d); return { ...POINTS[f.lock][i], id: f.id, i, x: o.x, z: o.z, at: [o], ...more }; }; this.pits = R.fleet.list.filter((v) => v.K.pit);
     for (const f of this.locks) {
       if (f.lock === 'bridge') P[f.id] = [{ ...POINTS.bridge[0], id: f.id, i: 0, x: b.x, z: b.z, at: E }];
-      else if (f.lock === 'guns') { const a = put(f, 0, f.x, f.z - 8, 5, 5); this.box(a, 2.2, 3.4, 1.3); P[f.id] = [a, put(f, 1, f.x, f.z + 8, 5, 5)]; this.box(P[f.id][1], 2.2, 3.4, 1.3); }
+      else if (f.lock === 'guns') { const a = put(f, 0, f.x, f.z - 8, 5, 5); this.box(a, 2.9, 1.9, 1.1); P[f.id] = [a, put(f, 1, f.x, f.z + 8, 5, 5)]; this.box(P[f.id][1], 2.9, 1.9, 1.1); this.pits.forEach((v, i) => { v.pad = { x: P[f.id][i].x, z: P[f.id][i].z, yaw: -Math.PI / 2 }; }); }
       else { const m = this.seat(f.x - 6, f.z, 4, 4), g = put(f, 1, f.x + 14, f.z + 16, 4, 3); this.box(m, 1.4, 1.4, 9); this.box(g, 2.3, 1.4, 1.5); P[f.id] = [put(f, 0, (m.x + g.x) / 2 + 3, (m.z + g.z) / 2 - 3, 1.6, 1.6), g]; this.mast = m; }
     }
     // Cover the defenders can put up: in front of every machine and the square, facing the river.
@@ -60,7 +60,7 @@ export class Operation {
   fresh() { const m = {}; for (const f of this.locks) { const n = POINTS[f.lock].length, z = () => Array(n).fill(0); m[f.id] = { s: 0, t: 0, w: z(), b: z(), f: z(), r: z() }; } return { ph: 'dawn', res: RESERVE, m, sp: Array(this.spots.length).fill(0), shot: [0, 0] }; }
   start() {
     const R = this.R, M = R.match, own = (f, t) => { f.owner = t; f.hold = t ? 1 : -1; }; R.S.op = this.fresh(); for (const f of M.flags) own(f, this.def); for (const f of this.camps) own(f, f.camp); for (const b of R.map.bridges) R.span(b, false, true); for (const q of this.spots) this.raise(q, false);
-    this.load.clear(); this.claims.clear(); this.hurt.clear(); this.learned.clear(); this.next = [SALVO * 0.4, SALVO * 0.9]; this.focus = null; this.turn = 0; M.time = DAWN; this.gates();
+    this.prey = null; this.toil = new Map(); this.load.clear(); this.claims.clear(); this.hurt.clear(); this.learned.clear(); this.next = [SALVO * 0.4, SALVO * 0.9]; this.focus = null; this.turn = 0; M.time = DAWN; this.gates();
   }
   gates() { const o = this.o; if (!o) return; for (const f of this.camps) f.shut = true; for (const f of this.locks) { const q = o.m[f.id]; f.shut = q.s === 2; f.lit = q.s === 1 || q.f.some((t) => t > 0); } this.heart.shut = !this.open; }
   get done() { return this.locks.filter((f) => this.who(f).s === 2).length; }
@@ -78,6 +78,11 @@ export class Operation {
   }
   busy(key, s) { const C = this.claims.get(key), now = this.R.match.now; if (!C) return false; for (const [m, t] of C) if (now - t > 1.5 || !m.alive) C.delete(m); return !C.has(s) && C.size >= (key[0] === 's' ? 1 : 2); }
   claim(key, s) { let C = this.claims.get(key); if (!C) this.claims.set(key, (C = new Map())); C.set(s, this.R.match.now); }
+  /** At most two of each side at each machine are the ones who do the work, whatever happens around them. */
+  keen(key, s) { const now = this.R.match.now, k = key + s.team, L = (this.toil.get(k) || []).filter(([m, t]) => m.alive && now - t < 3), me = L.find(([m]) => m === s); if (me) me[1] = now; else if (L.length < 2) L.push([s, now]); this.toil.set(k, L); return !!me || L.some(([m]) => m === s); }
+  shoutFor(T) { return T.P.k === 'deck' ? (T.mend ? 'I will set the charge, cover me!' : 'I am building, cover me!') : T.mend ? 'I will repair it, keep them away!' : T.P.k === 'cable' ? 'I will cut it, watch my back!' : 'I will set the charge, cover me!'; }
+  /** May this side sit down at gun `i`? The defenders while it works, the attackers once both are theirs. */
+  mans(i, T) { const o = this.o; if (!o || o.ph === 'dawn') return false; const q = this.who(this.lock('guns')); return q.s === 2 ? T === this.att : T === this.def && !q.b[i]; }
   /** One moment of work. Friends make it faster, up to a point. */
   work(s, T, dt) { if (this.R.guest() || !T) return; const good = T.spot ? 'support' : T.mend ? T.P.bad : T.P.good; const L = this.load.get(T.key) || { n: 0, T, s }; L.n += dt * (s.human ? 1.6 : 0.7) * (s.cls === good ? 1.6 : 1); L.T = T; if (s.human || !L.s?.alive) L.s = s; this.load.set(T.key, L); this.claim(T.key, s); if (s.human) this.R.match.did?.(s, 'mend', dt / 60); }
   /** Soldiers nobody is looking at do the same, a little slower. */
@@ -111,20 +116,21 @@ export class Operation {
       if (q.s === 1 && o.ph !== 'dawn' && (q.t -= dt) <= 0) this.lose(f);      // before the attack begins nothing is lost for good
     }
     // The guns: every working one fires where the attackers stand together. Without the radio nobody tells them where that is.
-    if (o.ph !== 'dawn') this.points[this.lock('guns').id].forEach((P, i) => { const q = this.who(this.lock('guns')); if (q.b[i] || q.s === 2) { this.next[i] = SALVO * 0.5; return; } if ((this.next[i] -= dt) > 0) return; this.next[i] = SALVO * rand(0.9, 1.15); const at = this.crowd(), s = pick(M.armies[this.def].filter((m) => !m.human)); if (!at || !s) return; const k = this.works_('radio') ? 7 : 24; o.shot[i]++; R.salvo(s, { x: at.x + rand(-k, k), z: at.z + rand(-k, k) }, 4); });
+    if (o.ph !== 'dawn') this.points[this.lock('guns').id].forEach((P, i) => { const q = this.who(this.lock('guns')), gone = q.s === 2, own = gone ? this.att : this.def; if ((q.b[i] && !gone) || this.pits[i]?.crew[0]) { this.next[i] = SALVO * 0.5; return; } if ((this.next[i] -= dt) > 0) return; this.next[i] = SALVO * (gone ? 1.8 : 1) * rand(0.9, 1.15);
+      const H = this.prey, hunt = !gone && H && M.now - H.t < 15 && H.s.alive ? H.s : null, at = hunt ? hunt.pos : this.crowd(1 - own), s = pick(M.armies[own].filter((m) => !m.human)); if (!at || !s) return; if (hunt) this.of(hunt)?.hud.banner('Their guns have found you', 'Move!', 3); const k = gone || this.works_('radio') ? 7 : 24, y = Math.atan2(-(at.x - P.x), -(at.z - P.z)); if (this.pits[i]) this.pits[i].yaw = y; o.shot[i]++; R.salvo(s, { x: at.x + rand(-k, k), z: at.z + rand(-k, k) }, 4); });
     if ((this.turn -= dt) <= 0) { this.turn = rand(70, 110); const L = this.locks.filter((f) => this.who(f).s < 2 && f !== this.focus); this.focus = pick(L.length ? L : this.locks); }
     for (const p of R.people()) if (p.s?.alive && !p.s.ride) this.teach(p);
   }
-  crowd() { const L = this.R.match.armies[this.att].filter((s) => s.alive && !s.ride), foes = this.R.match.armies[this.def]; let best = null, bn = 1; for (const s of L) { const n = L.filter((m) => flat(m.pos, s.pos) < 13).length; if (n > bn && !foes.some((e) => e.alive && flat(e.pos, s.pos) < 17)) { bn = n; best = s.pos; } } return best; }
+  crowd(T) { const L = this.R.match.armies[T].filter((s) => s.alive && !s.ride), foes = this.R.match.armies[1 - T]; let best = null, bn = 1; for (const s of L) { const n = L.filter((m) => flat(m.pos, s.pos) < 13).length; if (n > bn && !foes.some((e) => e.alive && flat(e.pos, s.pos) < 17)) { bn = n; best = s.pos; } } return best; }
   /** Nobody repaired it in time. */
   lose(f) {
-    const o = this.o, q = o.m[f.id], W = SAY[f.lock], M = this.R.match, was = this.open; q.s = 2; q.t = 0; f.owner = this.att; f.hold = this.att ? 1 : -1; o.res += BONUS; for (const s of f.men || []) if (s.team === this.att) { s.score += 200; M.did?.(s, 'take'); } this.gates(); const n = this.need - this.done, more = this.open ? (was ? '' : 'Now take the town square') : `${n === 1 ? 'One more machine' : `${n} more machines`} and the square is open`;
+    const o = this.o, q = o.m[f.id], W = SAY[f.lock], M = this.R.match, was = this.open; q.s = 2; q.t = 0; f.owner = this.att; f.hold = this.att ? 1 : -1; o.res += BONUS; for (const s of f.men || []) if (s.team === this.att) { s.score += 200; M.did?.(s, 'take'); } this.gates(); const n = this.need - this.done, more = this.open ? (was ? '' : 'Now take the town square') : 'One more and the town square opens';
     this.shout(f, W.gone[0], `${W.gone[1]}. ${more}`, W.lost[0], `${W.lost[1]}. ${this.open ? (was ? '' : 'Fall back to the town square') : ''}`, true, 6); this.wake(f); if (this.open && !was) for (const s of M.squads.flat()) { s.goal = null; s.t = rand(0.2, 1.5); }
   }
   judge() {
     const o = this.o, M = this.R.match, H = this.heart, A = this.att; M.points[A] = this.done * 100 + (o.ph === 'dusk' ? 100 : 0); M.points[this.def] = 100;
     if (o.ph === 'dawn') { if (M.time <= 0) { o.ph = 'day'; M.time = DAY; this.shout(null, 'The attack begins', `${o.res} soldiers. From now on every one counts`, 'They are coming', 'Our guns fire now. Hold until evening', true); for (const p of this.R.people()) p.audio.play('whistle'); } return true; }
-    if (o.ph === 'day' && this.open && H.owner === A) { o.ph = 'dusk'; this.left = Math.max(60, M.time); M.time = DUSK; this.shout(null, 'The square is ours', `Hold it for ${DUSK} seconds and the day is won`, 'They have the square', 'Take it back before night falls', true, 6); this.wake(H); }
+    if (o.ph === 'day' && this.open && H.owner === A) { o.ph = 'dusk'; this.left = Math.max(60, M.time); M.time = DUSK; this.shout(null, 'The square is ours', 'Hold it until night falls and the day is won', 'They have the square', 'Take it back before night falls', true, 6); this.wake(H); }
     else if (o.ph === 'dusk' && H.owner !== A) { o.ph = 'day'; M.time = this.left; this.shout(null, 'We lost the square', 'Take it again', 'The square is ours again', 'Hold it until evening', false, 5); }
     if (o.ph === 'dusk') { if (M.time <= 0) M.finish(A, 'operation'); return true; }
     if (M.time <= 0 && H.near[A] > H.near[this.def] && this.open) { M.time = 0; return true; }      // still fighting for it: the evening waits
@@ -139,8 +145,8 @@ export class Operation {
 
   /** Big explosions count too: a tank can shell a gun, a bomb can bring down the new bridge. */
   blast(p, w) {
-    const o = this.o; if (!o || this.R.guest() || !(w.dmg >= 90) || w.id === 'fuel') return; const by = w.by && this.R.world.who(w.by), hit = (key, x, z, r, most) => { if (Math.hypot(p.x - x, p.z - z) > r + w.r * 0.45) return false; const n = (this.hurt.get(key) || 0) + Math.min(w.dmg, 320); this.hurt.set(key, n); return n >= most; };
-    for (const f of this.locks) { const q = o.m[f.id]; if (q.s === 2) continue; this.points[f.id].forEach((P, i) => { if (P.k === 'cable' || (P.k === 'deck' ? !q.b[i] || by?.team === this.att : q.b[i] || by?.team !== this.att)) return; if (hit(`${f.id}${i}`, P.x, P.z, P.k === 'deck' ? 7 : 1.5, TOUGH)) { q.f[i] = 0; this.flip(f, i); } }); }
+    const o = this.o; if (!o || this.R.guest() || !(w.dmg >= 90) || w.id === 'fuel') return; const by = w.by && this.R.world.who(w.by), hit = (key, x, z, r, most) => { if (Math.hypot(p.x - x, p.z - z) > r + w.r * 0.45) return false; const n = (this.hurt.get(key) || 0) + Math.min(w.dmg, 320) * (/mortar|field/.test(w.id) ? LOB : 1); this.hurt.set(key, n); return n >= most; };
+    for (const f of this.locks) { const q = o.m[f.id]; if (q.s === 2) continue; this.points[f.id].forEach((P, i) => { if (P.k === 'cable' || (P.k === 'deck' ? !q.b[i] || by?.team === this.att : q.b[i] || by?.team !== this.att)) return; if (hit(`${f.id}${i}`, P.x, P.z, P.k === 'deck' ? 7 : 1.5, TOUGH)) { q.f[i] = 0; this.flip(f, i); } else if (P.k === 'gun' && this.hurt.has(`${f.id}${i}`) && by && Math.hypot(p.x - P.x, p.z - P.z) < 1.5 + w.r * 0.45) { const now = this.R.match.now; if (!this.prey || now - this.prey.t > 15) { this.next = this.next.map((n) => Math.min(n, rand(2, 5))); this.wake(f); } this.prey = { s: by, t: now }; } }); }
     for (const q of this.spots) if (o.sp[q.i] >= 1 && hit(`s${q.i}`, q.x, q.z, 1, 260)) { o.sp[q.i] = 0; this.hurt.delete(`s${q.i}`); this.raise(q, false); }
   }
   raise(q, up) { if (q.b.on === up) return; q.b.on = up; this.R.map.field.stamp(q.b); if (up) { const w = this.R.world, all = [...w.soldiers.map((s) => s.pos), ...w.fighters.map((f) => f.pos)]; for (const p of all) if (flat(p, q) < 2.6) w.solids.collide(p, 0.4); } }
@@ -153,6 +159,8 @@ export class Operation {
 
   // --- in words -------------------------------------------------------------------------------------------------------------------------------
   act(f, T) { const A = T === this.att; if (f === this.heart) return f.shut ? 'closed' : f.owner === T ? 'hold' : 'take'; if (!f.lock || !this.o) return 'closed'; const q = this.who(f); return q.s === 2 ? 'closed' : q.s === 1 ? (A ? 'cover' : 'mend') : A ? 'break' : 'guard'; }
+  /** The one word on the map. */
+  tag(f, k) { return k === 'break' ? { bridge: 'Build', guns: 'Blow up', radio: 'Silence' }[f.lock] : ''; }
   /** Over the place itself. */
   word(f, T) { const k = this.act(f, T); if (k === 'closed') return ''; if (f === this.heart) return k === 'hold' ? 'Hold' : 'Take'; const W = SAY[f.lock], t = secs(this.who(f).t); return k === 'break' ? W.hit : k === 'cover' ? `Guard ${t}` : k === 'mend' ? `${W.mend}: ${t}` : 'Protect'; }
   /** The card says one thing at a time, and it is the one that matters where you are. */
@@ -165,14 +173,14 @@ export class Operation {
     const bad = near(left.filter((f) => this.who(f).b.some(Boolean) || Math.max(...this.who(f).w) > 0.08)); if (bad) { const n = this.who(bad).b.some(Boolean); return { act: n ? 'mend' : 'defuse', head: n ? SAY[bad.lock].mend : `Stop them at ${bad.name}`, how: n ? 'Hold E at the broken one' : 'Somebody is working on it right now' }; }
     if (o.ph === 'dawn') return { act: 'guard', head: 'Put up cover', how: 'Hold E at a white outline. They come in a moment' }; const f = near(left); return { act: 'guard', head: `Protect ${f.name}`, how: SAY[f.lock].own[1] };
   }
-  brief(T) { return T === this.att ? { title: 'Take Old Town in one day', steps: ['Break two of their three machines', 'Take the town square', 'Hold it until night falls'] } : { title: 'Hold Old Town until evening', steps: ['Keep the bridge down, the guns and the radio working', 'What breaks can be repaired for a short time', 'If two are gone, hold the town square'] }; }
-  line(T) { const o = this.o; if (!o) return []; const out = []; if (o.ph === 'dawn') out.push(T === this.att ? 'Losses do not count yet' : 'Our guns are not ready yet'); else out.push(T === this.att ? `${o.res} soldiers left` : `They have ${o.res} soldiers left`); if (!this.open) out.push(`Machines gone: ${this.done} of ${this.need}`); return out; }
+  brief(T) { return T === this.att ? { title: 'Take Old Town in one day', steps: ['Build the bridge, blow up the guns, silence the radio: do two of the three', 'Take the town square', 'Hold it until night falls'] } : { title: 'Hold Old Town until evening', steps: ['Keep the bridge down, the guns and the radio working', 'What breaks can be repaired for a short time', 'If two are gone, hold the town square'] }; }
+  line(T) { const o = this.o; if (!o) return []; const out = []; if (o.ph === 'dawn') out.push(T === this.att ? 'Losses do not count yet' : 'Our guns are not ready yet'); else out.push(T === this.att ? `${o.res} soldiers left` : `They have ${o.res} soldiers left`); if (!this.open) out.push(`Done: ${this.done} of ${this.need}`); return out; }
   panel(f, T) {
-    if (f === this.heart) return f.shut ? { t: f.name, n: 'Closed until two machines are gone', k: 1, c: f.owner === T ? 'var(--blue)' : 'var(--red)' } : null; if (!f.lock) return { t: f.name, n: '', k: 1, c: f.owner === T ? 'var(--blue)' : 'var(--red)' };
+    if (f === this.heart) return f.shut ? { t: f.name, n: 'Closed until two of the three are done', k: 1, c: f.owner === T ? 'var(--blue)' : 'var(--red)' } : null; if (!f.lock) return { t: f.name, n: '', k: 1, c: f.owner === T ? 'var(--blue)' : 'var(--red)' };
     const q = this.who(f), A = T === this.att, W = SAY[f.lock], good = (y) => (y ? 'var(--blue)' : 'var(--red)'); if (q.s === 2) return { t: A ? W.gone[0] : W.lost[0], n: '', k: 1, c: good(A) }; const r = Math.max(...q.r); if (q.s === 1) return r > 0.02 ? { t: f.lock === 'bridge' ? 'Blowing up the bridge' : 'Being repaired', n: `${secs(q.t)} seconds left`, k: r, c: good(!A) } : { t: W.hurt, n: `Gone for good in ${secs(q.t)}`, k: 1 - q.t / HOLD, c: good(A) };
     const w = Math.max(...q.w); return w > 0.02 ? { t: f.lock === 'bridge' ? 'Building the bridge' : 'Being broken', n: `${f.near[T]} of ours, ${f.near[1 - T]} of theirs`, k: w, c: good(A) } : null;
   }
-  words(p) { const we = p.s.team === this.att; p.hud.banner(we ? 'You attack' : 'You defend', we ? 'Three machines hold up their defence. Break two and the town opens' : 'Three machines hold up our defence. If two are gone, the town is open', 7); }
+  words(p) { const we = p.s.team === this.att; p.hud.banner(we ? 'You attack' : 'You defend', we ? 'Build the bridge, blow up the guns, silence the radio. Any two open the way into town' : 'Keep the bridge down and the guns and the radio working. If they get two of the three, the town is open', 7); }
   /** The first time somebody comes close to a machine they hear what it is for. */
   teach(p) { const G = p.learned?.o === this.o ? p.learned : (p.learned = { o: this.o, on: new Set() }); for (const f of this.locks) if (!G.on.has(f.id) && this.who(f).s === 0 && flat(p.s.pos, f) < 44 && this.R.match.now - p.s.born > 5) { G.on.add(f.id); const W = SAY[f.lock]; p.hud.banner(...(p.s.team === this.att ? W.see : W.own), 5.5); return; } }
   /** Small signs at everything you could put your hands on, for whoever is close. */

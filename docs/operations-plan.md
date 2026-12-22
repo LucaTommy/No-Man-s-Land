@@ -11,7 +11,7 @@ One side attacks, the other defends. A day lasts at most 12 to 15 minutes.
 | Part | Length | What happens |
 |---|---|---|
 | **Dawn** | 1:30 | Defenders put up cover at white outlines. Attackers may already raid, but nothing is lost for good yet |
-| **The attack** | up to 10 min | Break two of the three machines, then take the town square |
+| **The attack** | up to 15 min | Finish two of the three jobs, then take the town square |
 | **Dusk** | 1:15 | The attackers hold the square. If they lose it, the attack goes on |
 
 | Machine | What it does | How it breaks | How it comes back |
@@ -20,9 +20,13 @@ One side attacks, the other defends. A day lasts at most 12 to 15 minutes.
 | **The guns** | Two howitzers fire where the attackers stand together | A charge at each one, or shells from a tank | Repair one |
 | **The radio** | Calls tanks for the defenders and aims the guns | Cut the cable, or blow up the generator | Mend what is broken |
 
-**One rule for all of them:** break it, then keep them from repairing it for 40 seconds. After that it is gone for good.
+**One rule for all of them:** break it, then keep them from repairing it for 50 seconds. After that it is gone for good.
 
-The attackers have 215 soldiers, and 45 more for every machine they finish. Whoever is revived does not count as lost. The defenders win when the time or the soldiers run out.
+The attackers have 470 soldiers, and 60 more for every machine they finish. Whoever is revived does not count as lost. The defenders win when the time or the soldiers run out.
+
+The two guns can be used: press E at one and aim on the ground. The defenders have them while they work, the attackers once both are theirs. Whoever shells the guns from far away gets an answer.
+
+Measured over 48 whole days without a player: the attackers win 42%, a day lasts about 16 minutes.
 
 **How it explains itself:** the card shows one job, the one that matters where you are. Each machine has a sign with what you can do there. The first time you come close, you hear in one sentence what it is for. Lights run along the cable from the generator to the radio, and stop when it is cut.
 
@@ -48,7 +52,7 @@ An operation is **three days**. Each day is one sector. Between the days it is n
 | **Dusk: hold it** | 90 s | The defenders get one counterattack. If the attackers still stand, the day is won |
 
 - **Length:** at most about 41 minutes, or about 47 with the second attempt below. The aim is about 30.
-- **One Day** is a short version: a single sector, at most 14 minutes, for when there is no time for all three.
+- **One Day** is a short version: a single sector, about 16 minutes on average, for when there is no time for all three.
 
 **Who wins:** the attackers if they win the third day. Otherwise the defenders, and the letter says how far the attack got. In the next round the sides are swapped.
 
@@ -191,7 +195,7 @@ Seven rules. If a part breaks one, the part goes, not the rule.
 | # | Step | State |
 |---|---|---|
 | 1 | **The machines:** parts, power and a cable, broken and repaired by hand. Building cover | done |
-| 2 | **One Day on Old Town**, with bots that do every job, online too. **Now you play it and decide** | done |
+| 2 | **One Day on Old Town**, with bots that do every job, online too. Played on 22 Dec: bots were too shy, guns should be usable, the day too short. All three changed | done |
 | 3 | **Water that changes its height**, tried on a small piece of ground | next |
 | 4 | **The Drowned Town, day 1 and 2** | large |
 | 5 | **Night between the days:** the vote for a plan, scouting, the second attempt | medium |

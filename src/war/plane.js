@@ -7,6 +7,7 @@ import { ARMS, RACKS } from './arms.js';
 import { Guard } from './missile.js';
 import { TRY, Motor, KINDS, Arm } from './motor.js';
 import { Pilot, Gunner, Rotor } from './pilot.js';
+import { Howitzer } from './howitzer.js';
 import { MODERN } from './era.js';
 import { MAP } from './maps/index.js';
 import { CANYON } from './canyon.js';
@@ -444,5 +445,6 @@ export class Chute extends Motor {
 export function sky(fleet) {
   const F = fleet.map.field, M0 = fleet.match, list = SQUADRON.flatMap((row) => row.filter((k) => KINDS[k]).map((k, i) => new (KINDS[k].orbit ? Gunship : KINDS[k].heli ? Heli : KINDS[k].jet && STRIP ? Jet : Plane)(fleet, KINDS[k], i))), spots = [], put = (id, x, z, team, n) => { const o = F.roomy(x, z, F.wide.tank); let best = null, bs = 1e9; for (let d = 0; d < 26 && !best; d += 2) for (let q = 0; q < 6.28; q += 0.7) { const X = o.x + Math.cos(q) * d, Z = o.z + Math.sin(q) * d, r = fleet.map.road(X, Z); if (r < 2.6 || !F.walkable(X, Z) || !fleet.clearing(X, Z, 2.1) || spots.some((s) => Math.hypot(s.x - X, s.z - Z) < 14)) continue; const s = d + r * 0.2; if (s < bs) { bs = s; best = { x: X, z: Z }; } } best ||= o; spots.push(best); list.push(new Nest(fleet, KINDS[id], n, { ...best, yaw: Math.atan2(best.x, best.z) }, team)); };
   for (const t of [0, 1]) { const B = BASES[t], e = -Math.sign(B.x), id = t ? 'bofors' : 'flak'; put(id, B.x + e * 46, B.z - 34, t, 0); put(id, B.x + e * 40, B.z + 40, t, 1); } M0.flags.forEach((f, i) => !f.afloat && put(i % 2 ? 'bofors' : 'flak', f.x + (i % 2 ? 19 : -19), f.z + (i % 3 ? 15 : -15), -1, 2 + i)); if (MAP.ship) { const S = MAP.ship; put('flak', S.x - 30, S.z, -1, 9); put('bofors', S.x + 26, S.z, -1, 10); }      // two guns on the battleship's deck against the planes
+  if (MAP.op) list.push(new Howitzer(fleet, 0), new Howitzer(fleet, 1));
   fleet.chutes = [...Array(12)].map((_, i) => new Chute(fleet, i)); return list;
 }

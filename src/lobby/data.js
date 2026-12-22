@@ -5,7 +5,7 @@ export const RULES = {
   plain: ['Hold more flags than they do', ['Stand at a flag with more soldiers than they have', 'Every flag you hold gives points all the time']],
   zones: ['Hold the hot zones', ['Only the two places with orange smoke give points', 'Take them and stay there', 'After three minutes the zones move. Be there first']],
   sabotage: ['Blow up their three sites', ['Go to a site with the bomb sign', 'Stand at it for about 10 seconds to plant the charge', 'Guard it for 35 seconds until it blows up. Protect your own three']],
-  day: ['Break two machines, then take the square', ['Three machines hold up the defence: a bridge, two guns, a radio', 'Hold E to break or build one. If it is not repaired in 40 seconds it is gone for good', 'When two are gone, the town square opens. Hold it until night falls']],
+  day: ['Open the way into town, then take the square', ['Build the bridge, blow up the two guns, silence the radio: do two of the three', 'Hold E to do the work, then keep them from undoing it for 50 seconds', 'The town square opens. Take it and hold it until night falls']],
 };
 const plus = (k, s) => [RULES[k][0], [...RULES[k][1], s]];
 /** place: where it is; rule: name and steps; has: what drives, flies and sails there; mark: what no other map has. */
@@ -33,5 +33,5 @@ export const SLIDES = ['maps/one-day.jpg', 'maps/dustline.jpg', 'load/lobby-crat
 /** The two armies of each era, in the order of the war (war/guns.js). */
 export const SIDES = { old: ['Germany', 'United States'], modern: ['Iron Pact', 'Coalition'] };
 /** Planned, and marked as such: none of this is in the game yet. */
-export const PLANNED = [['Three days', 'A long operation on a battlefield of its own, where every day begins with what the last one left.']];
+export const PLANNED = [['The Drowned Town', 'Three days. First you fight on a lake; whoever wins drains it, and the next morning you stand in the town at the bottom.']];
 export const PAYS = [['The battle fought', 200], ['The battle won', 150], ['Squad jobs done', 75], ['Places taken', 50], ['A step of mastery', 50], ['Vehicles destroyed', 40], ['Soldiers revived', 25], ['Enemies taken out', 10]];

@@ -120,9 +120,15 @@ export class Emplacement extends Body {
     const down = v.state === 'wreck', bad = down ? clamp01((26 - v.t) / 10) : v.health < 0.4 ? 0.4 : 0; if (bad && Math.random() < dt * 14 * bad) P.add({ p: V(v.pos.x + rand(-0.4, 0.4), v.pos.y + 0.8, v.pos.z + rand(-0.4, 0.4)), v: V(rand(0.1, 0.6), rand(1.2, 2.4), rand(-0.2, 0.3)), life: rand(1.5, 3.5), size: [0.3, rand(1.2, 2.6)], col: [0.09, 0.085, 0.08], alpha: 0.35, spr: SMOKE(), fadeIn: 0.12, drag: 0.4 });
   }
 }
+/** Somebody at a howitzer. The gun itself stands in works.js. */
+class Pit extends Body {
+  constructor(garage, v) { super(garage, v, true); this.hull.visible = false; }
+  blow() {}
+  update(dt) { this.root.visible = true; (this.v.gunQ ||= new THREE.Quaternion()).setFromRotationMatrix(this.v.hull); this.people(dt); }
+}
 const Rails = trainBody(Body, paint);
 /** What stands in for each kind of vehicle. */
-export const bodyOf = (garage, v) => { const b = v.K.rails ? new Rails(garage, v) : v.K.boat ? new Vessel(garage, v) : v.K.air ? new Flyer(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v); warm(b.root); return b; };
+export const bodyOf = (garage, v) => { const b = v.K.rails ? new Rails(garage, v) : v.K.boat ? new Vessel(garage, v) : v.K.air ? new Flyer(garage, v) : v.K.pit ? new Pit(garage, v) : v.K.still ? new Emplacement(garage, v) : new Body(garage, v); warm(b.root); return b; };
 
 /** Parachutes and falling bombs. */
 const WHITE = new THREE.Color(1, 1, 1);
