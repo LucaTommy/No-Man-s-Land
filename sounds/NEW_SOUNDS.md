@@ -48,3 +48,35 @@ Already recorded, but waiting for the thing that makes the sound (they are not l
 # Lobby, menus and music
 
 All recorded and in the game since 22 December (`src/music.js`, `src/clicks.js`, `src/lobby/sound.js`). A new version of a piece is simply one more file with a number, such as `music_lobby_old5`.
+
+# Voices without words, for the dialogues
+
+One recording fits many lines, in every language, so **no real words may be understood**: mumbled, made-up syllables, only the feeling is clear. I connect them once they are recorded.
+
+- Dry and close: no radio crackle, room echo, music or battle in the background. The game adds distance and walls itself, and I can add the muffled sound there.
+- One person per file, starting at once, without silence at the beginning.
+- Names: `voice_a_calm1`, `voice_a_calm2`, `voice_b_calm1`... The letter is the person, so a soldier always keeps the same voice.
+- Three people: **a** deep and rough, older. **b** ordinary, young. **c** higher and nervous, or a woman.
+- Smallest useful set: voices a and b, two takes of each kind (52 files). All of it: three voices, three takes (117 files).
+
+Quiet:
+
+- `voice_a_calm`: a tired, low mumble, like somebody chatting by a fire, 2 to 3 seconds
+- `voice_a_ask`: a short mumble that goes up at the end, a question, 1 to 1.5 seconds
+- `voice_a_yes`: a short grunt that means "yes, understood", 0.5 seconds
+- `voice_a_hush`: a sharp, whispered "shh", 0.5 to 1 second
+- `voice_a_laugh`: a short, relieved laugh through the nose, 1 second
+
+In a fight:
+
+- `voice_a_order`: a firm, short command, 1 to 1.5 seconds
+- `voice_a_shout`: an urgent call over the noise, 1 to 1.5 seconds
+- `voice_a_warn`: a sudden, frightened warning, one or two syllables, 0.5 to 1 second
+- `voice_a_cheer`: a hoarse shout of joy, 1 to 1.5 seconds
+
+Dramatic:
+
+- `voice_a_pain`: a cry of pain through the teeth, 1 second (longer than `hurt`, he is lying on the ground)
+- `voice_a_weak`: weak, trembling breath and moaning, 2 to 3 seconds
+- `voice_a_comfort`: a soft, warm, slow mumble, somebody calming a wounded friend, 2 to 3 seconds
+- `voice_a_shock`: a broken "no" that is almost only breath, 1 to 1.5 seconds
