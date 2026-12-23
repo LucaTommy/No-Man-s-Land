@@ -59,6 +59,6 @@ export class Input {
 /** Runs the Air shader on the finished picture. It needs the depth that was drawn with it, which lives on whichever buffer is being read. */
 export class AirPass extends ShaderPass {
   constructor(camera) { super({ uniforms: {}, vertexShader: Air.vertexShader, fragmentShader: Air.fragmentShader }); this.uniforms = this.material.uniforms = Air.uniforms; this.camera = camera; }
-  render(renderer, write, read) { const U = Air.uniforms, C = this.camera; U.tDepth.value = read.depthTexture; U.inv.value.multiplyMatrices(C.matrixWorld, C.projectionMatrixInverse); U.cam.value.copy(C.position); U.aspect.value = C.aspect; super.render(renderer, write, read); }
+  render(renderer, write, read) { const U = Air.uniforms, C = this.camera; U.tDepth.value = read.depthTexture; U.inv.value.multiplyMatrices(C.matrixWorld, C.projectionMatrixInverse); U.cam.value.copy(C.position); U.aspect.value = C.aspect; const S = Air.smoke?.(renderer, C, read.depthTexture); U.smokeT.value = S || null; U.smoky.value = S ? 1 : 0; super.render(renderer, write, read); }
 }
 

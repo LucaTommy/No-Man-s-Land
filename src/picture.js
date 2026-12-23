@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
  */
 export const LOOKS = {
   low: { pixels: 0.95e6, samples: 2, shadow: 2048, every: 2 },
-  medium: { pixels: 1.45e6, samples: 2, shadow: 4096, every: 1 },
+  medium: { pixels: 1.45e6, samples: 2, shadow: 4096, every: 2 },
   high: { pixels: 1.9e6, samples: 4, shadow: 4096, every: 1 },
 };
 // A light that is out, too far away or behind something adds nothing, but was still worked out in full for every pixel.

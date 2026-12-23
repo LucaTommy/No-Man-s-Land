@@ -3,6 +3,7 @@ import { terrain } from './ground.js';
 import { V, clamp, clamp01, lerp, smooth, damp, wrap, rand, kf, Spring } from './math.js';
 import { RELOADS, CYCLES } from './weapons.js';
 import { Hands } from './hands.js';
+import { spot } from './character.js';
 import { Ragdoll } from './ragdoll.js';
 import { drip, fall, tear, whole } from './gore.js';
 import { MOVES, haveMoves, perform, hold, ease } from './moves.js';
@@ -70,7 +71,7 @@ export class Fighter {
     this.char.hips = yaw + Math.PI; this.char.root.visible = true;
     for (const g of this.guns) { g.group.visible = false; g.ammo = g.def.mag; g.loaded = true; g.locked = g.needCycle = false; g.heat = 0; }
     this.gun.group.visible = true; this.hands.gun = this.gun;
-    this.aimPoint.set(x - Math.sin(yaw) * 6, floor + 1.3, z - Math.cos(yaw) * 6); this.measure();
+    this.aimPoint.set(x - Math.sin(yaw) * 6, floor + 1.3, z - Math.cos(yaw) * 6); this.char.root.updateMatrixWorld(true); this.measure();
   }
   hide() { this.char.root.visible = false; for (const g of this.guns) g.group.visible = false; for (const k in this.props) this.props[k].visible = false; }
 
@@ -236,7 +237,7 @@ export class Fighter {
   }
 
   // --- frame ----------------------------------------------------------------------------------------
-  measure() { const B = this.char.bones; B.Head.getWorldPosition(this.head); this.head.y += 0.09; B.Spine2.getWorldPosition(this.chest); }
+  measure() { const B = this.char.bones; spot(B.Head, this.head); this.head.y += 0.09; spot(B.Spine2, this.chest); }
 
   update(dt, I) {
     if (this.dead) {
@@ -414,7 +415,7 @@ export class Fighter {
   /** Anchored to the shoulder and aimed at the target point, plus pose, sway and recoil layers. */
   placeGun(dt, upW, kind, tracks, turn) {
     const D = this.def, G = this.gun.group, off = D.hold.hip.map((h, i) => lerp(h, D.hold.ads[i], this.prone ? Math.max(this.ads, 0.85) : this.ads));
-    const anchor = this.char.bones.RightArm.getWorldPosition(V()).add(V(...off).applyQuaternion(euler(this.gunPitch * upW, this.yaw, 0))); if (this.prone) anchor.y = Math.max(anchor.y, terrain.at(anchor.x, anchor.z) + 0.3); const to = this.aimPoint.clone().sub(anchor).normalize();
+    const anchor = spot(this.char.bones.RightArm, V()).add(V(...off).applyQuaternion(euler(this.gunPitch * upW, this.yaw, 0))); if (this.prone) anchor.y = Math.max(anchor.y, terrain.at(anchor.x, anchor.z) + 0.3); const to = this.aimPoint.clone().sub(anchor).normalize();
     // Fine correction from "body faces it" to "barrel points at it"; eased, so a new target swings the gun instead of snapping it.
     const near = smooth(1 - Math.abs(this.off) / 0.8);
     this.fineP = damp(this.fineP, Math.asin(clamp(to.y, -1, 1)), 26, dt); this.fineY = damp(this.fineY, clamp(wrap(Math.atan2(-to.x, -to.z) - this.yaw), -0.5, 0.5) * near, 26, dt);
@@ -433,7 +434,7 @@ export class Fighter {
     G.quaternion.copy(Q).multiply(euler(p[3], p[4], p[5]));
     G.position.copy(anchor).add(V(p[0], p[1], p[2]).applyQuaternion(Q)).sub(V(...D.hold.ref).applyQuaternion(G.quaternion)); G.updateMatrixWorld(true);
     if (D.melee) {                                                          // never further out than the arm reaches
-      const s = this.char.bones.RightArm.getWorldPosition(V()), o = G.position.clone().sub(s), l = o.length(); if (l > 0.56) G.position.copy(s).addScaledVector(o, 0.56 / l); G.updateMatrixWorld(true); return;
+      const s = spot(this.char.bones.RightArm, V()), o = G.position.clone().sub(s), l = o.length(); if (l > 0.56) G.position.copy(s).addScaledVector(o, 0.56 / l); G.updateMatrixWorld(true); return;
     }
     // Rest it against the vest: whatever is inside the chest pushes the whole gun out, along the barrel when it points away.
     if (kind !== 'shoulder') {

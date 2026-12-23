@@ -8,7 +8,11 @@ import { V, clamp, clamp01, lerp, smooth, damp, wrap, dampAngle, frameQuat, Spri
 const UP = V(0, 1, 0), DOWN = V(0, -1, 0);
 const GRID = { x: -0.36, y: 0.7, s: 0.02, w: 37, h: 53 };      // torso height map, metres in the rest pose
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
-const a = V(), b = V(), c = V(), d = V(), e = V();
+const a = V(), b = V(), c = V(), d = V(), e = V(), sp = V(), ss = V();
+// Where a bone is, as it was last worked out. three's own getWorldPosition works out every bone above it again, five thousand times a frame
+// for fifteen soldiers. While a body is being posed that is never needed: whoever moves a bone brings everything below it up to date.
+export const spot = (o, out) => out.setFromMatrixPosition(o.matrixWorld);
+const faces = (o, out) => { o.matrixWorld.decompose(sp, out, ss); return out; };
 
 // One step of one leg, as keys of the swing: [time, forward (-1 = where it left the ground, 1 = where it lands), ankle height, toes down].
 const TOE = [0.19, 0.113], FLAT = 0.113, LEG_FRONT = 0.3;
@@ -174,14 +178,14 @@ export class Character {
   }
 
   setWorldQuat(bone, q) {
-    bone.parent.getWorldQuaternion(q3).invert();
+    faces(bone.parent, q3).invert();
     bone.quaternion.copy(q3.multiply(q)); bone.updateMatrixWorld(true);
   }
 
   /** Two-bone IK. `pole` is the world direction the joint should point. */
   limb(chain, target, pole) {
     const [u, l] = chain;
-    u.bone.getWorldPosition(a); b.subVectors(target, a);
+    spot(u.bone, a); b.subVectors(target, a);
     const dist = clamp(b.length(), Math.abs(u.len - l.len) + 0.02, (u.len + l.len) * 0.9985); b.normalize();
     const p = c.copy(pole).addScaledVector(b, -pole.dot(b)).normalize();
     const cos = (u.len * u.len + dist * dist - l.len * l.len) / (2 * u.len * dist), ang = Math.acos(clamp(cos, -1, 1));
@@ -195,10 +199,10 @@ export class Character {
     const arm = side === 'L' ? this.armL : this.armR, sh = this.bones[side === 'L' ? 'LeftShoulder' : 'RightShoulder'];
     // Let the collarbone follow the reach a little so the shoulder is not a fixed hinge.
     const elbow = arm[0].bone;
-    sh.getWorldPosition(a); elbow.getWorldPosition(b); c.subVectors(b, a).normalize(); d.subVectors(wrist, a).normalize();
+    spot(sh, a); spot(elbow, b); c.subVectors(b, a).normalize(); d.subVectors(wrist, a).normalize();
     const far = a.distanceTo(wrist) / (a.distanceTo(b) + arm[0].len + arm[1].len);
     q1.setFromUnitVectors(c, d); q2.identity().slerp(q1, lerp(0.16, 0.42, smooth((far - 0.82) / 0.16)));
-    sh.getWorldQuaternion(q1); this.setWorldQuat(sh, q1.premultiply(q2));
+    faces(sh, q1); this.setWorldQuat(sh, q1.premultiply(q2));
     const s = this.limb(arm, wrist, pole);
     this.setWorldQuat(arm[0].bone, frameQuat(s.up, s.p, q1).multiply(arm[0].k));
     // Forearm takes half of the wrist's roll, otherwise the cuff collapses.
@@ -315,7 +319,7 @@ export class Character {
       const side = k === 'L' ? 1 : -1, f = foot[k], t = f.p.applyMatrix4(inv), pole = V(side * (0.14 + 0.22 * this.crouch) * (1 - 0.5 * top), 0, 1).applyAxisAngle(UP, this.residual * 0.35 * g).applyQuaternion(rq), sol = this.limb(chain, t, pole);
       this.setWorldQuat(chain[0].bone, frameQuat(sol.up, sol.p, q1).multiply(chain[0].k));
       this.setWorldQuat(chain[1].bone, frameQuat(sol.lo, sol.p, q1).multiply(chain[1].k));
-      this.setWorldQuat(B[n], f.q.premultiply(rq).multiply(R[n].quat)); if (B[toe]) { B[toe].quaternion.copy(R[toe].local); if (f.pitch > 0.05) { B[toe].updateMatrixWorld(true); B[toe].getWorldQuaternion(q2); q2.premultiply(q1.setFromAxisAngle(a.set(1, 0, 0).applyQuaternion(rq), -0.5 * Math.min(f.pitch, 1))); this.setWorldQuat(B[toe], q2.clone()); } }
+      this.setWorldQuat(B[n], f.q.premultiply(rq).multiply(R[n].quat)); if (B[toe]) { B[toe].quaternion.copy(R[toe].local); if (f.pitch > 0.05) { B[toe].updateMatrixWorld(true); faces(B[toe], q2); q2.premultiply(q1.setFromAxisAngle(a.set(1, 0, 0).applyQuaternion(rq), -0.5 * Math.min(f.pitch, 1))); this.setWorldQuat(B[toe], q2.clone()); } }
     }
   }
 
@@ -333,17 +337,17 @@ export class Character {
     for (const n of parts) {
       const bone = B[n];
       bone.quaternion.slerp(this.rest[n].local, lerp(0.75, 0.35, this.sprint)); bone.updateMatrixWorld(true);
-      bone.getWorldQuaternion(q2);
+      faces(bone, q2);
       q2.premultiply(q1.setFromAxisAngle(UP, (this.twist + counter) / 3)).premultiply(q1.setFromAxisAngle(right, pitch / 3)).premultiply(q1.setFromAxisAngle(fwd, roll / 3));
       this.setWorldQuat(bone, q2.clone());
     }
     // Head looks where the gun points; cheek goes to the stock when aiming.
     const look = new THREE.Quaternion().setFromAxisAngle(fwd, s.cheek * s.ads).multiply(new THREE.Quaternion().setFromAxisAngle(right, s.pitch * 0.85 - 0.1 * s.ads)).multiply(aimYaw);
     for (const [n, w] of [['Neck', 0.45], ['Head', 1]]) {
-      B[n].getWorldQuaternion(q2); const t = look.clone().multiply(this.rest[n].quat);
+      faces(B[n], q2); const t = look.clone().multiply(this.rest[n].quat);
       this.setWorldQuat(B[n], q2.clone().slerp(t, w * lerp(1, 0.7, this.sprint)));
     }
     this.chestFrame();
-    for (const [k, n] of [['L', 'LeftHand'], ['R', 'RightHand']]) { B[n].getWorldPosition(this.free[k].pos); B[n].getWorldQuaternion(this.free[k].quat); }
+    for (const [k, n] of [['L', 'LeftHand'], ['R', 'RightHand']]) { spot(B[n], this.free[k].pos); faces(B[n], this.free[k].quat); }
   }
 }

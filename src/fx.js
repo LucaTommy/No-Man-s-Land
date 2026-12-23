@@ -1,34 +1,32 @@
 import * as THREE from 'three';
 import { Air } from './look.js';
 import { terrain } from './ground.js';
-import { V, rand, pick, clamp01, lerp } from './math.js';
+import { V, rand, pick, clamp01 } from './math.js';
 import { Blood } from './gore.js';
 
 const SPR = { muzzle: [0, 1, 2, 3, 4], smoke: [5, 6, 7], fire: [8, 9], dirt: [10, 11, 12], burst: [13, 14, 15], star: 16, ring: 19, glow: 18, light: 17 };
 const MAX = 4200, HOT = [7, 3.4, 1.1];
 
-/** Every sprite in one instanced draw. Premultiplied output lets additive and alpha sprites share it. */
-class Particles {
-  constructor(scene, atlas) {
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    const at = (n) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); b.setUsage(THREE.DynamicDrawUsage); return b; };
-    this.A = { iPos: at(4), iCol: at(4), iAxis: at(4), iMisc: at(3) };
-    for (const k in this.A) g.setAttribute(k, this.A[k]);
-    const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, fog: false,
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
-      uniforms: { map: { value: atlas }, ambient: (this.ambient = { value: new THREE.Color(1, 1, 1) }) },
-      vertexShader: `
+/** One instanced draw of sprites. Premultiplied output lets additive and alpha sprites share it. `soft`: drawn into the small smoke picture, which has no depth of its own. */
+const sprites = (atlas, ambient, max, soft) => {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const at = (n) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); b.setUsage(THREE.DynamicDrawUsage); return b; };
+  const A = { iPos: at(4), iCol: at(4), iAxis: at(4), iMisc: at(3) }; for (const k in A) g.setAttribute(k, A[k]);
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: !soft, fog: false, defines: soft ? { SOFT: 1 } : {},
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+    uniforms: { map: { value: atlas }, ambient, sceneD: { value: null }, texel: { value: new THREE.Vector2() }, lens: { value: new THREE.Vector2() } },
+    vertexShader: `
         attribute vec4 iPos; attribute vec4 iCol; attribute vec4 iAxis; attribute vec3 iMisc;   // misc: rotation, sprite, additive
         uniform vec3 ambient; varying vec2 vUv; varying vec4 vCol; varying float vAdd; varying vec2 vRaw;
         void main(){
           vCol=iCol; vCol.rgb*=mix(ambient,vec3(1.),min(1.,iMisc.z*5.));             // smoke and dust are only as bright as the air around them
- vAdd=iMisc.z; vRaw=position.xy+.5;
+          vAdd=iMisc.z; vRaw=position.xy+.5;
           float s=iMisc.y; vec2 cell=vec2(mod(s,5.),floor(s/5.+.001));
           vUv=(cell+vec2(vRaw.x,1.-vRaw.y))/vec2(5.,4.); vUv.y=1.-vUv.y;
-          vec4 mv; 
+          vec4 mv;
           if(iAxis.w>0.){                                  // stretched along a world axis, turned to face the camera
             vec3 c=(modelViewMatrix*vec4(iPos.xyz,1.)).xyz, ax=mat3(modelViewMatrix)*iAxis.xyz;
             vec3 side=normalize(cross(c,ax)+vec3(1e-5));          // this way round it faces the lens
@@ -41,44 +39,86 @@ class Particles {
           if(iAxis.w<=0.){ vec4 q=projectionMatrix*vec4(0.,0.,mv.z+min(iPos.w*.55,vAdd>.5?6.:1.6),1.); gl_Position.z=q.z/q.w*gl_Position.w; }   // pulled towards the lens, so a cloud is not sliced off by the ground
           if(vAdd<.5&&iAxis.w<=0.) vCol.a*=smoothstep(.7,3.4,-mv.z-iPos.w*.35);   // smoke thins out next to the lens
         }`,
-      fragmentShader: `
-        uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; varying float vAdd; varying vec2 vRaw;
+    fragmentShader: `
+        uniform sampler2D map, sceneD; uniform vec2 texel, lens; varying vec2 vUv; varying vec4 vCol; varying float vAdd; varying vec2 vRaw;
         void main(){
-          float a = vAdd>2.5 ? smoothstep(0.,.5,vRaw.x)*smoothstep(1.,.5,vRaw.x) : vAdd>1.5 ? smoothstep(0.,.35,vRaw.x)*smoothstep(1.,.65,vRaw.x)*smoothstep(0.,.8,vRaw.y) : texture2D(map,vUv).a;
-          a*=vCol.a; if(a<.003) discard;
+          float a=vCol.a;
+          #ifdef SOFT
+            float d=lens.y/(texture2D(sceneD,gl_FragCoord.xy*texel).r*2.-1.+lens.x)-lens.y/(gl_FragCoord.z*2.-1.+lens.x);      // metres from here to what is behind it
+            if(d<=0.) discard; a*=min(1.,d*2.5);                                    // thins out where it touches something, so the small picture shows no steps
+          #endif
+          a *= vAdd>2.5 ? smoothstep(0.,.5,vRaw.x)*smoothstep(1.,.5,vRaw.x) : vAdd>1.5 ? smoothstep(0.,.35,vRaw.x)*smoothstep(1.,.65,vRaw.x)*smoothstep(0.,.8,vRaw.y) : texture2D(map,vUv).a;
+          if(a<.003) discard;
           gl_FragColor=vec4(vCol.rgb*a, a*(1.-min(vAdd,1.)));
         }`,
-    });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; scene.add(this.mesh);
-    this.list = [];
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 10; g.instanceCount = 0; return { mesh, A };
+};
+
+const near = new THREE.Frustum(), eyeM = new THREE.Matrix4(), ball = new THREE.Sphere(), lap = new THREE.Vector2(), was = new THREE.Color();
+
+/** One sprite. All of them hold the same fields in the same order, whoever made them: the computer goes through thousands of these every frame, and that is several times faster than guessing what each one has. */
+class Puff {
+  constructor(o) {
+    this.p = o.p; this.v = o.v || V(); this.t = 0; this.life = o.life; this.s0 = o.size[0]; this.s1 = o.size[1] - o.size[0]; const c = o.col; this.r = c[0]; this.g = c[1]; this.b = c[2]; this.alpha = o.alpha ?? 1; this.spr = o.spr || 0; this.add = o.add || 0; this.rot = o.rot ?? rand(6.28); this.spin = o.spin || 0;
+    this.drag = o.drag || 0; this.fall = o.g || 0; this.axis = o.axis || null; this.len = o.len || 0; this.fadeIn = o.fadeIn || 0; this.hold = o.hold || 0; this.streak = o.streak || 0; this.floor = !!o.floor; this.once = !!o.once; this.seen = false; this.sharp = o.sharp; this.d = 0;
   }
-  /** o: p, v, life, size [from,to], col, alpha, spr, add(0|1|2=line), rot, spin, drag, g, axis, len, fadeIn, floor */
-  add(o) { if (this.list.length >= MAX) this.list.shift(); o.t = 0; o.v = o.v || V(); o.rot = o.rot ?? rand(6.28); this.list.push(o); return o; }
+}
+
+/**
+ * Everything that flies about. Bullets and sparks are thin and stay sharp: they are drawn with the scene. Smoke, dust and fire are blurred
+ * anyway, and dozens of them lie on top of each other: they go into a picture of half the size (a quarter of the work), which the air pass
+ * lays over the scene.
+ */
+class Particles {
+  constructor(scene, atlas) {
+    this.ambient = { value: new THREE.Color(1, 1, 1) }; this.fine = sprites(atlas, this.ambient, MAX, false); this.soft = sprites(atlas, this.ambient, MAX, true); scene.add(this.fine.mesh);
+    this.cloud = new THREE.Scene(); this.cloud.add(this.soft.mesh); this.half = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); this.list = []; this.many = 0;
+    Air.smoke = (renderer, camera, depth) => this.paint(renderer, camera, depth);
+  }
+  /**
+   * o: p, v, life, size [from,to], col, alpha, spr, add(0|1|2=line), rot, spin, drag, g, axis, len, fadeIn, floor, keep.
+   * The more smoke there already is, the less another puff shows: then some are left out. `keep`: never, somebody hides behind it.
+   */
+  add(o) {
+    const big = Math.max(o.size[0], o.size[1]), n = this.list.length; o.sharp = o.add >= 2 || !!o.streak || (o.add >= 1 && big < 0.6);
+    if (!o.keep && !o.sharp && !o.add && this.many > 700 && Math.random() < Math.min(0.65, (this.many - 700) / 1800)) return o;
+    if (n >= MAX) { if (!o.keep) return o; this.list.shift(); }
+    this.list.push(new Puff(o)); return o;
+  }
   update(dt, cam) {
-    const L = this.list; let w = 0;
+    const L = this.list, C = cam.position; let w = 0, many = 0;
     for (let i = 0; i < L.length; i++) {
-      const o = L[i];
-      if (o.once) { if (o.seen) continue; o.seen = true; L[w++] = o; continue; }
-      o.t += dt; if (o.t >= o.life) continue;
-      if (o.drag) o.v.multiplyScalar(Math.exp(-o.drag * dt)); if (o.g) o.v.y -= o.g * dt;
-      o.p.addScaledVector(o.v, dt);
-      if (o.floor && o.p.y < terrain.high) { const gy = terrain.at(o.p.x, o.p.z) + 0.02; if (o.p.y >= gy) { L[w++] = o; continue; } o.p.y = gy; o.v.y *= -0.35; o.v.x *= 0.6; o.v.z *= 0.6; }
-      L[w++] = o;
+      const o = L[i], p = o.p, v = o.v;
+      if (o.once) { if (o.seen) continue; o.seen = true; }
+      else {
+        o.t += dt; if (o.t >= o.life) continue; if (o.drag) v.multiplyScalar(Math.exp(-o.drag * dt)); if (o.fall) v.y -= o.fall * dt; p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
+        if (o.floor && p.y < terrain.high) { const gy = terrain.at(p.x, p.z) + 0.02; if (p.y < gy) { p.y = gy; v.y *= -0.35; v.x *= 0.6; v.z *= 0.6; } }
+        if (!o.sharp) many++;
+      }
+      const x = p.x - C.x, y = p.y - C.y, z = p.z - C.z; o.d = x * x + y * y + z * z; L[w++] = o;
     }
-    L.length = w;
-    for (const o of L) o.d = o.p.distanceToSquared(cam);
-    L.sort((x, y) => y.d - x.d);
-    const { iPos, iCol, iAxis, iMisc } = this.A;
-    L.forEach((o, i) => {
-      const k = o.t / o.life, s = lerp(o.size[0], o.size[1], 1 - (1 - k) * (1 - k));
-      const al = (o.alpha ?? 1) * (o.hold ? clamp01((1 - k) / (1 - o.hold)) : 1 - k) * (o.fadeIn ? clamp01(k / o.fadeIn) : 1);
-      iPos.setXYZW(i, o.p.x, o.p.y, o.p.z, s); iCol.setXYZW(i, o.col[0], o.col[1], o.col[2], al);
-      if (o.streak) { const l = Math.max(0.001, o.v.length()), q = o.streak * l; iAxis.setXYZW(i, o.v.x / l, o.v.y / l, o.v.z / l, q); }
-      else if (o.axis) iAxis.setXYZW(i, o.axis.x, o.axis.y, o.axis.z, o.len); else iAxis.setXYZW(i, 0, 0, 0, 0);
-      iMisc.setXYZ(i, o.rot + (o.spin || 0) * o.t, o.spr || 0, o.add || 0);
-    });
-    for (const k in this.A) { this.A[k].needsUpdate = true; }
-    this.mesh.geometry.instanceCount = L.length;
+    L.length = w; this.many = many; if ((this.beat = !this.beat)) L.sort((x, y) => y.d - x.d);                 // the far ones first; the order hardly changes from one frame to the next
+    // Only what the lens can see is sent to the graphics card, with some room because the camera still moves after this.
+    cam.updateMatrixWorld(); near.setFromProjectionMatrix(eyeM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let a = 0, b = 0; const F = this.fine.A, S = this.soft.A;
+    for (let i = 0; i < w; i++) {
+      const o = L[i], k = o.t / o.life, s = o.s0 + o.s1 * (1 - (1 - k) * (1 - k)); ball.center.copy(o.p); ball.radius = s * 0.75 + o.len + 2.5; if (!near.intersectsSphere(ball)) continue;
+      const T = o.sharp ? F : S, n = o.sharp ? a++ : b++, j = n * 4, P = T.iPos.array, c = T.iCol.array, X = T.iAxis.array, M = T.iMisc.array;
+      P[j] = o.p.x; P[j + 1] = o.p.y; P[j + 2] = o.p.z; P[j + 3] = s; c[j] = o.r; c[j + 1] = o.g; c[j + 2] = o.b; c[j + 3] = o.alpha * (o.hold ? clamp01((1 - k) / (1 - o.hold)) : 1 - k) * (o.fadeIn ? clamp01(k / o.fadeIn) : 1);
+      if (o.streak) { const v = o.v, l = Math.max(0.001, v.length()); X[j] = v.x / l; X[j + 1] = v.y / l; X[j + 2] = v.z / l; X[j + 3] = o.streak * l; }
+      else if (o.axis) { X[j] = o.axis.x; X[j + 1] = o.axis.y; X[j + 2] = o.axis.z; X[j + 3] = o.len; } else X[j + 3] = 0;
+      M[n * 3] = o.rot + o.spin * o.t; M[n * 3 + 1] = o.spr; M[n * 3 + 2] = o.add;
+    }
+    this.send(this.fine, a); this.send(this.soft, b);
+  }
+  send(D, n) { D.mesh.geometry.instanceCount = n; if (n) for (const k in D.A) { const t = D.A[k]; t.clearUpdateRanges(); t.addUpdateRange(0, n * t.itemSize); t.needsUpdate = true; } }
+  /** The small picture of all the smoke, or null when there is none. `depth`: how far away the scene is, pixel by pixel. */
+  paint(renderer, camera, depth) {
+    const M = this.soft.mesh, n = M.geometry.instanceCount; if ((!n && this.ready) || !depth) return null; this.ready = true;
+    renderer.getDrawingBufferSize(lap); const w = Math.max(1, lap.x >> 1), h = Math.max(1, lap.y >> 1), H = this.half; if (H.width !== w || H.height !== h) H.setSize(w, h);
+    const u = M.material.uniforms, E = camera.projectionMatrix.elements; u.sceneD.value = depth; u.texel.value.set(1 / w, 1 / h); u.lens.value.set(E[10], E[14]);
+    const auto = renderer.autoClear, shade = renderer.shadowMap.autoUpdate, alpha = renderer.getClearAlpha(); renderer.getClearColor(was); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(H); renderer.setClearColor(0, 0); renderer.clear(true, false, false);
+    renderer.render(this.cloud, camera); renderer.setClearColor(was, alpha); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = shade; return H.texture;
   }
 }
 
@@ -213,7 +253,7 @@ export class FX {
   hitPlate(p, dir) { const back = dir.clone().negate(); this.sparks(p, back, 7); for (let i = 0; i < 3; i++) this.P.add({ p: p.clone(), v: back.clone().multiplyScalar(rand(0.3, 1.6)).add(V(rand(-0.6, 0.6), rand(0, 0.8), rand(-0.6, 0.6))), life: rand(0.25, 0.5), size: [0.06, rand(0.2, 0.34)], col: [0.62, 0.66, 0.7], alpha: 0.4, spr: pick(SPR.smoke), drag: 5 }); }
 
   /** One puff of a standing smoke screen; called every few frames while the cloud lives. */
-  screen(c, k) { const S = Math.max(1, c.max / 4), up = c.rise || 1, a = rand(6.28), r = Math.sqrt(Math.random()) * c.r * 0.8; this.P.add({ p: V(c.x + Math.cos(a) * r, c.y - 1 + rand(0.3, 1.9) * Math.min(S, 1.9) * up, c.z + Math.sin(a) * r), v: V(Math.cos(a) * 0.25, rand(0.02, 0.16), Math.sin(a) * 0.25), life: rand(2.2, 3.4) * (1 + (S - 1) * 0.3), size: [1.1 * S, rand(2.4, 3.4) * S], col: c.col ? c.col.map((n) => n * rand(0.92, 1.08)) : pick([[0.74, 0.74, 0.73], [0.66, 0.67, 0.67], [0.82, 0.81, 0.79]]), alpha: (c.thick > 1 ? 0.62 : 0.5) * k, spr: pick(SPR.smoke), drag: 0.4, spin: rand(-0.25, 0.25), fadeIn: 0.25 }); }
+  screen(c, k) { const S = Math.max(1, c.max / 4), up = c.rise || 1, a = rand(6.28), r = Math.sqrt(Math.random()) * c.r * 0.8; this.P.add({ p: V(c.x + Math.cos(a) * r, c.y - 1 + rand(0.3, 1.9) * Math.min(S, 1.9) * up, c.z + Math.sin(a) * r), v: V(Math.cos(a) * 0.25, rand(0.02, 0.16), Math.sin(a) * 0.25), life: rand(2.2, 3.4) * (1 + (S - 1) * 0.3), size: [1.1 * S, rand(2.4, 3.4) * S], col: c.col ? c.col.map((n) => n * rand(0.92, 1.08)) : pick([[0.74, 0.74, 0.73], [0.66, 0.67, 0.67], [0.82, 0.81, 0.79]]), alpha: (c.thick > 1 ? 0.62 : 0.5) * k, spr: pick(SPR.smoke), drag: 0.4, spin: rand(-0.25, 0.25), fadeIn: 0.25, keep: true }); }
   /** One tongue of a burning patch. */
   flame(x, z) {
     this.P.add({ p: V(x + rand(-0.3, 0.3), terrain.at(x, z) + rand(0.15, 0.35), z + rand(-0.3, 0.3)), v: V(rand(-0.15, 0.15), rand(0.7, 1.7), rand(-0.15, 0.15)), life: rand(0.4, 0.8), size: [rand(0.75, 1.15), 0.3], col: pick([[1.5, 0.42, 0.05], [1.9, 0.8, 0.14], [1.15, 0.22, 0.03]]), spr: pick(SPR.fire), add: 0.25, alpha: 0.95, spin: rand(-2, 2), fadeIn: 0.15 });
@@ -291,7 +331,7 @@ export class FX {
       if (hit || r.t > 4) { this.scene.remove(r.o); r.onBoom(r.p.clone(), hit); return false; }
       return true;
     });
-    this.blood.spread(dt); this.bleed(dt); terrain.update(); this.P.update(dt, cam.position);
+    this.blood.spread(dt); this.bleed(dt); terrain.update(); this.P.update(dt, cam);
   }
 }
 Object.assign(FX.prototype, Blood);

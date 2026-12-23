@@ -121,7 +121,7 @@ export function grassLook(mat) {
 /** Full-screen pass after the scene is drawn: cleans broken pixels, adds cloud shade, drifting ground fog, glowing air round the lamps, then grades the colour. */
 export const Air = {
   uniforms: {
-    tDiffuse: { value: null }, tDepth: { value: null }, noiseT: U.noiseT, time: U.time, wind: U.wind, inv: { value: new THREE.Matrix4() }, cam: { value: V() }, aspect: { value: 1 },
+    tDiffuse: { value: null }, tDepth: { value: null }, smokeT: { value: null }, smoky: { value: 0 }, noiseT: U.noiseT, time: U.time, wind: U.wind, inv: { value: new THREE.Matrix4() }, cam: { value: V() }, aspect: { value: 1 },
     fogCol: { value: new THREE.Color() }, fogD: { value: 0 }, fogH: { value: 1 }, mist: { value: new THREE.Vector4(0, 0, 0, 0) }, edge: { value: 0 }, cloud: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, vig: { value: 0.3 }, heat: { value: 0 }, heatFar: { value: 1 }, lift: { value: new THREE.Color(1, 1, 1) }, gain: { value: new THREE.Color(1, 1, 1) },
     fanT: { value: null }, eye: { value: new THREE.Vector4() }, cone: { value: new THREE.Vector4(1.2, 26, 3.4, 0) }, press: { value: 0 }, dark: { value: new THREE.Vector2() }, wave: { value: new THREE.Vector4(0, 0, 0, 0) }, blaze: { value: new THREE.Vector4(0, 0, 1, 0) }, waveAt: { value: new THREE.Vector2(0.5, 0.5) }, lit: { value: [...Array(4)].map(() => new THREE.Vector4()) },     // what your soldier sees: position, facing, on; half angle, reach, near circle
     home: { value: V() }, land: { value: new THREE.Vector2(24, 24) },            // land: half the size of the map; the fog closes in past its edge
@@ -131,7 +131,7 @@ export const Air = {
   },
   vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
   fragmentShader: `
-    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT; uniform vec2 waveAt, dark; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig, heat, heatFar; uniform vec4 mist, beam, beamD; uniform int lampN; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
+    varying vec2 u; uniform sampler2D tDiffuse, tDepth, noiseT, fanT, smokeT; uniform float smoky; uniform vec2 waveAt, dark; uniform vec4 wave, blaze, eye, cone, lit[4]; uniform mat4 inv; uniform vec3 cam, fogCol, lift, gain, home; uniform vec2 wind, land; uniform float press, time, aspect, fogD, fogH, edge, cloud, sat, con, vig, heat, heatFar; uniform vec4 mist, beam, beamD; uniform int lampN; uniform vec4 lamp[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
     float f(float v){ return v>=0.?min(v,24.):0.; }                                   // one broken pixel would be smeared into flashing blocks by the bloom
     float seen(vec3 P){                                                               // 1 where your soldier can see, 0 behind walls, smoke and their back
       vec2 r=P.xz-eye.xy; float d=length(r), a=atan(r.y,r.x), tall=mix(.45,3.2,smoothstep(.3,2.4,P.y)), los=0.;
@@ -141,8 +141,8 @@ export const Air = {
     }
     void main(){
       vec2 u0=u; if(wave.w>.004){ vec4 g=inv*vec4(vec3(u,texture2D(tDepth,u).r)*2.-1.,1.); float d=(length(g.xz/g.w-wave.xy)-wave.z)/.75; u0+=normalize(u-waveAt+1e-5)*d*exp(-d*d)*wave.w; }      // the air in front of a blast bends light
-      vec4 t=texture2D(tDiffuse,u0); vec3 c=vec3(f(t.r),f(t.g),f(t.b)); float rim=0.;
-      if(press>.01){ vec2 e=(u-.5)*vec2(1.15,1.); rim=smoothstep(.2,.62,length(e))*press; vec2 s=(u-.5)*rim*.018; for(int i=1;i<6;i++){ vec3 b=texture2D(tDiffuse,u-s*float(i)).rgb; c+=vec3(f(b.r),f(b.g),f(b.b)); } c/=6.; }          // rounds close by: the edges smear and darken
+      vec4 t=texture2D(tDiffuse,u0); vec3 c=vec3(f(t.r),f(t.g),f(t.b)); float rim=0.; vec4 sm=vec4(0.); if(smoky>.5){ sm=texture2D(smokeT,u0); sm=vec4(f(sm.r),f(sm.g),f(sm.b),clamp(f(sm.a),0.,1.)); }      // smoke and fire, drawn at half the size
+      if(press>.01){ vec2 e=(u-.5)*vec2(1.15,1.); rim=smoothstep(.2,.62,length(e))*press; vec2 s=(u-.5)*rim*.018; for(int i=1;i<6;i++){ vec3 b=texture2D(tDiffuse,u-s*float(i)).rgb; c+=vec3(f(b.r),f(b.g),f(b.b)); } c/=6.; } c=c*(1.-sm.a)+sm.rgb;          // rounds close by: the edges smear and darken
       float dz=texture2D(tDepth,u).r; vec4 w=inv*vec4(vec3(u,dz)*2.-1.,1.); vec3 P=w.xyz/w.w, D=P-cam; float L=length(D); D/=L;
       float sky=step(.999999,dz)*home.z; c*=1.-(1.-sky)*cloud*smoothstep(.42,.62,texture2D(noiseT,P.xz*.0095-wind*time*.006).r);
       float hid=0., given=0.; if(eye.w>.01){ hid=(1.-seen(P))*eye.w; hid*=1.-blaze.w*smoothstep(blaze.z,blaze.z*.45,length(P.xz-blaze.xy)); for(int i=0;i<4;i++) given=max(given,lit[i].w*smoothstep(.75,.35,length(P.xz-lit[i].xy))*smoothstep(.02,.2,P.y)); if(given>0.){ c=mix(c,c*vec3(1.9,.95,.8)+vec3(.10,.012,.006),given*hid); hid*=1.-given; } if(hid>0.){ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,mix(vec3(g),c,.35)*vec3(.43,.46,.52),hid); } }

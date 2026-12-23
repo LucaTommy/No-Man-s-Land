@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { V, lerp, smooth, frameQuat } from './math.js';
+import { spot } from './character.js';
 
 const UP = V(0, 1, 0);
 const PALM_F = 0.085, PALM_P = 0.036;          // wrist -> centre of a closed hand
@@ -46,7 +47,7 @@ export class Hands {
   /** World position of the ammo pouch on the belt (rockets come from the back). */
   pouch() {
     const far = this.gun.def.reload === 'rocket';
-    return this.char.bones.Hips.getWorldPosition(V()).add(V(far ? 0.34 : 0.2, far ? 0.16 : 0.02, far ? 0.02 : 0.13).applyAxisAngle(UP, this.char.hips));
+    return spot(this.char.bones.Hips, V()).add(V(far ? 0.34 : 0.2, far ? 0.16 : 0.02, far ? 0.02 : 0.13).applyAxisAngle(UP, this.char.hips));
   }
 
   /** Wrist target { pos, quat, grip } in world space. */
@@ -58,20 +59,20 @@ export class Hands {
     }
     if (name === 'cock' || name === 'toss') {    // arm back behind the ear, then thrown through
       const q = new THREE.Quaternion().setFromAxisAngle(UP, this.aim), back = name === 'cock', at = (a) => V(...a).applyQuaternion(q);
-      const pos = this.char.bones.LeftArm.getWorldPosition(V()).add(at(back ? [0.16, 0.24, -0.2] : [-0.1, 0.16, 0.46]));
+      const pos = spot(this.char.bones.LeftArm, V()).add(at(back ? [0.16, 0.24, -0.2] : [-0.1, 0.16, 0.46]));
       return { pos, quat: frameQuat(at(back ? [0.05, 0.9, -0.4] : [0, 0.1, 1]), at(back ? [0, 0.4, 0.9] : [0, -1, 0.1])), grip: back ? 0.9 : 0.1 };
     }
     if (name === 'guard') {                      // free hand up in front of the chest, next to a knife
       const q = new THREE.Quaternion().setFromAxisAngle(UP, this.aim), at = (a) => V(...a).applyQuaternion(q);
-      return { pos: this.char.bones.LeftArm.getWorldPosition(V()).add(at([-0.06, -0.17, 0.3])), quat: frameQuat(at([-0.55, 0.62, 0.55]), at([-0.6, -0.5, -0.1])), grip: 0.55 };
+      return { pos: spot(this.char.bones.LeftArm, V()).add(at([-0.06, -0.17, 0.3])), quat: frameQuat(at([-0.55, 0.62, 0.55]), at([-0.6, -0.5, -0.1])), grip: 0.55 };
     }
     if (name === 'wall') {                       // palm on the charge, on the wall
-      const { p, n } = this.spot, F = V(0, 1, 0), P = n.clone().negate(), s = this.char.bones.LeftArm.getWorldPosition(V()), to = p.clone().addScaledVector(n, 0.12).setY(p.y - 0.06).sub(s), l = to.length(); if (l > 0.56) to.multiplyScalar(0.56 / l);
+      const { p, n } = this.spot, F = V(0, 1, 0), P = n.clone().negate(), s = spot(this.char.bones.LeftArm, V()), to = p.clone().addScaledVector(n, 0.12).setY(p.y - 0.06).sub(s), l = to.length(); if (l > 0.56) to.multiplyScalar(0.56 / l);
       return { pos: s.add(to), quat: frameQuat(F, P), grip: 0.35 };
     }
     if (name === 'vest') {                       // flat hand on the front of the chest
       const q = new THREE.Quaternion().setFromAxisAngle(UP, this.aim), at = (a) => V(...a).applyQuaternion(q);
-      return { pos: this.char.bones.Spine2.getWorldPosition(V()).add(at([0.1, -0.08, 0.24])), quat: frameQuat(at([-0.8, 0.25, -0.1]), at([0, 0, -1])), grip: 0.3 };
+      return { pos: spot(this.char.bones.Spine2, V()).add(at([0.1, -0.08, 0.24])), quat: frameQuat(at([-0.8, 0.25, -0.1]), at([0, 0, -1])), grip: 0.3 };
     }
     if (name === 'pouch') {
       const q = new THREE.Quaternion().setFromAxisAngle(UP, this.char.hips), far = this.gun.def.reload === 'rocket';
@@ -82,7 +83,7 @@ export class Hands {
     P.addScaledVector(F, -P.dot(F)).normalize();
     const pos = h.c.addScaledVector(F, -PALM_F).addScaledVector(P, -PALM_P).applyMatrix4(G.matrixWorld);
     if (name === 'hg') {                         // long gun, short arm: hold it a little further back rather than float off it
-      const arm = this.char.armL, d = pos.clone().sub(arm[0].bone.getWorldPosition(V())), z = V(0, 0, 1).applyQuaternion(G.quaternion), R = arm[0].len + arm[1].len + 0.005, b = d.dot(z), q = d.lengthSq() - R * R;
+      const arm = this.char.armL, d = pos.clone().sub(spot(arm[0].bone, V())), z = V(0, 0, 1).applyQuaternion(G.quaternion), R = arm[0].len + arm[1].len + 0.005, b = d.dot(z), q = d.lengthSq() - R * R;
       if (q > 0 && b < 0) pos.addScaledVector(z, Math.min(0.2, b * b > q ? -b - Math.sqrt(b * b - q) : -b));
     }
     return { pos, quat: frameQuat(F, P).premultiply(G.quaternion), grip: h.grip };
