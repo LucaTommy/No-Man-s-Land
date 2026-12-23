@@ -2,7 +2,7 @@
 
 Plan, 22 December 2026, changed the same evening after your answer: yes to all four decisions, light supplies, no sheet of rules, good balance, and a map nobody has seen before.
 
-**What exists now:** steps 1 and 2, the machines and **One Day** on its own map, The Loop, with mist at dawn. And since 23 December **The Drowned Town**, with water that rises and falls. Blackout is still a plan.
+**What exists now:** steps 1 and 2, the machines and **One Day** on its own map, The Loop, with mist at dawn. And since 23 December **The Drowned Town**, with water that rises and falls. The third, **The Hollow Mountain**, with tunnels through the rock, is built too. Blackout is set aside.
 
 ## One Day, as it is built
 
@@ -32,7 +32,7 @@ Measured over 48 whole days without a player: the attackers win 42%, a day lasts
 
 **Bot games, 70 whole days:** the attackers win 47 of 100. A day takes 11 and a half minutes on average, the shortest took almost 5. The bridge fell in 69 of the 70 days, the guns in 57, the radio in 43.
 
-## Three maps, three ideas (waiting for your yes)
+## Three maps, three ideas (all built)
 
 Each operation gets a map of its own and **one thing you can do nowhere else**. The rule stays the same everywhere (break it, then keep them from repairing it), so nobody has to learn the mode again.
 
@@ -40,7 +40,7 @@ Each operation gets a map of its own and **one thing you can do nowhere else**. 
 |---|---|---|---|
 | **1. The Loop** (One Day gets its own map) | 1944, dawn to dusk | **Mist** | Attack while nobody can see far, before the sun lifts it |
 | **2. The Drowned Town** | Today, T-62 | **Water** | Raise and lower it: boats become wrecks, roofs become houses |
-| **3. Blackout** | 1944, one night | **Light** | Switch streets on and off: whoever has the power decides who is seen |
+| **3. The Hollow Mountain** | 1944, high mountains | **Tunnels** | Go in at one gate, come out at another, higher up |
 
 ### 1. The Loop (built on 22 December)
 
@@ -68,7 +68,29 @@ A town in a lake, today. The defenders opened the dam above it. One day like One
 - The attackers have 620 soldiers. **Bot games, 56 whole days:** the attackers win 23.
 - Not built from the first plan: three days, the floating pier, a boat that stays as cover.
 
-### 3. Blackout
+### 3. The Hollow Mountain (built 23 December)
+
+1944, in high mountains (your choice on 23 December: old instead of modern). A village lies in the green valley, a road winds up, and a fortress sits on the summit. The mood comes from Monte Grappa, where soldiers really dug kilometres of tunnels and put guns inside the rock. The place, its layout and its names are our own.
+
+**The one new thing: the mountain is hollow.** Gates in the rock are joined by tunnels. You go in at one and come out at another, higher up. Only the side that holds both gates can use the way between them.
+
+**Three jobs, three ways up.** Two of the three open the fortress, as in the other operations.
+
+| Job | While the defenders have it | When the attackers have done it |
+|---|---|---|
+| **The Gun** | Shells the road from inside the rock. Its steel doors only open to fire, and that is when it can be hit | Tanks can climb the road |
+| **The Flak** | Anti-aircraft guns on the shoulder keep the sky shut | Paratroopers can jump high up on the mountain |
+| **The Gates** | Defenders appear behind you, out of the rock | You go through the mountain yourself |
+
+- **The heart:** the fortress on the summit. Take it and hold it until night.
+- **Loose rock:** enough explosions on a scree slope and it comes down on the road (the avalanche from Operation Fjord, in stone).
+- **Height matters:** green valley, bare rock, snow on top. Whoever stands above sees further down.
+- **The tunnels are a journey, not a room.** The camera looks from above, so nobody could see anything inside. You walk in, a few seconds pass, and you come out at the other gate.
+- **Models we have:** hill bunkers with doors, tunnel entrances, the field gun from One Day, the anti-aircraft guns, parachutes, firs, rocks. Nothing important is missing.
+- **Not Operation Fjord again:** that one is low, white and by the sea. This one is green at the foot and only white on top.
+- **Try first:** the mountain itself. The highest hill so far is under 20 metres, this one wants about 60. Camera, tanks on steep roads, bots and aircraft have to cope with it before anything else is built.
+
+### Set aside: Blackout
 
 A city in 1944, one single night, with an air raid coming. Not a front line, but districts, and each has its own **substation**.
 

@@ -10,7 +10,7 @@ import { ARMIES } from './guns.js';
 import { H } from './field.js';
 import { stray } from './missile.js';
 
-const DROP = 9.8, ZONE = { head: 2.1, body: 1, legs: 0.7 }, a = V(), u = V();
+const DROP = 9.8, ZONE = { head: 2.1, body: 1, legs: 0.7 }, a = V(), u = V(); const N0 = V();
 
 /** The rules of the fight on the big map: bullets that take time to arrive, things that can be blown away, kit lying on the ground. */
 export class WarWorld extends World {
@@ -33,6 +33,8 @@ export class WarWorld extends World {
   contain(f) {
     const p = f.pos; this.solids.collide(p, 0.34); p.x = clamp(p.x, 7 - HX, HX - 7); p.z = clamp(p.z, 7 - HZ, HZ - 7);
     if (!f.swims && this.map.deep?.(p.x, p.z) && (p.y < 1 || MAP.lake)) { if (f.dry) { p.x = f.dry.x; p.z = f.dry.z; } } else if (f.dry) { f.dry.x = p.x; f.dry.z = p.z; } else f.dry = { x: p.x, z: p.z };      // out of your depth: no further
+    // Rock too steep to climb: no way up, and whoever steps over the edge slides down to the next ledge.
+    if (this.map.cliff && !f.dead) { const L = this.map.land, w = f.dry, was = (f.foot ||= { x: p.x, z: p.z }); if (Math.hypot(was.x - p.x, was.z - p.z) < 3 && this.map.cliff(p.x, p.z)) { if (L.at(p.x, p.z) > L.at(was.x, was.z) + 0.004) { p.x = was.x; p.z = was.z; } L.normal(p.x, p.z, N0); const l = Math.hypot(N0.x, N0.z) || 1; p.x += (N0.x / l) * 0.075; p.z += (N0.z / l) * 0.075; w.x = p.x; w.z = p.z; } was.x = p.x; was.z = p.z; }
     for (const o of this.fighters) { if (o === f || o.dead) continue; const dx = p.x - o.pos.x, dz = p.z - o.pos.z; if (dx > 0.62 || dx < -0.62 || dz > 0.62 || dz < -0.62) continue; const d = Math.hypot(dx, dz); if (d < 0.62 && d > 1e-4) { const k = (0.62 - d) * 0.5; p.x += (dx / d) * k; p.z += (dz / d) * k; } }
   }
   /** Bridges hold. */

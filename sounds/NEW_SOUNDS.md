@@ -116,3 +116,13 @@ Everything works without these: until they are here, sounds you already made are
 - `op_barge`: a slow diesel boat engine, a loop of 4 seconds
 - `op_drown`: a tank engine swallows water, coughs and dies, 2 seconds
 - `op_flag`: a flag goes up a pole, rope and cloth in the wind, 1.5 seconds
+
+## Operations: The Hollow Mountain (23 December)
+
+Everything works without these: until they are here, sounds you already made are used, or it stays quiet. Dry, no music.
+
+- `op_doors`: two heavy steel doors slide open in the rock, grinding, 2 seconds (players listen for this one: it is the moment to attack the gun)
+- `op_cannon`: a very big gun fires from inside a cave, deep, with the echo of the tunnel, 3 seconds
+- `op_flak`: one shot of an anti-aircraft gun, sharp and dry, 0.6 seconds
+- `op_tunnel`: boots running through a long tunnel, with echo, 2 seconds (you hear it while you walk through the mountain)
+- `op_rocks`: rocks roll down a slope, 5 seconds

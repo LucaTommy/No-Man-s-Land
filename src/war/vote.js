@@ -7,7 +7,7 @@ import { ERA } from './era.js';
 
 /** What can be voted for. `q` is the address of the map. */
 export const CHOICES = [
-  { id: 'old-town', era: 'old', q: '', name: 'Old Town', when: '1944' }, { id: 'cape-anvil', era: 'old', q: '?map=cape-anvil', name: 'Cape Anvil', when: '1944' }, { id: 'fjord', era: 'old', q: '?map=fjord', name: 'Operation Fjord', when: '1944' }, { id: 'one-day', era: 'old', q: '?map=one-day', name: 'One Day', when: '1944' },
+  { id: 'old-town', era: 'old', q: '', name: 'Old Town', when: '1944' }, { id: 'cape-anvil', era: 'old', q: '?map=cape-anvil', name: 'Cape Anvil', when: '1944' }, { id: 'fjord', era: 'old', q: '?map=fjord', name: 'Operation Fjord', when: '1944' }, { id: 'one-day', era: 'old', q: '?map=one-day', name: 'One Day', when: '1944' }, { id: 'hollow-mountain', era: 'old', q: '?map=hollow-mountain', name: 'The Hollow Mountain', when: '1944' },
   { id: 'port-meridian', era: 'modern', q: '?era=modern', name: 'Port Meridian', when: 'Today' }, { id: 'amber-coast', era: 'modern', q: '?map=amber-coast', name: 'Amber Coast', when: 'Today' }, { id: 'dustline', era: 'modern', q: '?map=dustline', name: 'Dustline', when: 'Today' }, { id: 'drowned-town', era: 'modern', q: '?map=drowned-town', name: 'The Drowned Town', when: 'Today' },
 ];
 export const HERE = CHOICES.findIndex((c) => c.id === MAP.id && c.era === ERA);

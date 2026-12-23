@@ -7,6 +7,7 @@ import { RACKS } from './arms.js';
 import { Stage, act, brief, goal } from './goals.js';
 import { Operation } from './operation.js';
 import { Drowned } from './drowned.js';
+import { Hollow } from './hollow.js';
 
 // What makes a round on one map different from a round on another: which places can be taken right now, who gets points for what, what the
 // bots want, and one big event. MAP.rule names it: front (Old Town), sabotage (Amber Coast), zones (Port Meridian), landing (Cape Anvil).
@@ -25,7 +26,7 @@ const OPEN = {
 };
 
 export class Rules {
-  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky, scene, ground }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } this.stage = new Stage(scene, this, ground); if (this.kind === 'operation') this.op = new (MAP.lake ? Drowned : Operation)(this, scene); }
+  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky, scene, ground }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } this.stage = new Stage(scene, this, ground); if (this.kind === 'operation') this.op = new (MAP.lake ? Drowned : MAP.peak ? Hollow : Operation)(this, scene); }
   fresh() { return { k: this.kind, order: [], open: [], dead: {}, plant: {}, fuse: {}, defuse: {}, next: null, zoneT: 0, att: 0, half: 1, stage: 0, tickets: 0, got: [0, 0], start: null, startT: 0, sky: null, skyT: 0, late: false, shore: null, bridges: {}, jobs: {}, murk: 1 }; }
   tell(t, a, b, s = 3.5) { for (const p of this.people()) if (t === null || p.s?.team === t) p.hud.banner(a, b, s); }
 
@@ -73,6 +74,7 @@ export class Rules {
   hurry() { return this.S.start === 'rush' && this.S.startT > 0 ? 0.55 : 1; }
   /** More places to start from: a helicopter over the fight. */
   drops(s) {
+    if (this.op) return this.op.drops?.(s, Math.ceil(DROP - (this.match.now - (this.rest.get(s.squad) ?? -999)))) || [];
     const L = this.S.shore; if (L && s.team === this.S.att) return L.map(([id, x, z]) => ({ kind: 'shore', g: this.by[id], name: `Landing craft, ${this.by[id].name}`, x, z, ok: true })); if (this.kind !== 'zones' && this.kind !== 'sabotage') return []; const left = Math.ceil(DROP - (this.match.now - (this.rest.get(s.squad) ?? -999))), sky = !(this.kind === 'sabotage' && this.S.skyT > 0);
     return this.match.flags.filter((f) => !f.shut && (this.kind === 'zones' || (f.id === 'F' && (f.owner !== s.team || this.S.fuse.F > 0)))).map((f) => ({ kind: 'drop', g: f, name: `Jump over ${f.name}`, x: f.x, z: f.z, ok: sky && left <= 0, wait: left }));
   }
@@ -206,7 +208,7 @@ export class Rules {
   // --- what everybody sees, guests too ------------------------------------------------------------------------------------------------------
   show(dt) {
     this.op?.show(dt);
-    const S = this.S, M = this.match; M.murk = S.murk; M.mist = this.op?.mist || 0; if (S.sky !== this.skyIs) { this.skyIs = S.sky; if (S.sky && MOODS[S.sky]) this.mood.go(S.sky, this.kind === 'zones' ? 0.7 : 9); else this.mood.go(this.sky(), 7); }
+    const S = this.S, M = this.match; M.murk = S.murk; M.mist = MAP.peak ? 1 : this.op?.mist || 0; if (S.sky !== this.skyIs) { this.skyIs = S.sky; if (S.sky && MOODS[S.sky]) this.mood.go(S.sky, this.kind === 'zones' ? 0.7 : 9); else this.mood.go(this.sky(), 7); }
     const E = this.eyes; if (E && (E.t -= dt) > 0) { if ((E.b = (E.b || 0) - dt) < 0 && E.q.leader) { E.b = 0.5; for (const s of M.armies[1 - E.q.team]) if (s.alive && !s.ride && flat(s.pos, E.q.leader.pos) < 130) this.fleet.on.seen?.(s); } }
     for (const id in S.dead) { const f = this.by[id]; if (Math.random() > dt * 11 || M.away(f) > 420) continue; const k = rand(0.02, 0.07); this.fx.P.add({ p: V(f.px + rand(-5, 5), Math.max(f.y, WATER) + 1.5, f.pz + rand(-5, 5)), v: V(rand(0.6, 2), rand(4, 8), rand(-0.4, 0.8)), life: rand(5, 9), size: [2, rand(8, 14)], col: [k, k, k], alpha: 0.62, spr: 5 + ((Math.random() * 3) | 0), drag: 0.22, fadeIn: 0.08, spin: rand(-0.3, 0.3) }); if (Math.random() < 0.5) this.fx.P.add({ p: V(f.px + rand(-4, 4), Math.max(f.y, WATER) + 0.6, f.pz + rand(-4, 4)), v: V(0, rand(1.5, 4), 0), life: rand(0.5, 1), size: [1.8, 0.5], col: [2.6, 1, 0.12], spr: 8, add: 0.4, alpha: 0.9 }); }
   }

@@ -76,7 +76,7 @@ export class Host {
   }
   /** After they acted: their own computer decides where they stand, so walking never feels late. */
   settle(q, dt) {
-    const m = q.net, g = q.g, f = g.f, s = g.s; if (!m || m.life !== q.life) return; if (m.view) { g.view.set(m.view[0], 0, m.view[1]); g.off = m.far; } if (!m.pos || s.ride || !s.f || f.dead) return; const x = m.pos[0] + m.vel[0] * 0.03 - f.pos.x, z = m.pos[1] + m.vel[1] * 0.03 - f.pos.z, l = Math.hypot(x, z), k = l > 2.5 ? 1 : 1 - Math.exp(-14 * dt); f.pos.x += x * k; f.pos.z += z * k;
+    const m = q.net, g = q.g, f = g.f, s = g.s; if (!m || m.life !== q.life) return; if (m.view) { g.view.set(m.view[0], 0, m.view[1]); g.off = m.far; } if (!m.pos || s.ride || !s.f || f.dead) return; const x = m.pos[0] + m.vel[0] * 0.03 - f.pos.x, z = m.pos[1] + m.vel[1] * 0.03 - f.pos.z, l = Math.hypot(x, z), k = l > 2.5 ? 1 : 1 - Math.exp(-14 * dt); if (l > 20 && s.hop > this.match.now - 2.5) return; f.pos.x += x * k; f.pos.z += z * k;
   }
 
   // --- telling ------------------------------------------------------------------------------------------------------------------

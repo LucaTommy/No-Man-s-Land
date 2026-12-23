@@ -116,7 +116,7 @@ export class Land {
       // Gentle slopes are shaded from far apart points, so both kinds of block look the same; edges of holes from close ones.
       const e = this.cut[q] || this.dirt[q] > 8 ? 1 : G, l = Math.max(0, I - e), r = Math.min(NX - 1, I + e), u = Math.max(0, J - e), d = Math.min(NZ - 1, J + e), x = (h[J * NX + l] - h[J * NX + r]) / ((r - l) * C), z = (h[u * NX + I] - h[d * NX + I]) / ((d - u) * C), s = 1 / Math.hypot(x, 1, z);
       N.array[o * 3] = x * s; N.array[o * 3 + 1] = s; N.array[o * 3 + 2] = z * s; D.array[o * 2] = Math.max(this.dirt[q], this.cut[q]) / 255; D.array[o * 2 + 1] = this.soot[q] / 255; if (MAP.slides && this.h0) { const up = y - this.h0[q]; if (up > 0.35) D.array[o * 2 + 1] = -Math.min(1, up); } if (CANYON) { const up = rock(I * C - HX, J * C - HZ); b.g.attributes.rise.array[o] = up; if (up > 6) b.m.castShadow = true; }
-    }
+    } if (MAP.peak && hi - lo > 5) b.m.castShadow = true;
     if (CANYON) b.g.attributes.rise.needsUpdate = true; P.needsUpdate = N.needsUpdate = D.needsUpdate = true; b.g.boundingSphere = new THREE.Sphere(V((bi + 0.5) * BLOCK - HX, (lo + hi) / 2, (bj + 0.5) * BLOCK - HZ), Math.hypot(BLOCK * 0.7072, (hi - lo) / 2) + 0.5); b.m.material = hi < WATER - 2 ? this.deep : this.mat; return b;
   }
   drop(k) { const b = this.blocks.get(k); if (!b) return; this.scene.remove(b.m); b.g.setIndex(null); b.g.dispose(); this.blocks.delete(k); }
@@ -149,8 +149,13 @@ function warGround(mat, splat) {
         c=mix(c,dirt*vec3(.86,.8,.74),steep*.85);
         float mud=smoothstep(.22,.62,sp.a+(n2.r-.5)*.5); c=mix(c,vec3(.165,.12,.08)*(.5+.5*n3.r+.45*n2.b),mud);
 ${MAP.chalk ? `        { float d=length(wPos.xz-vec2(${MAP.chalk[0].toFixed(1)},${MAP.chalk[1].toFixed(1)})), k=smoothstep(${(MAP.chalk[2] + 3).toFixed(1)},${(MAP.chalk[2] - 7).toFixed(1)},d+(n2.r-.5)*14.); vec3 white=mix(vec3(.62,.6,.54),vec3(.46,.44,.385),smoothstep(.35,.7,n2.g))*(.72+.4*n3.r); white*=1.-.3*steep*smoothstep(.4,.6,fract(wPos.y*.55+n2.b*.6)); c=mix(c,white,k); }
+` : ''}${MAP.peak ? `        float peakS=0.; { // A mountain: grey rock where it is steep and high up, thin grass between, and snow on what is flat near the top.
+          float up=wPos.y+(n0.g-.5)*9.+(n2.r-.5)*4., bare=smoothstep(22.,40.,up+(n1.r-.5)*16.), cliff=smoothstep(.9,.74,normalize(vUp).y+(n2.g-.5)*.12), band=wPos.y*.42+n1.g*1.6+n2.b*.5, lay=fract(band), id=floor(band);
+          vec3 stone=mix(vec3(.36,.335,.295),vec3(.56,.525,.465),texture2D(noiseT,vec2(id*.137,gp.y*.004+gp.x*.004)).r)*(.62+.42*n3.r+.38*n2.g); stone*=1.-.42*smoothstep(.12,.0,lay)*cliff; stone*=1.-.35*smoothstep(.62,.75,n2.b)*cliff; vec3 scree=mix(vec3(.27,.26,.235),vec3(.33,.32,.3),n1.b)*(.6+.75*n3.r); scree=mix(scree,vec3(.15,.155,.07)*(.7+.6*n3.g),smoothstep(.5,.64,n1.g+(n3.g-.5)*.3)*(1.-smoothstep(38.,50.,up)));
+          c=mix(c,scree,bare*(1.-cliff)*step(.002,wPos.y-8.)); c=mix(c,stone,cliff*smoothstep(4.,8.,wPos.y));
+          float white=smoothstep(${(MAP.peak.snow - 4).toFixed(1)},${(MAP.peak.snow + 5).toFixed(1)},up)*smoothstep(.72,.9,normalize(vUp).y+(n2.b-.5)*.1)*(.6+.4*smoothstep(.3,.5,n1.r+n2.g*.3)); peakS=white; c=mix(c,mix(vec3(.5,.54,.61),vec3(.63,.655,.7),n2.r)*(.86+.2*n3.g),white); snowy=white; }
 ` : ''}        float rd=smoothstep(.3,.62,sp.r+(n2.g-.5)*.34); vec3 road=mix(vec3(.31,.245,.165),vec3(.23,.175,.115),n1.r)*(.68+.55*n3.r); 
-        float off=abs(wx.b*255.-128.)/16., rut=exp(-pow((off-.86+(n2.r-.5)*.16)/.21,2.))*rd, green=rd*smoothstep(.5,.12,off+(n3.g-.5)*.75+(n2.b-.5)*.3); road*=1.-.42*rut; road=mix(road,vec3(.36,.31,.24)*(.6+.8*n3.b),smoothstep(.66,.74,n3.r)*.5); c=mix(c,road,rd); c=mix(c,mix(lush,dry,.45)*(.6+.75*n3.g),green*.72);
+        float off=abs(wx.b*255.-128.)/16., rut=exp(-pow((off-.86+(n2.r-.5)*.16)/.21,2.))*rd, green=rd*smoothstep(.5,.12,off+(n3.g-.5)*.75+(n2.b-.5)*.3); road*=1.-.42*rut; road=mix(road,vec3(.36,.31,.24)*(.6+.8*n3.b),smoothstep(.66,.74,n3.r)*.5); c=mix(c,road,rd); c=mix(c,mix(lush,dry,.45)*(.6+.75*n3.g),green*.72);${MAP.peak ? ' c=mix(c,vec3(.55,.58,.64)*(.85+.2*n3.g),peakS*rd*(1.-rut)*smoothstep(.3,.62,n1.g*.6+n2.r*.5)*.8);' : ''}
         float pv=smoothstep(.42,.58,sp.g+(n2.b-.5)*.16); if(pv>.01){ vec2 q=gp*2.6; q.x+=.5*mod(floor(q.y),2.); vec2 id=floor(q), f=fract(q)-.5; float st=texture2D(noiseT,(id+.5)/256.*7.).r, gap=smoothstep(.5,.36,max(abs(f.x),abs(f.y))); vec3 stone=mix(vec3(.16,.15,.14),vec3(.33,.3,.265),st)*(.78+.4*n2.r)*(.75+.35*n3.g); stone*=1.-.22*exp(-pow((off-.9)/.28,2.))*step(.01,rd+sp.g); c=mix(c,mix(vec3(.1,.085,.065),stone,gap),pv); }
 ${MAP.city ? `{ float lot=smoothstep(.25,.55,sp.g), walk=smoothstep(.8,.95,sp.g);                       // the city: cracked concrete lots, pavement slabs, asphalt
           vec3 conc=mix(vec3(.35,.345,.335),vec3(.27,.27,.265),n1.r)*(.76+.42*n3.g); conc=mix(conc,dirt*.8,smoothstep(.62,.82,n2.r+(n3.b-.5)*.5)*.4); vec3 cc=mix(g0,conc,lot);
@@ -160,7 +165,7 @@ ${MAP.city ? `{ float lot=smoothstep(.25,.55,sp.g), walk=smoothstep(.8,.95,sp.g)
           cc=mix(cc,vec3(.16,.14,.12)*(.5+.6*n3.r+.4*n2.b),mud*.85); c=cc; rut=0.; }` : ''}
         c=mix(c,dirt*.9,smoothstep(.45,.95,wl.g+(n2.r-.5)*.5)*.7);
 ${MAP.snow ? GROUND : SAND}
-${MAP.slides ? '        c=mix(c,vec3(.6,.65,.73)*(.8+.3*n2.r),smoothstep(.02,.4,-vDug.y));' : ''}
+${MAP.slides ? '        c=mix(c,vec3(' + (MAP.peak ? '.3,.285,.26' : '.6,.65,.73') + ')*(.8+.3*n2.r),smoothstep(.02,.4,-vDug.y));' : ''}
         open=0.; if(vDug.x+vDug.y>.004){                                                                           // dug out or blown open: raw earth and soot
           float rag=(n3.r-.5)*.5+(n2.b-.5)*.35; open=smoothstep(.36,.5,vDug.x+rag*vDug.x); float lip=smoothstep(.16,.4,vDug.x+rag*vDug.x)*(1.-open); vec4 n4=texture2D(noiseT,vec2(gp.x*.89+gp.y*.45,gp.y*.89-gp.x*.45)*1.1)*.5+texture2D(noiseT,vec2(gp.x*.6-gp.y*.8,gp.x*.8+gp.y*.6)*.43)*.5;
           vec3 earth=mix(vec3(.205,.14,.085),vec3(.12,.084,.056),smoothstep(.25,.75,n2.g))*(.55+.5*n3.g+.5*n4.r); earth=mix(earth,vec3(.3,.27,.235)*(.7+.5*n4.g),smoothstep(.64,.72,n4.b)*.6); ${MAP.snow ? 'float fresh=smoothstep(.6,.95,tread); open*=mix(.22+.5*smoothstep(.5,.7,n2.b),1.,fresh);' : MAP.desert ? 'earth=earth*1.55+vec3(.05,.025,.005);' : ''} c=mix(c,earth,open); c*=1.-.35*lip;

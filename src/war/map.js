@@ -26,6 +26,9 @@ const hit = (x, z, x0, z0, x1, z1) => { const dx = x1 - x0, dz = z1 - z0, t = cl
 /** A line through the points with its corners rounded off, one point every few metres. */
 function curve(pts, step = 4) { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x, 0, z)), false, 'centripetal'), n = Math.max(2, Math.round(c.getLength() / step)); return c.getSpacedPoints(n).map((p) => [p.x, p.z]); }
 
+/** A road that says itself how high it lies at some of its points ([x, z, y]): the heights in between, written into `S`. */
+function graded(r, S) { let from = 0; const L = []; for (const [x, z, y] of r.p) { let b = from, bd = 1e9; for (let i = from; i < r.c.length; i++) { const d = Math.hypot(r.c[i][0] - x, r.c[i][1] - z); if (d < bd) { bd = d; b = i; } if (d > bd + 60) break; } from = b; L.push([b, y]); } for (let n = 1; n < L.length; n++) { const [a, p] = L[n - 1], [b, q] = L[n]; for (let i = a; i <= b; i++) { const k = (i - a) / Math.max(1, b - a); if (p !== undefined && q !== undefined) S[i] = lerp(p, q, k); else if (p !== undefined) S[i] = lerp(p, S[i], smooth(k * 1.5)); else if (q !== undefined) S[i] = lerp(S[i], q, smooth(k * 1.5 - 0.5)); } } }
+
 const FOCI = 14;
 
 /** Things that can be blown away, drawn many at a time: one drawing per kind and 64 m square. */
@@ -180,17 +183,24 @@ export class WarMap {
       M[k] = h;
     }
     if (MAP.lake) for (let j = 0; j < MZ; j++) for (let i = 0; i < MX; i++) { const k = j * MX + i; M[k] = MAP.lake.mould(i * STEP - HX, j * STEP - HZ, M[k], noise); }      // the bed of the lake, the dams and the islands
+    if (MAP.peak) for (let j = 0; j < MZ; j++) for (let i = 0; i < MX; i++) { const k = j * MX + i; M[k] = MAP.peak.mould(i * STEP - HX, j * STEP - HZ, M[k], noise); }      // a mountain
     // Roads take the bumps out of the ground and cross the river on bridges.
     const at = (x, z) => { const u = clamp((x + HX) / STEP, 0, MX - 1.01), v = clamp((z + HZ) / STEP, 0, MZ - 1.01), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * MX + i; return (M[k] * (1 - f) + M[k + 1] * f) * (1 - g) + (M[k + MX] * (1 - f) + M[k + MX + 1] * f) * g; };
     this.bridges = []; for (const r of this.roads) {
-      const H = r.c.map(([x, z]) => Math.max(MAP.lake ? 0.05 : 0.35, at(x, z))), S = H.map((_, i) => { let s = 0, n = 0; for (let k = -5; k <= 5; k++) if (H[i + k] !== undefined) { s += H[i + k]; n++; } return s / n; }), best = new Float32Array(MX * MZ).fill(99), to = new Float32Array(MX * MZ);
+      const H = r.c.map(([x, z]) => Math.max(MAP.lake ? 0.05 : 0.35, at(x, z))), S = H.map((_, i) => { let s = 0, n = 0; for (let k = -5; k <= 5; k++) if (H[i + k] !== undefined) { s += H[i + k]; n++; } return s / n; }); if (r.p.some((p) => p.length > 2)) graded(r, S); const best = new Float32Array(MX * MZ).fill(99), to = new Float32Array(MX * MZ);
       near(r.c, r.w + 9, (k, d, t) => { if (d < best[k]) { best[k] = d; const i = t | 0; to[k] = lerp(S[i], S[Math.min(S.length - 1, i + 1)], t - i); } });
       for (let k = 0; k < best.length; k++) if (best[k] < 99 && D[k] > 4) M[k] = lerp(to[k], M[k], smooth((best[k] - r.w) / 8));
       for (let i = 1; i < r.c.length; i++) for (let j = 1; j < this.course.length; j++) { const [ax, az] = r.c[i - 1], [bx, bz] = r.c[i], [cx, cz] = this.course[j - 1], [dx, dz] = this.course[j], q = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx); if (Math.abs(q) < 1e-6) continue; const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / q, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / q; if (t >= 0 && t < 1 && u >= 0 && u < 1) this.bridges.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(-(bz - az), bx - ax), w: r.w + 0.9, l: this.course[j][2] + 5 }); }
     }
     if (MAP.pit) { const { x: a, z: b, r, h, open } = MAP.pit; for (let j = 0; j < MZ; j++) for (let i = 0; i < MX; i++) { const x = i * STEP - HX, z = j * STEP - HZ, d = Math.hypot(x - a, z - b), k = j * MX + i; if (d > r + 34) continue; const off = Math.abs(((Math.atan2(z - b, x - a) - open + 9.42478) % 6.28319) - 3.14159), wall = smooth((off - 0.42) / 0.3); M[k] = Math.min(M[k], lerp(lerp(h, M[k], smooth((d - r) / 34)), lerp(h, M[k], smooth((d - r) / 7)), wall)); } }      // a quarry: a flat floor, steep walls, open to one side
     if (CANYON) { const near_ = new Float32Array(MX * MZ).fill(99); for (const r of this.roads) near(r.c, r.w + 60, (k, d) => { near_[k] = Math.min(near_[k], d - r.w); }); heap(M, near_); }
-    this.land.raise(M); this.land.flat = this.land.h; this.wild = wild;
+    if (MAP.peak) this.sheer(M); this.land.raise(M); this.land.flat = this.land.h; this.wild = wild;
+  }
+  /** A mountain: which squares of the grid are too steep, 1 for anything on wheels or tracks, 2 for people too. Worked out before anything digs into it. */
+  sheer(M) {
+    const { MX, MZ, STEP } = GRID, S = (this.steep = new Uint8Array(MX * MZ)); for (let j = 1; j < MZ - 1; j++) for (let i = 1; i < MX - 1; i++) { const k = j * MX + i, g = Math.hypot(M[k + 1] - M[k - 1], M[k + MX] - M[k - MX]) / (2 * STEP); S[k] = g > 0.92 ? 2 : g > 0.44 ? 1 : 0; }
+    for (const r of this.roads) if (r.foot) for (const [x, z] of r.c) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const i = Math.round((x + HX) / STEP) + a, j = Math.round((z + HZ) / STEP) + b, k = j * MX + i, g = Math.hypot(M[k + 1] - M[k - 1], M[k + MX] - M[k - MX]) / (2 * STEP); if (g > 0.2 && !S[k]) S[k] = 1; }      // paths are for boots
+    const at = (x, z) => S[clamp(Math.round((z + HZ) / STEP), 0, MZ - 1) * MX + clamp(Math.round((x + HX) / STEP), 0, MX - 1)]; this.cliff = (x, z) => at(x, z) === 2; this.moat = (x, z) => at(x, z) > 0;
   }
   /** Distance to the river bank; below 0 is in the water. */
   /** Out at sea, too deep to wade: soldiers and vehicles turn back. */
@@ -236,7 +246,7 @@ export class WarMap {
   /** Can somebody hide in what grows here? 2: standing up, 1: only crouching. Not where a tank went through. */
   veil(x, z) { const c = this.crop(x, z); if (c < 252 || c === CROP.bare) return 0; const k = Math.floor(z + HZ) * HX * 2 + Math.floor(x + HX); return this.grass?.flat[k] ? 0 : c === CROP.wheat ? 1 : 2; }
   /** 0..1: how thick the woods are here. */
-  grove(x, z) { const n = noise(x / 120 + 3, z / 120 + 7, 11) * 0.75 + noise(x / 46, z / 46, 12) * 0.35 + 0.35 * smooth((Math.max(Math.abs(x) - (HX - 120), Math.abs(z) - (HZ - 150)) + 40) / 110); return smooth((n - 0.2) / 0.28); }
+  grove(x, z) { const P = MAP.peak; if (P) { const y = this.land.base(x, z), k = smooth((P.wood + 5 * noise(x / 30, z / 30, 13) - y) / 9); if (!k || this.moat?.(x, z)) return 0; const n = noise(x / 90 + 3, z / 90 + 7, 11) * 0.7 + noise(x / 36, z / 36, 12) * 0.4; return smooth((n + 0.12) / 0.3) * k * (y > 14 ? 0.6 : 1); } const n = noise(x / 120 + 3, z / 120 + 7, 11) * 0.75 + noise(x / 46, z / 46, 12) * 0.35 + 0.35 * smooth((Math.max(Math.abs(x) - (HX - 120), Math.abs(z) - (HZ - 150)) + 40) / 110); return smooth((n - 0.2) / 0.28); }
 
   // --- building --------------------------------------------------------------------------------------------------------
   /** A house or anything else that stays put: merged into one big mesh per 64 m square. */
@@ -305,10 +315,11 @@ export class WarMap {
     dress(this, MAP);
 
     // Woods, single trees, bushes and rocks.
-    const trees = [['Tree_Oak', 0.8, 1.1], ['Tree_Beech', 0.9, 1.3], ['Tree_Birch', 0.8, 1.15], ['Tree_Spruce', 1.2, 1.9], ['Tree_Fir', 1.2, 1.8], ['Tree_Poplar', 0.9, 1.4]], keep = [...PLACES, ...BASES];
+    const trees = [['Tree_Oak', 0.8, 1.1], ['Tree_Beech', 0.9, 1.3], ['Tree_Birch', 0.8, 1.15], ['Tree_Spruce', 1.2, 1.9], ['Tree_Fir', 1.2, 1.8], ['Tree_Poplar', 0.9, 1.4]], keep = [...PLACES, ...BASES], L0 = this.land;
     for (let gz = -HZ + 4; gz < HZ; gz += 6.4) for (let gx = -HX + 4; gx < HX; gx += 6.4) {
       const x = gx + r(-2.6, 2.6), z = gz + r(-2.6, 2.6), g = this.grove(x, z), i = clamp(Math.floor(z + HZ), 0, HZ * 2 - 1) * HX * 2 + clamp(Math.floor(x + HX), 0, HX * 2 - 1), on = R(), big = R(), pickT = R(); if (Math.abs(x) > HX - 3 || Math.abs(z) > HZ - 3 || this.splat[i * 4 + 2] || this.splat[i * 4 + 1] > 90 || this.splat[i * 4 + 3] > 120 || this.roadD[i] < 1.6 || this.wetness(x, z) < 2.4 || this.near(x, z) < 4) continue; const place = keep.some((p) => Math.hypot(p.x - x, p.z - z) < Math.min(p.r * 0.55, 24));
-      if (!place && on < g * 0.8 + 0.03 && this.free(x, z, 1.5)) { const w = this.wetness(x, z) < 16, T = w ? trees[pickT < 0.6 ? 5 : 2] : trees[clamp(Math.floor((noise(x / 90, z / 90, 21) * 0.5 + 0.5) * 5 + pickT * 1.6 - 0.8), 0, 4)], c = r(0.78, 1.12); A(T[0], x, z, r(0, 6.28), { s: lerp(T[1], T[2], big), solid: [0.55, 4, 0.55], tree: true, tag: 'tree', hp: 0.95, tint: [c * r(1.9, 2.6), c * 1.25, c * 0.72] }); }
+      const alp = MAP.peak && L0.base(x, z) > 13; if (alp && this.moat(x, z)) continue; if (alp && L0.base(x, z) > MAP.peak.wood) { if (on < 0.055 && !place && this.free(x, z, 1.8)) A(pickT < 0.6 ? 'Rock_Large' : 'Rock_Sharp', x, z, r(0, 6.28), { s: r(0.5, 1.15), solid: true, hp: 4, tint: [0.62, 0.62, 0.62] }); continue; }      // above the trees: boulders
+      if (!place && on < g * 0.8 + (alp ? 0 : 0.03) && this.free(x, z, 1.5)) { const w = this.wetness(x, z) < 16, T = alp ? trees[pickT < 0.7 ? 3 : 4] : w ? trees[pickT < 0.6 ? 5 : 2] : trees[clamp(Math.floor((noise(x / 90, z / 90, 21) * 0.5 + 0.5) * 5 + pickT * 1.6 - 0.8), 0, 4)], c = r(0.78, 1.12); A(T[0], x, z, r(0, 6.28), { s: lerp(T[1], T[2], big), solid: [0.55, 4, 0.55], tree: true, tag: 'tree', hp: 0.95, tint: [c * r(1.9, 2.6), c * 1.25, c * 0.72] }); }
       else if (on > 0.9 - g * 0.2 && this.free(x, z, 1)) { const n = pickT < 0.6 ? 'Bush_Medium' : pickT < 0.84 ? 'Bush_Big' : pickT < 0.93 ? 'Rock_Large' : 'Rock_Sharp', rock = n[0] === 'R'; if (rock && place) continue; A(n, x, z, r(0, 6.28), { s: rock ? r(0.45, 0.9) : r(0.7, 1.15), solid: rock ? true : null, hp: rock ? 4 : 0.4, tint: rock ? [0.5, 0.48, 0.45] : [1.9, 0.98, 0.6] }); }
     }
   }
@@ -319,6 +330,7 @@ export class WarMap {
   cover() {
     const L = this.land, n = V(); this.pace = (x, z) => {
       const under = MAP.lake ? WATER - L.at(x, z) : 0; if (MAP.lake) { if (this.deep(x, z)) return 0; if (under > 1.15) return 62; if (under > 0.15) return 12 + Math.round(under * 14); }      // in a lake people swim, but only when they must
+      if (this.cliff?.(x, z)) return 0;                      // rock too steep to climb
       const w = this.wetness(x, z), slope = L.normal(x, z, n).y, road = this.road(x, z), h = L.at(x, z) - L.base(x, z), deep = L.at(x, z) < WATER - 0.1; if (L.at(x, z) < -1.75) return 0; if (w < -1 && deep) return L.at(x, z) > -1.02 ? 15 : 46; return clamp(Math.round((road < 0.2 ? 7 : 10) + (1 - slope) * 26 + (h < -0.6 ? 3 : 0)), 5, 60);
     }; this.field.bake(this.pace);
     this.field.findCover(); for (const t of this.dug) if (t.i % 2 === 0) this.field.nook({ x: t.x, z: t.z, nx: 0, nz: 0, any: true, low: true, trench: true }); for (const h of this.holes) if (h.r > 1.5) this.field.nook({ x: h.x, z: h.z, nx: 0, nz: 0, any: true, low: true });

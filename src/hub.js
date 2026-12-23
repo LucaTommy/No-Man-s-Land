@@ -14,6 +14,7 @@ export const MAPS = [
   { id: 'one-day', era: 'old', op: true, name: 'One Day', url: 'war.html?map=one-day', text: 'An operation in a hill town with the river all round it. One side attacks from dawn to dusk, the other holds on' },
   { id: 'port-meridian', era: 'modern', name: 'Port Meridian', url: 'war.html?era=modern', text: 'A harbour city. Jets, helicopters and tanks' },
   { id: 'amber-coast', era: 'modern', name: 'Amber Coast', url: 'war.html?map=amber-coast', text: 'Desert, burning oil wells and the sea. Missile ships, bombers and tanks' },
+  { id: 'hollow-mountain', era: 'old', op: true, name: 'The Hollow Mountain', url: 'war.html?map=hollow-mountain', text: 'An operation up a mountain with tunnels inside. Go in at a gate down in the valley and come out in the snow' },
   { id: 'drowned-town', era: 'modern', op: true, name: 'The Drowned Town', url: 'war.html?map=drowned-town', text: 'An operation on a lake with a town in it. Who turns the wheels on the dam decides how high the water stands' },
   { id: 'dustline', era: 'modern', name: 'Dustline', url: 'war.html?map=dustline', text: 'An airbase on the dry steppe, far from any sea. Tanks, tank hunters and helicopters' },
 ];
@@ -48,6 +49,7 @@ export const V = [
   ['sovereign', 'Sovereign', 'modern', 'B', 5200, 0, 2, '127 mm gun, guided missiles', 'Flagship'], ['corvette', 'Corvette', 'modern', 'B', 2700, 0, 3, '76 mm gun, twin 30 mm', 'Fast missile ship'], ['typhoon', 'Typhoon', 'modern', 'B', 2900, 0, 1, '', 'Doomsday submarine'],
 ];
 export const NEWS = [
+  ['23 Dec', 'The Hollow Mountain', 'The third operation, 1944. A village in the valley, a fortress in the snow, and a mountain full of tunnels between them. A gun behind steel doors shells the road: hit it while the doors are open and tanks can drive up. Blow up the flak and paratroopers jump over the mountain. Take two gates and you walk through the rock. Whoever stands higher sees further, and loose rock comes down when something explodes on it.'],
   ['23 Dec', 'The Drowned Town', 'The second operation, and it is today. The defenders opened the dam and drowned a whole town. Shut the two sluices and the lake runs off: streets come up and tanks can follow. If they open one again, the flood comes back. Bring a barge full of explosives to the harbour gate, take the three watchtowers for the artillery. Two of the three open the way to the church.'],
   ['22 Dec', 'One Day has its own map', 'A town on a hill, a river round it on three sides, a castle and a white quarry. At dawn mist lies in the valley: nobody sees far down there, not even the enemy. Cross the river before it lifts. Tanks need the bridge, but on foot you can wade across at two shallow places.'],
   ['22 Dec', 'Operations: One Day', 'A new way to fight. The attackers have one day. Build the bridge, blow up two guns, silence the radio: do two of the three and the town square opens. Take it and hold it until night falls. The defenders put up cover at dawn and repair what breaks. Whoever has the guns can aim them. You find it in the War room, on the second page of the book.'],

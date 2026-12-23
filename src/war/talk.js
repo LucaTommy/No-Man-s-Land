@@ -50,6 +50,7 @@ const TALKS = {
   behind: [[[0, 'We are losing this, are we not?'], [1, 'Ask me again in ten minutes.']], [[0, 'How much longer can we hold?'], [1, 'As long as we have to.']]],
 };
 const PLACE = {
+  'hollow-mountain': [[[0, 'Who digs a tunnel through a whole mountain?'], [1, 'Somebody who hates stairs.']], [[0, 'You can see the whole valley from here.'], [1, 'And the whole valley can see you.']], [[0, 'Did you hear that? Inside the rock.'], [1, 'That is the gun. It is loading.']]],
   'drowned-town': [[[0, 'I just swam past somebody\'s bedroom.'], [1, 'Next time, knock.']], [[0, 'Is there water in your boots?'], [1, 'There is a lake in my boots.']], [[0, 'Imagine the bells ringing under there.'], [1, 'I would rather not.']]],
   fjord: [[[0, 'I cannot feel my fingers.'], [1, 'Then you will not feel it when you miss.']], [[0, 'Does it ever stop snowing here?'], [1, 'In summer. For an afternoon.']]],
   dustline: [[[0, 'There is sand in my rifle.'], [1, 'There is sand in my teeth.']], [[0, 'I would give a month of pay for some shade.'], [1, 'You will have shade when the gunship comes.']]],

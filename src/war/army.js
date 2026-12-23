@@ -77,7 +77,7 @@ export class Match {
   /** Solid ground near a starting place, out of sight of the enemy if possible. */
   landing(at, s) {
     if (at.kind === 'exact' || at.kind === 'ride' || at.kind === 'drop') return at;
-    const foes = this.armies[1 - s.team].filter((e) => e.alive), r = at.kind === 'wagon' ? [2, 9] : at.kind === 'rear' ? [38, 48] : at.kind === 'mate' ? [2, 6] : at.kind === 'flag' ? [9, 26] : [6, 26], flow = at.g.flow || this.flags[0].flow; let best = null, bs = -1e9;
+    const foes = this.armies[1 - s.team].filter((e) => e.alive), r = at.kind === 'wagon' || at.kind === 'gate' ? [2, 9] : at.kind === 'rear' ? [38, 48] : at.kind === 'mate' ? [2, 6] : at.kind === 'flag' ? [9, 26] : [6, 26], flow = at.g.flow || this.flags[0].flow; let best = null, bs = -1e9;
     for (let i = 0; i < 16; i++) { const a = rand(6.28), d = rand(...r), q = this.field.open(at.x + Math.cos(a) * d, at.z + Math.sin(a) * d, 3); if (!q || this.field.far(flow, q.x, q.z) > 400) continue; let sc = rand(); for (const e of foes) { const l = Math.hypot(e.pos.x - q.x, e.pos.z - q.z); if (l < 40) sc -= (40 - l) / 6; } if (sc > bs) { bs = sc; best = q; } } return best || this.field.open(at.x, at.z, 20) || at;
   }
   spawn(s, at) { const q = this.landing(at, s), g = this.flags.find((f) => f.owner !== s.team) || this.flags[2]; s.pos.set(q.x, this.map.land.at(q.x, q.z), q.z); s.yaw = Math.atan2(-(g.x - q.x), -(g.z - q.z)); s.vel.set(0, 0, 0); s.hp = 100; s.state = 'alive'; s.frags = CLASSES[s.cls].frags; s.smokes = CLASSES[s.cls].smokes; s.helper = s.foe = null; s.fired = s.hot = -9; s.born = this.now; s.giving = 0; s.revived = false; s.job = null; s.rockets = s.cls === 'assault' ? 2 : Math.random() < (MODERN ? { support: 0.6, scout: 0.35, medic: 0.15 }[s.cls] : 0.2) ? 1 : 0; for (const v of [...(this.fleet?.list || []), ...(this.fleet?.chutes || [])]) v.drop(s); this.on.spawn?.(s); if (at.kind === 'ride' ? !at.g.board(s) : at.kind === 'drop' && !this.rules?.jump(s, at.g)) { const B = this.bases[s.team], o = this.landing({ kind: 'base', g: B, x: B.x, z: B.z }, s); s.pos.set(o.x, this.map.land.at(o.x, o.z), o.z); } if (s.human && !s.ride?.K.air) this.follow(s); }
@@ -129,7 +129,7 @@ export class Match {
   /** A bot comes back: next to a squad mate, at the flag closest to the fight, or at headquarters. */
   back(s) {
     const L = s.squad.leader; if (L?.alive && !s.squad.order && !L.ride) { s.cls = this.pickClass(s); s.roll(); this.spawn(s, { kind: 'rear', g: this.flags[0], x: L.pos.x, z: L.pos.z }); return; }
-    const g = s.squad.goal || this.flags[2], list = this.spawns(s).filter((p) => p.ok && p.kind !== 'drop' && !(p.kind === 'flag' && g.flow && this.field.far(g.flow, p.x, p.z) > 5000) && !(p.kind === 'ride' && !p.g.people.length) && this.away(p) > (p.kind === 'mate' ? 46 : 8)); if (!list.length) { s.t = 2; return; }
+    const U = this.rules, g = s.squad.goal || this.flags[2], list = this.spawns(s).filter((p) => p.ok && (p.kind !== 'drop' || (U && U.op)) && !(p.kind === 'flag' && g.flow && this.field.far(g.flow, p.x, p.z) > 5000) && !(p.kind === 'ride' && !p.g.people.length) && this.away(p) > (p.kind === 'mate' ? 46 : 8)); if (!list.length) { s.t = 2; return; }
     const at = list.map((p) => ({ p, d: Math.hypot(p.x - g.x, p.z - g.z) * (p.kind === 'mate' ? 0.8 : 1) + rand(60) })).sort((a, b) => a.d - b.d)[0].p; s.cls = this.pickClass(s); s.roll(); this.spawn(s, at);
   }
   /** Squads stay mixed: whoever comes back fills the gap. */
@@ -148,7 +148,7 @@ export class Match {
 
   /** A person is only attacked from places they could see: on their screen, or right next to them. */
   /** How far you see from p to q, at most R: mist lies in the valley of some maps. */
-  dim(p, q, R) { const k = this.mist; if (!k) return R; const S = MAP.mist, y = Math.min(p.y, q.y), w = k * Math.min(1, Math.max(0, (S.top - y) / 4)); return Math.min(R, S.sight + (1 - w) * R); }
+  dim(p, q, R) { if (MAP.peak) return R * clamp(1 + (p.y - q.y) / 80, 0.74, 1); const k = this.mist; if (!k) return R; const S = MAP.mist, y = Math.min(p.y, q.y), w = k * Math.min(1, Math.max(0, (S.top - y) / 4)); return Math.min(R, S.sight + (1 - w) * R); }
   fair(p, e) { return this.on.sees?.(e, p) ?? true; }
 
   // --- soldiers nobody is looking at ------------------------------------------------------------------------------------------

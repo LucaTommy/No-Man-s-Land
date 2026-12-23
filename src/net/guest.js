@@ -164,7 +164,7 @@ export class Visitor {
     const b = S.me, s = this.me, war = this.war, f = war.f, h = war.hands; if (!s || !this.alive || b.life !== (this.life & 255) || (s.gone ?? -9) >= S.t) return; s.hp = b.hp; s.t = b.t; s.revived = b.revived; s.helper = b.helper < 255 ? this.W.men[b.helper] : null;
     if (b.state !== 'alive' && s.ride) { const v = s.ride; s.state = b.state; s.ride = null; this.mount(s, v, false); }
     if (b.state === 'alive' && f.dead && s.f) { s.state = 'alive'; s.pos.set(...b.pos); this.risen(s, null, true); } else if (b.state !== 'alive') { if (s.state === 'alive' && s.f && !f.dead) f.die(V(0, 0, 1), f.chest.clone(), 10, null); s.state = b.state; if (b.state === 'dead') this.alive = false; }
-    if (f.dead) return; f.hp = Math.max(1, b.hp); if (!s.ride) { s.pos.copy(f.pos); s.yaw = f.yaw; s.vel.copy(f.vel); } if (!f.throwing && !h.holding) { h.bag.frag = b.frag; h.bag.smoke = b.smoke; } if (Math.abs(h.gear - b.gear) > 1.5) h.gear = b.gear;
+    if (f.dead) return; f.hp = Math.max(1, b.hp); if (!s.ride) { this.match.rules?.op?.hop?.(f, b.pos); s.pos.copy(f.pos); s.yaw = f.yaw; s.vel.copy(f.vel); } if (!f.throwing && !h.holding) { h.bag.frag = b.frag; h.bag.smoke = b.smoke; } if (Math.abs(h.gear - b.gear) > 1.5) h.gear = b.gear;
     if (!b.busy && !f.reloading && !s.ride) b.guns.forEach(([ammo, spare], i) => { const g = f.guns[i]; if (!g) return; if (i !== f.idx || (g.sinceShot ?? 9) > 0.8) { if (g.ammo !== ammo) { g.ammo = ammo; if (ammo > 0) g.loaded = true; } } g.reserve = spare === 65535 ? Infinity : spare; });
   }
   gauges(m) {
