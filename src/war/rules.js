@@ -8,6 +8,7 @@ import { Stage, act, brief, goal } from './goals.js';
 import { Operation } from './operation.js';
 import { Drowned } from './drowned.js';
 import { Hollow } from './hollow.js';
+import { Island } from './island.js';
 
 // What makes a round on one map different from a round on another: which places can be taken right now, who gets points for what, what the
 // bots want, and one big event. MAP.rule names it: front (Old Town), sabotage (Amber Coast), zones (Port Meridian), landing (Cape Anvil).
@@ -26,7 +27,7 @@ const OPEN = {
 };
 
 export class Rules {
-  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky, scene, ground }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } this.stage = new Stage(scene, this, ground); if (this.kind === 'operation') this.op = new (MAP.lake ? Drowned : MAP.peak ? Hollow : Operation)(this, scene); }
+  constructor({ match, fleet, world, map, fx, audio, mood, people, guest, sky, scene, ground }) { Object.assign(this, { match, fleet, world, map, fx, audio, mood, people, guest, sky }); this.kind = MAP.rule || 'plain'; this.by = Object.fromEntries(match.flags.map((f) => [f.id, f])); this.beat = 0; this.fire = []; this.last = null; this.rest = new Map(); this.jobs = new Map(); this.hurtB = new Map(); this.S = this.fresh(); this.skyIs = null; const L = SKY && MOODS[SKY[1]]; if (L) { MOODS[SKY[0]] = { ...L, ...SKY[2], bed: SKY[1], fog: [L.fog[0], L.fog[1] * SKY[3], L.fog[2], L.fog[3]] }; mood.envs[SKY[0]] = mood.envs[SKY[1]]; } this.stage = new Stage(scene, this, ground); if (this.kind === 'operation') this.op = new (MAP.carrier ? Island : MAP.lake ? Drowned : MAP.peak ? Hollow : Operation)(this, scene); }
   fresh() { return { k: this.kind, order: [], open: [], dead: {}, plant: {}, fuse: {}, defuse: {}, next: null, zoneT: 0, att: 0, half: 1, stage: 0, tickets: 0, got: [0, 0], start: null, startT: 0, sky: null, skyT: 0, late: false, shore: null, bridges: {}, jobs: {}, murk: 1 }; }
   tell(t, a, b, s = 3.5) { for (const p of this.people()) if (t === null || p.s?.team === t) p.hud.banner(a, b, s); }
 

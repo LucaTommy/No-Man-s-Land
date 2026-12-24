@@ -9,6 +9,7 @@ import { capped } from './winter.js';
 import { hulks } from './desert.js';
 import DECK from './ship_deck.json';
 import { coat, shape } from './pieces.js';
+import { carrierFloors } from './carrier.js';
 
 // What floats: the anchored battleship (flag F of Cape Anvil, a deck to fight on), the piers, and how every boat looks: the WW2 naval
 // pack by winyunq (CC BY 4.0, see public/models/ships/ATTRIBUTION.txt), repainted in our two armies' greys, with turrets that follow
@@ -60,7 +61,7 @@ export function decks(map) {
     }
     map.shipWalls = n;
   }
-  if (MAP.hulks) list.push(...hulks(map));
+  if (MAP.hulks) list.push(...hulks(map)); if (MAP.carrier) list.push(...carrierFloors(map));
   for (const P of MAP.piers || []) { const yaw = P.yaw || 0; list.push({ x: P.x, z: P.z, hw: P.len / 2, hd: P.w / 2, c: Math.cos(yaw), s: Math.sin(yaw), y0: P.y0 ?? 0.45, y1: P.y1 ?? P.y0 ?? 0.45 }); }
   return list;
 }

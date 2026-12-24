@@ -5,6 +5,7 @@ import { grassLook } from '../look.js';
 import { HX, HZ, WATER, hash, noise, seeded } from './land.js';
 import { MAP as FIELD } from './maps/index.js';
 import { oasis } from './desert.js';
+import { bare as ship } from './carrier.js';
 
 // What makes the land look lived in: crops in rows, hedges, orchards, avenues with telegraph wires, ruins, wrecks, boats.
 // Nothing here changes where the roads, flags and trenches are.
@@ -18,7 +19,7 @@ export function dress(map, MAP) {
   const { places: PLACES, bases: BASES, waste: WASTE } = MAP;
   const R = seeded(MAP.seeds.country), r = (a, b) => a + R() * (b - a), of = (a) => a[Math.floor(R() * a.length)], P = map.props, A = (...a) => P.add(...a);
   const inside = (x, z, m = 8) => Math.abs(x) < HX - m && Math.abs(z) < HZ - m, waste = (x, z, k = 1) => WASTE.some(([a, b, c, d]) => ((x - a) / c) ** 2 + ((z - b) / d) ** 2 < k), place = (x, z, k = 0.8) => [...PLACES, ...BASES].some((p) => Math.hypot(p.x - x, p.z - z) < p.r * k);
-  const ok = (x, z, road = 1.2, gap = 0.6, crop = false) => inside(x, z) && map.road(x, z) > road && map.wetness(x, z) > 3 && map.near(x, z) > 3 && (crop || !map.crop(x, z)) && map.free(x, z, gap); const lie = (x, z) => noise(x / 300, z / 300, 8) * 1.6;
+  const ok = (x, z, road = 1.2, gap = 0.6, crop = false) => inside(x, z) && !(MAP.carrier && ship(x, z)) && map.road(x, z) > road && map.wetness(x, z) > 3 && map.near(x, z) > 3 && (crop || !map.crop(x, z)) && map.free(x, z, gap); const lie = (x, z) => noise(x / 300, z / 300, 8) * 1.6;
   map.hedges = []; map.poles = []; map.ruins = [];
 
   // Avenues of poplars, and telegraph poles along the bigger roads.
@@ -142,7 +143,7 @@ export class Green {
       }
     }
     for (let k = 0; k < 84; k++) {
-      const h1 = hash(I * 3.1 + k, J * 1.7, 1), h2 = hash(I * 2.3 + k, J * 4.9, 2), h3 = hash(I + k * 1.3, J, 3), h4 = hash(I * 1.9, J + k * 2.1, 4), x = (I + h1) * size, z = (J + h2) * size, g = at(x, z); if (!g || g.crop || g.raw > 60 || g.pave > 60 || g.road > 90 || g.y < WATER - 0.5) continue; if (FIELD.peak && g.y > 9 && (M.moat(x, z) || h2 * 14 > FIELD.peak.snow - 4 - g.y)) continue; const wet = M.wetness(x, z), thick = (noise(x / 15, z / 15, 31) * 0.5 + 0.5 - g.mud / 330) * (FIELD.snow ? 0.34 : 1), lush = noise(x / 60, z / 60, 32) * 0.5 + 0.5;
+      const h1 = hash(I * 3.1 + k, J * 1.7, 1), h2 = hash(I * 2.3 + k, J * 4.9, 2), h3 = hash(I + k * 1.3, J, 3), h4 = hash(I * 1.9, J + k * 2.1, 4), x = (I + h1) * size, z = (J + h2) * size, g = at(x, z); if (!g || g.crop || g.raw > 60 || g.pave > 60 || g.road > 90 || g.y < WATER - 0.5 || (FIELD.carrier && ship(x, z))) continue; if (FIELD.peak && g.y > 9 && (M.moat(x, z) || h2 * 14 > FIELD.peak.snow - 4 - g.y)) continue; const wet = M.wetness(x, z), thick = (noise(x / 15, z / 15, 31) * 0.5 + 0.5 - g.mud / 330) * (FIELD.snow ? 0.34 : 1), lush = noise(x / 60, z / 60, 32) * 0.5 + 0.5;
       if (FIELD.desert) {                                      // a lawn round the water, elsewhere a dry tuft here and there
         const o2 = oasis(x, z); if (wet < 3.2) { if (o2 > 0.6 && g.y < WATER + 0.6 && h3 < 0.8) { c.setHSL(0.2 + 0.04 * h4, 0.42, 0.17 + 0.08 * h3); put(5, x, g.y - 0.1, z, 0.8 + h4 * 0.5, 0.8 + h3 * 0.5, h1 * 40); } continue; }
         if (o2 > 0.15) { if (h3 > o2 * 1.1 || !bare(x, z)) continue; c.setHSL(0.19 + 0.05 * h1, 0.45, 0.15 + 0.08 * h4); put(h4 > 0.9 ? 2 : h4 > 0.4 ? 1 : 0, x, g.y - 0.02, z, 0.8 + 0.4 * h2, 0.8 + h4 * 0.4, h3 * 40); continue; }

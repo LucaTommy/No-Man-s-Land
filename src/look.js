@@ -144,7 +144,7 @@ export const Air = {
       vec4 t=texture2D(tDiffuse,u0); vec3 c=vec3(f(t.r),f(t.g),f(t.b)); float rim=0.; vec4 sm=vec4(0.); if(smoky>.5){ sm=texture2D(smokeT,u0); sm=vec4(f(sm.r),f(sm.g),f(sm.b),clamp(f(sm.a),0.,1.)); }      // smoke and fire, drawn at half the size
       if(press>.01){ vec2 e=(u-.5)*vec2(1.15,1.); rim=smoothstep(.2,.62,length(e))*press; vec2 s=(u-.5)*rim*.018; for(int i=1;i<6;i++){ vec3 b=texture2D(tDiffuse,u-s*float(i)).rgb; c+=vec3(f(b.r),f(b.g),f(b.b)); } c/=6.; } c=c*(1.-sm.a)+sm.rgb;          // rounds close by: the edges smear and darken
       float dz=texture2D(tDepth,u).r; vec4 w=inv*vec4(vec3(u,dz)*2.-1.,1.); vec3 P=w.xyz/w.w, D=P-cam; float L=length(D); D/=L;
-      float sky=step(.999999,dz)*home.z; c*=1.-(1.-sky)*cloud*smoothstep(.42,.62,texture2D(noiseT,P.xz*.0095-wind*time*.006).r);
+      float sky=step(.999999,dz)*home.z; c*=1.-(1.-sky)*(1.-smoothstep(600.,1000.,L))*cloud*smoothstep(.42,.62,texture2D(noiseT,P.xz*.0095-wind*time*.006).r);
       float hid=0., given=0.; if(eye.w>.01){ hid=(1.-seen(P))*eye.w; hid*=1.-blaze.w*smoothstep(blaze.z,blaze.z*.45,length(P.xz-blaze.xy)); for(int i=0;i<4;i++) given=max(given,lit[i].w*smoothstep(.75,.35,length(P.xz-lit[i].xy))*smoothstep(.02,.2,P.y)); if(given>0.){ c=mix(c,c*vec3(1.9,.95,.8)+vec3(.10,.012,.006),given*hid); hid*=1.-given; } if(hid>0.){ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,mix(vec3(g),c,.35)*vec3(.43,.46,.52),hid); } }
       vec2 q=P.xz+D.xz/max(-D.y,.2)*-.8;                                              // look the fog up a little above the ground, so it floats
       float n=texture2D(noiseT,q*.017-wind*time*.011).r*.65+texture2D(noiseT,q*.049-wind*time*.026+.3).g*.35;

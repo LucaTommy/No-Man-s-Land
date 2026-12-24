@@ -67,6 +67,7 @@ export class Crew {
     if (m.mortar && K.tank && !this.mend && this.pound(d, dt, foe ? l : 999)) go = false;
     if (go && off < (K.tank ? 15 : 8)) { go = false; this.there += dt; if (K.tank && foe) I.face = foe.pos; if (!K.tank) this.arrive(d); } else if (go && K.tank && foe && l < 45) push = 0.55;
     if (this.back > 0) { this.back -= dt; I.fwd = false; const a = m.yaw + this.turn; I.mx = Math.sin(a); I.mz = Math.cos(a); }
+    else if (go && m.map.waits?.(p, this.to)) go = false;      // a lift that is not here yet, or one we are riding
     else if (go && F.track(G.wide[this.kind], F.wide[this.kind], p, this.to, 10)) {
       let dx = this.to.x - p.x, dz = this.to.z - p.z; const r = Math.hypot(dx, dz) || 1; dx /= r; dz /= r; const fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
       for (const o of m.fleet.list) { if (o === m || o.state === 'gone' || o.K.air) continue; const x = o.pos.x - p.x, z = o.pos.z - p.z, ahead = x * fx + z * fz, side = x * -fz + z * fx; if (ahead > 0 && ahead < K.long + o.K.long + 4 && Math.abs(side) < K.wide + o.K.wide + 0.8) { const a = side >= 0 ? 0.8 : -0.8, c = Math.cos(a), s = Math.sin(a), q = dx; dx = q * c + dz * s; dz = -q * s + dz * c; push = Math.min(push, 0.6); break; } }

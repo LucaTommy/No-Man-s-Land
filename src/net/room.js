@@ -8,7 +8,7 @@ const DOOR = import.meta.env?.VITE_DOOR || 'wss://no-mans-land-door.tommi-ink.wo
 export const online = !!DOOR && !!globalThis.RTCPeerConnection;
 const draw = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((v) => LETTERS[v % LETTERS.length]).join('');
 /** Eight letters. The last one also says on which battlefield it began, so that whoever types it goes to the right place at once. */
-const PLACES = ['old-town', 'cape-anvil', 'fjord', 'port-meridian', 'amber-coast', 'dustline', 'one-day', 'drowned-town', 'hollow-mountain'];
+const PLACES = ['old-town', 'cape-anvil', 'fjord', 'port-meridian', 'amber-coast', 'dustline', 'one-day', 'drowned-town', 'hollow-mountain', 'iron-island'];
 export const code = (id) => { const i = PLACES.indexOf(id); return i < 0 ? draw(8) : draw(7) + LETTERS[i * 4 + Math.floor(Math.random() * 4)]; };
 export const place = (c) => PLACES[Math.floor(LETTERS.indexOf(c[7]) / 4)] || PLACES[0];
 /** How people read it, and what they type or paste: the code or the whole link. */

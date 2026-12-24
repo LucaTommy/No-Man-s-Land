@@ -3,6 +3,7 @@ import { PITCH } from '../player.js';
 import { HX, HZ, WATER, hash, noise } from './land.js';
 import { MAP } from './maps/index.js';
 import { rock } from './canyon.js';
+import { plan } from './carrier.js';
 
 // The battle map as a staff officer would have it: one sheet of paper, inked from the real ground. Hills, woods, fields, roads, every
 // house and every trench stand where they really are. It lies the way you look at the world, so up on the paper is up on the screen.
@@ -61,6 +62,7 @@ export function atlas(map, s = 2, flat = false) {
   // Roads: dark edges first, so crossings stay open.
   x.lineJoin = x.lineCap = 'round'; const roads = [...map.roads].sort((a, b) => a.w - b.w); for (const r of roads) { path(x, r.c); x.strokeStyle = '#6b543c'; x.lineWidth = r.w * 2 + 2.6; x.stroke(); } for (const r of roads) { path(x, r.c); x.strokeStyle = MAP.city && r.paved ? '#e9e6db' : MAP.snow ? '#c9bda8' : r.w > 2.3 || r.paved ? '#f6ecd0' : '#e6d5ac'; x.lineWidth = r.w * 2 + 0.4; x.stroke(); }
   for (const b of map.bridges) { x.save(); x.transform(Math.cos(b.yaw), -Math.sin(b.yaw), Math.sin(b.yaw), Math.cos(b.yaw), b.x, b.z); x.strokeStyle = INK; x.lineWidth = 1.7; for (const e of [-1, 1]) { x.beginPath(); x.moveTo(-b.l - 3.5, e * (b.w + 2.6)); x.lineTo(-b.l, e * (b.w + 0.9)); x.lineTo(b.l, e * (b.w + 0.9)); x.lineTo(b.l + 3.5, e * (b.w + 2.6)); x.stroke(); } x.restore(); }
+  if (MAP.carrier) { const K = plan(); for (const { a, b, w } of K.ways) { path(x, [a, b]); x.strokeStyle = INK; x.lineWidth = w + 1.6; x.lineCap = 'butt'; x.stroke(); x.strokeStyle = '#e6d5ac'; x.lineWidth = w - 0.6; x.stroke(); } path(x, K.hull); x.closePath(); x.fillStyle = '#7f8a8b'; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.8; x.stroke(); x.fillStyle = '#4a5356'; for (const r of K.tower) x.fillRect(...r); x.fillStyle = 'rgba(230,186,92,.4)'; x.strokeStyle = '#e6ba5c'; x.lineWidth = 1.4; for (const r of K.lifts) { x.fillRect(...r); x.strokeRect(...r); } x.setLineDash([5, 5]); x.strokeStyle = 'rgba(240,236,220,.75)'; x.lineWidth = 0.9; path(x, [[-22, 140], [-16, -40]]); x.stroke(); path(x, [[-5, -84], [-5, -172]]); x.stroke(); path(x, [[3.4, -84], [3.4, -172]]); x.stroke(); x.setLineDash([]); }
   x.restore();
 
   const foot = (b, g = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const p = u * (b.hw + g), q = v * (b.hd + g); return c.at({ x: b.x + p * b.c + q * b.s, z: b.z - p * b.s + q * b.c }); });
