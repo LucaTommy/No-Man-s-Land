@@ -112,7 +112,7 @@ Your verdict: it is a straight line lifted up, and you expected mountains. That 
 - **The roads** were found by a search that never climbs more than 17 in 100, so tanks can drive all the way up once the gun is gone.
 - **Bot games:** the attackers win 9 of 18 whole days.
 
-### 4. Iron Island (your yes on 24 December: make sure it is big enough, if not, several ships)
+### 4. Iron Island (built on 24 December)
 
 Today. After a storm an aircraft carrier has run aground in front of a small harbour town. It will never sail again, but everything on it still works, and both sides want it.
 
@@ -120,22 +120,20 @@ Today. After a storm an aircraft carrier has run aground in front of a small har
 
 **The one new thing: the ship is a machine you can use.** On the other maps you break things so that they stop. Here you take them and they work for you.
 
-| Job | While the defenders have it | When the attackers have it |
+| Job | What you do | What you get |
 |---|---|---|
-| **The Lifts** | Bring the defenders and their vehicles up onto the deck, right into the fight | Your tanks and your squad ride up instead |
-| **The Catapults** | Throw their jets into the air every few minutes | They throw yours, with you in the cockpit |
-| **The Tower's guns** | Shoot down helicopters and missiles that come near | Helicopters can land soldiers on the deck |
+| **The Lifts** | Hold E at the switch on the quay | Two lifts carry people and tanks up to the deck and down again, 32 seconds for a round |
+| **The Catapults** | Raise your flag at both | Hold E at one and it shoots you off the bow in a jet |
+| **The Deck Guns** | Blow up both | The sky is open: your side can jump onto the deck |
 
-- **Two of the three open the bridge** in the tower. Take it and hold it until night.
-- **The deck is wide open, so cover is alive.** Parked jets are cover until they burn. A lift that goes down leaves a hole, and one that comes up brings new cover with it.
-- **Everything on the catapult flies.** A jet, but also a car, a burning wreck or a barrel, over the bow and into the sea or onto the beach.
-- **Ways aboard:** a fallen harbour crane, stacks of containers, boats at the low stern, helicopters, and the lifts themselves, which hang down to the waterline.
-- **Around it:** a container port, a beach with wreckage, a small stranded frigate and a few streets of town, so tanks have a fight of their own.
-- **Weather:** the storm is moving off. Heavy rain and grey sea in the morning, low golden sun through the clouds at the end.
-- **Not Operation Fjord and not Amber Coast:** there the ships shoot from far away. Here you fight on one.
-- **Models we have:** the carrier (never used so far), a frigate, a patrol boat, Black Hawk, Su-30, Falcon, tanks, containers and city buildings. A harbour crane still has to be found or built from parts.
-- **Before publishing:** look up the licence of the carrier on its own page. The others by the same maker are free with credit. The ship gets a name and number of its own.
-- **Try first:** walking, driving and bots on a deck 20 metres up, with a lift that moves under them. If that does not work well, the map does not work.
+- **Two of the three open the tower** on the deck. Take it and hold it until night.
+- **Is one ship enough?** Yes. 333 metres long, about 20 soldiers on deck at a time and room to spare.
+- **Ways aboard:** four ramps (town, quay, two from the water side), the two lifts, and the sky once the guns are gone.
+- **Around it:** a quay with a container yard, a harbour town, a beach with a camp and boat sheds.
+- **Weather:** rain and grey sea in the morning, low sun at the end.
+- **Balance:** with the final settings the attackers won 9 of 14 days played by bots only, and all three jobs get used.
+- **Online:** tested with two players in one browser: the lifts, the ride up and the jet are the same on both screens.
+- **Left out for now:** cars and barrels on the catapult, holes in the deck where a lift is down that cover comes up with, the frigate.
 
 ### Set aside: Blackout
 

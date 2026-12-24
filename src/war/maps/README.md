@@ -23,6 +23,7 @@ One file is one battlefield. Add the new file to `index.js`; `war.html?map=<id>`
 | `mood` | the light and weather of round one, only what differs from `MOODS.field` in `main.js` |
 | `moods`, `rounds` | extra moods by name, and the order they come in, one per round |
 | `lake` | water that rises and falls (`lake.js`, only The Drowned Town): `high` the high level, `dammed` the level behind the dam, `box` the part of the map it covers, `mould` shapes the lake bed, `behind` says what lies behind the dam, `free` keeps houses out of the ship channel |
+| `carrier` | a stranded aircraft carrier one can walk and drive on (`carrier.js`, only Iron Island): `x`, `z` where she lies, `y` the height of the deck. The shape of the deck is in `carrier_deck.json`, made by `tools/export_carrier.py` |
 | `peak` | a mountain (only The Hollow Mountain): `mould(x, z, h, noise)` gives the height of the ground, above `snow` metres it is white, above `wood` metres no trees grow. Ground that is too steep stops vehicles, cliffs stop everybody; a road point with a third number lies at that height, `foot: true` makes a path that only people use |
 | `snow` | true: snow lies everywhere, marks stay in it (`snow.js`) and plants become their winter twins (`winter.js`). A mood's `snow` 0..1 is how hard it falls |
 | `paint` | colours for wooden walls, `[r, g, b]` in linear light; each house takes one |

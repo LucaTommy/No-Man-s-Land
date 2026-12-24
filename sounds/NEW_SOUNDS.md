@@ -126,3 +126,14 @@ Everything works without these: until they are here, sounds you already made are
 - `op_flak`: one shot of an anti-aircraft gun, sharp and dry, 0.6 seconds
 - `op_tunnel`: boots running through a long tunnel, with echo, 2 seconds (you hear it while you walk through the mountain)
 - `op_rocks`: rocks roll down a slope, 5 seconds
+
+## Operations: Iron Island (24 December)
+
+Everything works without these: until they are here, sounds you already made are used, or it stays quiet. Dry, no music.
+
+- `op_lift`: a big electric ship lift moving, deep hum and chains, a loop of 4 seconds
+- `op_lift_stop`: the lift platform locks into place, heavy steel clang, 1.2 seconds
+- `op_lift_bell`: three short warning beeps before the lift moves, 1.5 seconds
+- `op_catapult`: a catapult throws a jet off the ship, steam hiss, a hard slam and a long rush, 3 seconds (the big one)
+- `op_deckgun`: a short burst of a fast anti-aircraft gun on a ship, 1 second
+- `op_hull`: the hull of a huge stranded ship groans, 4 seconds

@@ -33,7 +33,7 @@ const TXT = {
 };
 
 export class Island extends Operation {
-  lure = { lifts: 1.1, cats: 1, flak: 1.7 };
+  lure = { lifts: 1.1, cats: 0.8, flak: 2.6 };
   reserve = 720;
   lay() {
     Object.assign(SAY, WORDS); this.txt = TXT; const M = this.R.map, set = (f, i, x, z) => ({ ...POINTS[f.lock][i], id: f.id, i, x, z, at: [{ x, z }] }), A = this.lock('lifts'), C = this.lock('cats'), K = this.lock('flak');
