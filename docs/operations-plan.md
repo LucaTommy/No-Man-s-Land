@@ -2,7 +2,7 @@
 
 Plan, 22 December 2026, changed the same evening after your answer: yes to all four decisions, light supplies, no sheet of rules, good balance, and a map nobody has seen before.
 
-**What exists now:** steps 1 and 2, the machines and **One Day** on its own map, The Loop, with mist at dawn. And since 23 December **The Drowned Town**, with water that rises and falls. The third, **The Hollow Mountain**, with tunnels through the rock, is built too. Blackout is set aside.
+**What exists now:** steps 1 and 2, the machines and **One Day** on its own map, The Loop, with mist at dawn. And since 23 December **The Drowned Town**, with water that rises and falls. The third, **The Hollow Mountain**, with tunnels through the rock, is built too. Blackout is set aside. On 24 December the mountain gets a second try (3b), and **Iron Island** is the idea for the last one, a modern one (4).
 
 ## One Day, as it is built
 
@@ -89,6 +89,53 @@ A town in a lake, today. The defenders opened the dam above it. One day like One
 - **Models we have:** hill bunkers with doors, tunnel entrances, the field gun from One Day, the anti-aircraft guns, parachutes, firs, rocks. Nothing important is missing.
 - **Not Operation Fjord again:** that one is low, white and by the sea. This one is green at the foot and only white on top.
 - **Try first:** the mountain itself. The highest hill so far is under 20 metres, this one wants about 60. Camera, tanks on steep roads, bots and aircraft have to cope with it before anything else is built.
+
+### 3b. The Hollow Mountain, a second try (built 24 December)
+
+Your verdict: it is a straight line lifted up, and you expected mountains. That is right. The ground was one crest with four steps, the same from one edge of the map to the other.
+
+![Now and new](plans/mountain-old-and-new.jpg)
+
+**The new shape:** three main peaks and several smaller ones, joined by ridges that branch and bend. Between them lie valleys you cannot see into from outside.
+
+| Place | Where it lies now |
+|---|---|
+| **The Fortress** | On the middle peak, with drops on most sides |
+| **The Flak** | On a peak of its own in the north, joined to the fortress only by a ridge |
+| **The Gun** | At the tip of a spur, looking down both valleys and the road |
+| **The Low Gate, the Middle Gate** | Each hidden at the end of its own valley |
+| **The High Gate** | On the ridge between the fortress and the flak |
+
+- **Four ways up instead of one front:** the road, the north valley, the south valley and the ridge.
+- **Random every round:** in which order the tunnels join the gates, and which four of six slopes are loose. So nobody learns one best route.
+- **What stays:** the three jobs, the tunnels, the rockslides, the look of the gates and the fortress, the sounds.
+- **The roads** were found by a search that never climbs more than 17 in 100, so tanks can drive all the way up once the gun is gone.
+- **Bot games:** the attackers win 9 of 18 whole days.
+
+### 4. Iron Island (your yes on 24 December: make sure it is big enough, if not, several ships)
+
+Today. After a storm an aircraft carrier has run aground in front of a small harbour town. It will never sail again, but everything on it still works, and both sides want it.
+
+![The carrier](plans/carrier.jpg)
+
+**The one new thing: the ship is a machine you can use.** On the other maps you break things so that they stop. Here you take them and they work for you.
+
+| Job | While the defenders have it | When the attackers have it |
+|---|---|---|
+| **The Lifts** | Bring the defenders and their vehicles up onto the deck, right into the fight | Your tanks and your squad ride up instead |
+| **The Catapults** | Throw their jets into the air every few minutes | They throw yours, with you in the cockpit |
+| **The Tower's guns** | Shoot down helicopters and missiles that come near | Helicopters can land soldiers on the deck |
+
+- **Two of the three open the bridge** in the tower. Take it and hold it until night.
+- **The deck is wide open, so cover is alive.** Parked jets are cover until they burn. A lift that goes down leaves a hole, and one that comes up brings new cover with it.
+- **Everything on the catapult flies.** A jet, but also a car, a burning wreck or a barrel, over the bow and into the sea or onto the beach.
+- **Ways aboard:** a fallen harbour crane, stacks of containers, boats at the low stern, helicopters, and the lifts themselves, which hang down to the waterline.
+- **Around it:** a container port, a beach with wreckage, a small stranded frigate and a few streets of town, so tanks have a fight of their own.
+- **Weather:** the storm is moving off. Heavy rain and grey sea in the morning, low golden sun through the clouds at the end.
+- **Not Operation Fjord and not Amber Coast:** there the ships shoot from far away. Here you fight on one.
+- **Models we have:** the carrier (never used so far), a frigate, a patrol boat, Black Hawk, Su-30, Falcon, tanks, containers and city buildings. A harbour crane still has to be found or built from parts.
+- **Before publishing:** look up the licence of the carrier on its own page. The others by the same maker are free with credit. The ship gets a name and number of its own.
+- **Try first:** walking, driving and bots on a deck 20 metres up, with a lift that moves under them. If that does not work well, the map does not work.
 
 ### Set aside: Blackout
 

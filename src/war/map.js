@@ -199,7 +199,8 @@ export class WarMap {
   /** A mountain: which squares of the grid are too steep, 1 for anything on wheels or tracks, 2 for people too. Worked out before anything digs into it. */
   sheer(M) {
     const { MX, MZ, STEP } = GRID, S = (this.steep = new Uint8Array(MX * MZ)); for (let j = 1; j < MZ - 1; j++) for (let i = 1; i < MX - 1; i++) { const k = j * MX + i, g = Math.hypot(M[k + 1] - M[k - 1], M[k + MX] - M[k - MX]) / (2 * STEP); S[k] = g > 0.92 ? 2 : g > 0.44 ? 1 : 0; }
-    for (const r of this.roads) if (r.foot) for (const [x, z] of r.c) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const i = Math.round((x + HX) / STEP) + a, j = Math.round((z + HZ) / STEP) + b, k = j * MX + i, g = Math.hypot(M[k + 1] - M[k - 1], M[k + MX] - M[k - MX]) / (2 * STEP); if (g > 0.2 && !S[k]) S[k] = 1; }      // paths are for boots
+    const drive = new Uint8Array(MX * MZ); for (const r of this.roads) if (!r.foot) for (const [x, z] of r.c) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) drive[(Math.round((z + HZ) / STEP) + b) * MX + Math.round((x + HX) / STEP) + a] = 1;
+    for (const r of this.roads) if (r.foot) for (const [x, z] of r.c) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const i = Math.round((x + HX) / STEP) + a, j = Math.round((z + HZ) / STEP) + b, k = j * MX + i, g = Math.hypot(M[k + 1] - M[k - 1], M[k + MX] - M[k - MX]) / (2 * STEP); if (g > 0.2 && !S[k] && !drive[k]) S[k] = 1; }      // paths are for boots
     const at = (x, z) => S[clamp(Math.round((z + HZ) / STEP), 0, MZ - 1) * MX + clamp(Math.round((x + HX) / STEP), 0, MX - 1)]; this.cliff = (x, z) => at(x, z) === 2; this.moat = (x, z) => at(x, z) > 0;
   }
   /** Distance to the river bank; below 0 is in the water. */

@@ -11,10 +11,12 @@ const ROCK = !!MAP.peak, NEED = 420, SPEED = 23, CRACK = 1.4, REST = 150, SPR = 
 export class Slides {
   constructor({ world, fx, audio, people, guest }) { Object.assign(this, { world, fx, audio, people, guest }); this.list = MAP.slides.map((z, i) => ({ ...z, i, load: 0, t: -1, rest: 0, by: null, far: 0 })); this.clear(); }
   clear() { for (const z of this.list) Object.assign(z, { load: 0, t: -1, rest: 0, by: null, far: 0, hit: new Set() }); }
+  /** An operation can say which slopes are loose this round. */
+  loose(z) { const L = this.world.rules?.S?.op?.loose; return !L || L.includes(z.i); }
   /** Metres down the slope and to the side of its middle. */
   rel(z, p) { const x = p.x - z.x, q = p.z - z.z; return [x * z.dx + q * z.dz, x * z.dz - q * z.dx]; }
   /** The slope under a point that is ready to go, or null. */
-  at(p) { return this.list.find((z) => { if (z.t >= 0 || z.rest > 0) return false; const [a, s] = this.rel(z, p); return a > -16 && a < z.len * 0.55 && Math.abs(s) < z.w / 2 + 4; }) || null; }
+  at(p) { return this.list.find((z) => { if (z.t >= 0 || z.rest > 0 || !this.loose(z)) return false; const [a, s] = this.rel(z, p); return a > -16 && a < z.len * 0.55 && Math.abs(s) < z.w / 2 + 4; }) || null; }
   blast(p, o) { if (this.guest() || !(o.dmg > 40)) return; const z = this.at(p); if (!z || p.y > terrain.at(p.x, p.z) + 6) return; z.load += Math.min(300, o.dmg); if (o.by) z.by = o.by; if (z.load >= NEED) this.go(z.i); }
   go(i) {
     const z = this.list[i]; z.t = 0; z.load = 0; z.far = -6; z.hit = new Set(); const at = V(z.x, terrain.at(z.x, z.z), z.z); this.audio.play(this.audio.mine.avalanche?.length ? 'avalanche' : 'tower_collapse', { at }); this.audio.play('explosion_low', { at });

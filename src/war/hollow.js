@@ -1,4 +1,5 @@
 import { V, clamp, pick, rand } from '../math.js';
+import { MAP } from './maps/index.js';
 import { CAVE, FLAK, GATES, ZONE } from './maps/hollow-mountain.js';
 import { NEED, Operation, POINTS, SAY } from './operation.js';
 import { Rockworks } from './rockworks.js';
@@ -8,13 +9,13 @@ import { Rockworks } from './rockworks.js';
 //  - the gun: deep in the rock behind steel doors, and it shells the road. The doors only open to fire; only then can it be hit.
 //  - the flak: two guns on the shoulder that keep the sky shut. Without them paratroopers can jump over the mountain.
 //  - the gates: tunnels join them. Whoever holds two gates walks in at one and comes out at the other.
-// More for a guest in `S.op`: door (how far the steel doors are open, 0 to 1).
+// More for a guest in `S.op`: door (how far the steel doors are open, 0 to 1), way (the order of the gates), loose (which slopes can come down).
 
 const flat = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), SHUT = 25, OPEN = 12, ROUNDS = [2.2, 5.2, 8.2], SKY = 230;
 Object.assign(POINTS, {
-  cave: [{ k: 'cave', act: 'Throw a charge through the doors', T: 7, back: 'Repair the gun', fix: 12, good: 'assault', bad: 'support', boom: 'act' }],
-  flak: [0, 1].map(() => ({ k: 'gun', act: 'Blow up this gun', T: 9, back: 'Repair this gun', fix: 11, good: 'assault', bad: 'support', boom: 'act' })),
-  gates: [0, 1, 2].map(() => ({ k: 'gate', act: 'Raise our flag', T: 4, back: 'Take the gate back', fix: 7, good: 'scout', bad: 'scout', still: true })),
+  cave: [{ k: 'cave', act: 'Throw a charge through the doors', T: 9, back: 'Repair the gun', fix: 7, good: 'assault', bad: 'support', boom: 'act' }],
+  flak: [0, 1].map(() => ({ k: 'gun', act: 'Blow up this gun', T: 12, back: 'Repair this gun', fix: 7, good: 'assault', bad: 'support', boom: 'act' })),
+  gates: [0, 1, 2].map(() => ({ k: 'gate', act: 'Raise our flag', T: 5.5, back: 'Take the gate back', fix: 4.5, good: 'scout', bad: 'scout', still: true })),
 });
 Object.assign(NEED, { cave: 1, flak: 2, gates: 2 });
 Object.assign(SAY, {
@@ -46,19 +47,20 @@ export class Hollow extends Operation {
   front(f) { return { w: f.lock === 'cave' ? { x: this.cave.x + 6, z: this.cave.z } : f, out: 0 }; }
   roads() { const R = this.R, F = R.map.field; F.broad(R.map); R.fleet.scout(); for (const g of this.gates_) { const o = F.open(g.out.x, g.out.z, 12) || g.out; g.flow = F.flow(o.x, o.z); } }
   build(scene) { return new Rockworks(this, scene); }
-  fresh() { return { ...super.fresh(), door: 0 }; }
+  /** Every round the tunnels join the gates in another order, and other slopes are loose. */
+  fresh() { const mix = (L) => L.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((e) => e[1]); return { ...super.fresh(), door: 0, way: mix([1, 2, 3]), loose: mix(MAP.slides.map((_, i) => i)).slice(0, 4) }; }
   start() { super.start(); this.clock = -SHUT * 0.4; this.sent = 0; this.walks = new Map(); this.burst = 0; this.told = new Set(); }
   /** The defenders come out of the rock, not out of thin air: at the gates they still hold, or from behind the mountain. Once the way to the top is open only from behind it. */
   shuts(p, T) { return super.shuts(p, T) || (T === this.def && p.kind === 'flag' && !!p.g.lock); }
   mans() { return false; }
   swift() { return 1; }
-  /** The attackers' tanks get as far as the lowest gate; the rest of the road lies under the gun. */
+  /** The attackers' tanks stay in the valleys; the road up lies under the gun. */
   cut(f, T) { return T === this.att && this.who(this.lock('cave')).s !== 2 && f.camp === undefined && f.lock !== 'gates'; }
   shoutFor(T) { return T.P.k === 'gate' ? 'Our flag goes up, watch my back!' : T.mend ? 'I will repair it, keep them away!' : 'I will set the charge, cover me!'; }
 
   // --- the way through the mountain ----------------------------------------------------------------------------------------------------------
-  /** The gates this side can use, from the valley up for the attackers and from the top down for the defenders. */
-  ways(T) { const o = this.o, q = o && this.who(this.lock('gates')); if (!q) return []; const has = (i) => (i === 0 ? T === this.def && q.s !== 2 : (q.s === 2 || q.b[i - 1] ? this.att : this.def) === T); return (T === this.att ? [1, 2, 3] : [0, 3, 2, 1]).filter(has); }
+  /** The gates this side can use, in the order the tunnels join them this round. */
+  ways(T) { const o = this.o, q = o && this.who(this.lock('gates')); if (!q) return []; const has = (i) => (i === 0 ? T === this.def && q.s !== 2 : (q.s === 2 || q.b[i - 1] ? this.att : this.def) === T); return (T === this.att ? o.way : [0, ...o.way]).filter(has); }
   next_(i, T) { const L = this.ways(T), k = L.indexOf(i); return k < 0 || L.length < 2 ? null : this.gates_[L[(k + 1) % L.length]]; }
   task(s, p, far, bot = false) {
     const T = super.task(s, p, far, bot); if (T || bot || !this.o || this.R.match.over) return T; const g = this.gates_.find((q) => flat(q.out, p) < 3.4), to = g && this.next_(g.i, s.team); if (!to) return null; return { key: `w${g.i}`, way: g, to, x: g.x, z: g.z, text: `Walk to ${to.name}`, k: this.walks?.get(s)?.k || 0 };
